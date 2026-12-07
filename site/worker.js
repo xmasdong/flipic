@@ -113,6 +113,14 @@ async function countActive(env, request, url) {
     "INSERT INTO active (day, age, pro, client, country, n) VALUES (?, ?, ?, ?, ?, 1) " +
     "ON CONFLICT (day, age, pro, client, country) DO UPDATE SET n = n + 1",
   ).bind(day, age, Number(pro), client, country).run();
+  // d：Flipic 是不是 JPEG 的默认打开方式（1 / 0）。老版本 App 不带 d，不记。单独一张表，只有次数；
+  // 表还没建时这里报错被吞掉，不影响上面 active 的累加
+  const def = params.get("d");
+  if (def !== "0" && def !== "1") return;
+  await env.STATS.prepare(
+    "INSERT INTO active_def (day, def, age, client, n) VALUES (?, ?, ?, ?, 1) " +
+    "ON CONFLICT (day, def, age, client) DO UPDATE SET n = n + 1",
+  ).bind(day, Number(def), age, client).run().catch(() => {});
 }
 
 // 一次下载只数一次：浏览器续传、分段下载会发好几个 Range 请求，只认不带 Range 或从 0 开始的那个

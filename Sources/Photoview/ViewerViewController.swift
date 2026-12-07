@@ -133,6 +133,8 @@ final class ViewerViewController: NSViewController {
     /// 等着出现的格式：贴合预览、放映、全屏时先不出，回到普通窗口再出
     var defaultPromptPending: UTType?
     var defaultPromptWork: DispatchWorkItem?
+    /// 开始页上「设为默认看图软件」的一次性邀请（见 DefaultPrompt.swift 的 StartInvite）
+    var startInviteCard: NSStackView?
     /// 提示条放在底部工具条上方，工具条出来时不重叠
     var bottomToolbarClearance: CGFloat { 8 + max(toolbarView.fittingSize.height, 44) + 8 }
     var isPeekingWindow: Bool { peekSaved != nil }
@@ -1257,6 +1259,8 @@ final class ViewerViewController: NSViewController {
         recentList.spacing = 2
         emptyState.addArrangedSubview(recentList)
         emptyState.setCustomSpacing(24, after: button)
+        emptyState.setCustomSpacing(22, after: recentList)
+        emptyState.addArrangedSubview(buildStartInvite())
         view.addSubview(emptyState)
         refreshRecentList()
         NotificationCenter.default.addObserver(forName: Recents.didChange, object: nil, queue: .main) { [weak self] _ in
@@ -4596,6 +4600,7 @@ final class ViewerViewController: NSViewController {
     override func viewWillAppear() {
         super.viewWillAppear()
         applyBackdropStyle()
+        scheduleStartInvite()
     }
 
     /// 磨砂玻璃要窗口本身透明，纯黑和照片色磨砂用不透明的深色底。
@@ -4728,6 +4733,7 @@ final class ViewerViewController: NSViewController {
         refreshMarks()
         updateMarkedOnlyPill()
         view.window?.title = AppInfo.name
+        scheduleStartInvite()
     }
 
     // MARK: - 窗口置顶、分享
@@ -8838,6 +8844,11 @@ extension ViewerViewController: NSMenuItemValidation {
         }
         #if FLIPIC_PRO
         if let r = validateFilmMenuItem(menuItem) { return r }
+        if menuItem.action == #selector(retouchSelected(_:)) {
+            let n = retouchTargets().count
+            menuItem.title = n > 1 ? L10n.f("menu.retouchCount", "精修（试用中）：%d 张…", n) : L10n.t("menu.retouch", "精修（试用中）…")
+            return RetouchEngine.isAvailable && n > 0 && !isProcessing && !RetouchSession.shared.isRunning && cleanup == nil
+        }
         if menuItem.action == #selector(toggleBeforeAfter(_:)) {
             menuItem.state = beforeAfter != nil ? .on : .off
             return folder.current != nil

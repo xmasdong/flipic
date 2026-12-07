@@ -2634,6 +2634,9 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.72", "2026-12-07", [
+            "第一次打开时可以一键设为默认看图软件（免费）：开始页下方会问一次，点「设为默认」以后双击照片就用 Flipic Lens 打开；点「以后再说」就不再问。随时可以在「设置」里更改。",
+        ]),
         ("1.0.71", "2026-12-03", [
             "打开照片就能选中图里的文字（免费）：不用再停留等待，识别改用原图，小字认得更准；翻到前后几张时已经提前识别好，几乎不用等。",
             "更准的文字识别（免费，可选下载约 13 MB 的模型）：在「设置 › 看图 › 文字」下载后，复制截图、文档、表格里的文字会准很多，表格可以直接粘贴到 Numbers、Excel 等表格软件；照片照旧用系统识别，全部在本机完成，不上传图片。",
@@ -2715,6 +2718,9 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.72", "2026-12-07", [
+            "Set Flipic Lens as your default viewer on first launch (Free): the start page asks once; choose Make Default and double-clicked photos open in Flipic Lens, or Not Now and it won't ask again. You can change it any time in Settings.",
+        ]),
         ("1.0.71", "2026-12-03", [
             "Select text in a photo as soon as it opens (Free): no more waiting on the photo; recognition now reads the original image, so small text is recognized more reliably, and the photos before and after are recognized ahead of time.",
             "More accurate text recognition (Free, optional download of about 13 MB): download the model in Settings › Viewing › Text and copying text from screenshots, documents and tables becomes much more accurate; tables paste straight into Numbers or Excel. Photos still use the system recognizer. Everything runs on this Mac and no images are uploaded.",

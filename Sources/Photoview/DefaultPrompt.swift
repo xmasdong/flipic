@@ -24,8 +24,11 @@ enum DefaultPrompt {
 
     /// 跑别的自测时不出提示条，免得截图和按键测试被它干扰
     static var suppressedByTest: Bool {
-        CommandLine.arguments.contains { $0.hasPrefix("--") && $0 != "--defaultprompttest" }
+        CommandLine.arguments.contains { $0.hasPrefix("--") && $0 != "--defaultprompttest" && $0 != "--startinvitetest" }
     }
+
+    /// 这次运行里底部提示条出过了：开始页的邀请这次就不再出，两条不同时出现
+    static var barShownThisSession = false
 
     static func type(of url: URL) -> UTType? {
         if let t = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType { return t }
@@ -39,7 +42,7 @@ enum DefaultPrompt {
 
     /// 不管现在窗口是什么状态，这个格式该不该问
     static func shouldPrompt(for t: UTType) -> Bool {
-        guard !disabled, !suppressedByTest, !DefaultViewer.isInTemporaryLocation,
+        guard !disabled, !suppressedByTest, !StartInvite.shownThisSession, !DefaultViewer.isInTemporaryLocation,
               isPhotoType(t), !shownTypes.contains(t.identifier) else { return false }
         return !DefaultViewer.isFlipic(t) && !DefaultViewer.isDefault
     }
@@ -89,6 +92,7 @@ extension ViewerViewController {
         // 等的这段时间里可能已经在别处设好了
         guard DefaultPrompt.shouldPrompt(for: t) else { return }
         DefaultPrompt.markShown(t)
+        DefaultPrompt.barShownThisSession = true
         defaultPromptType = t
         buildDefaultPromptBar()
     }
@@ -202,4 +206,115 @@ extension ViewerViewController {
     }
 
     var debugDefaultPromptVisible: Bool { defaultPromptBar.map { $0.superview != nil && !$0.isHidden } ?? false }
+}
+
+/// 开始页（还没打开文件夹或照片的那个窗口）上的一次性邀请：把 Flipic 设为默认看图软件。
+/// 很多人从「应用程序」直接启动再打开文件夹，永远碰不到访达打开照片时的底部提示条，所以在这里问一次。
+/// 点哪个按钮都永久收起；没回答就去打开了文件夹，下次启动最多再出一次，一共最多两次启动。
+enum StartInvite {
+    private static let doneKey = "startInviteDone"
+    private static let showsKey = "startInviteShows"
+
+    /// 已经回答过（两个按钮都算）
+    static var done: Bool {
+        get { UserDefaults.standard.bool(forKey: doneKey) }
+        set { UserDefaults.standard.set(newValue, forKey: doneKey) }
+    }
+
+    /// 出现过的启动次数
+    static var shows: Int {
+        get { UserDefaults.standard.integer(forKey: showsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: showsKey) }
+    }
+
+    static let maxLaunches = 2
+
+    /// 这次运行里已经出过（同一次运行里只记一次）
+    static var shownThisSession = false
+
+    /// 跑别的自测时不出，免得截图和按键测试被它干扰
+    static var suppressedByTest: Bool {
+        CommandLine.arguments.contains { $0.hasPrefix("--") && $0 != "--startinvitetest" }
+    }
+
+    /// 现在该不该出：没答过、没超过两次启动、这次运行里底部提示条没出过、不是临时位置、还不是默认
+    static var eligible: Bool {
+        guard !done, !suppressedByTest, !DefaultPrompt.barShownThisSession,
+              shownThisSession || shows < maxLaunches,
+              !DefaultViewer.isInTemporaryLocation, !DefaultViewer.isDefault,
+              // 这句话还没翻译的语言（日、韩、法……）不出，免得中文夹在别的语言界面里
+              L10n.optional("si.message") != nil else { return false }
+        return true
+    }
+
+    /// 真的出现了：每次启动只记一次
+    static func recordShown() {
+        guard !shownThisSession else { return }
+        shownThisSession = true
+        shows += 1
+    }
+}
+
+extension ViewerViewController {
+    /// 开始页上的邀请：一行字加两个按钮，放在最近打开下面。平时藏着，refreshStartInvite 判断该出才显示
+    func buildStartInvite() -> NSView {
+        let text = NSTextField(labelWithString: L10n.t("si.message", "把 Flipic 设为默认看图软件？双击照片就会用它打开。"))
+        text.font = .systemFont(ofSize: 12.5)
+        text.textColor = .secondaryLabelColor
+        text.alignment = .center
+        let make = NSButton(title: L10n.t("si.make", "设为默认"), target: self, action: #selector(startInviteMake(_:)))
+        make.bezelStyle = .rounded
+        make.controlSize = .small
+        make.refusesFirstResponder = true
+        let later = NSButton(title: L10n.t("si.later", "以后再说"), target: self, action: #selector(startInviteLater(_:)))
+        later.bezelStyle = .rounded
+        later.controlSize = .small
+        later.refusesFirstResponder = true
+        let row = NSStackView(views: [make, later])
+        row.spacing = 8
+        let card = NSStackView(views: [text, row])
+        card.orientation = .vertical
+        card.alignment = .centerX
+        card.spacing = 8
+        card.identifier = NSUserInterfaceItemIdentifier("startInvite")
+        card.isHidden = true
+        startInviteCard = card
+        return card
+    }
+
+    /// 开始页出来一会儿后再判断：从访达打开照片启动时，开始页一闪而过，不该算「出现过」
+    func scheduleStartInvite() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.refreshStartInvite() }
+    }
+
+    func refreshStartInvite() {
+        guard let card = startInviteCard else { return }
+        guard !emptyState.isHidden, view.window?.isVisible == true, StartInvite.eligible else {
+            card.isHidden = true
+            return
+        }
+        StartInvite.recordShown()
+        card.isHidden = false
+    }
+
+    @objc func startInviteMake(_ sender: Any?) {
+        dismissStartInvite()
+        DefaultViewer.makeInteractively(from: view.window) { [weak self] ok in
+            if ok { self?.flash(L10n.t("dp.done", "以后双击照片都会用 Flipic 打开"), seconds: 2.5) }
+        }
+    }
+
+    @objc func startInviteLater(_ sender: Any?) {
+        dismissStartInvite()
+    }
+
+    /// 回答了：永久不再出，所有窗口的开始页一起收起
+    private func dismissStartInvite() {
+        StartInvite.done = true
+        for w in NSApp.windows {
+            (w.contentViewController as? ViewerViewController)?.startInviteCard?.isHidden = true
+        }
+    }
+
+    var debugStartInviteVisible: Bool { startInviteCard.map { !$0.isHiddenOrHasHiddenAncestor } ?? false }
 }

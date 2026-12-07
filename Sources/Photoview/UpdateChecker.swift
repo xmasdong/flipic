@@ -2,7 +2,8 @@ import AppKit
 
 /// 检查新版本：向官网请求一个 version.json（版本号、下载地址、作废的激活码名单）。
 /// 默认每天自动检查一次（设置里可关），也可以点「检查更新…」。请求只带三样东西：
-/// 软件版本号（User-Agent）、安装时长所在的三个区间之一（a=0-6 / 7-29 / 30+ 天）、是否已用激活码激活 Pro（p=1 或 0）；
+/// 软件版本号（User-Agent）、安装时长所在的三个区间之一（a=0-6 / 7-29 / 30+ 天）、是否已用激活码激活 Pro（p=1 或 0）、
+/// Flipic 现在是不是 JPEG 的默认打开方式（d=1 或 0，只用来统计有多少人设了默认）；
 /// 手动检查还会多带 m=1。没有任何标识，不带确切日期和天数，服务器只按区间累加次数、不存 IP。
 enum UpdateChecker {
     /// 测试时可以用环境变量 FLIPIC_UPDATE_FEED 指向本地文件
@@ -66,15 +67,19 @@ enum UpdateChecker {
         #endif
     }
 
-    /// 给 version.json 加上 a、p（手动检查再加 m=1）。自定义地址原有的参数保留
-    static func requestURL(base: URL, bucket: String, pro: Bool, manual: Bool) -> URL {
+    /// Flipic 现在是不是 JPEG 的默认打开方式。没有被设为默认的构建（App Store 版不走这个检查）也是 false
+    static var isDefaultViewer: Bool { DefaultViewer.isFlipic(.jpeg) }
+
+    /// 给 version.json 加上 a、p、d（手动检查再加 m=1）。自定义地址原有的参数保留。isDefault 为 nil 时不带 d
+    static func requestURL(base: URL, bucket: String, pro: Bool, manual: Bool, isDefault: Bool? = nil) -> URL {
         // 本地文件（测试用的 FLIPIC_UPDATE_FEED）不能带参数
         guard base.scheme == "https" || base.scheme == "http",
               var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return base }
         // 用百分号编码的形式拼：区间里的「+」必须写成 %2B，否则服务器按表单规则会读成空格
-        var items = (c.percentEncodedQueryItems ?? []).filter { !["a", "p", "m"].contains($0.name) }
+        var items = (c.percentEncodedQueryItems ?? []).filter { !["a", "p", "d", "m"].contains($0.name) }
         items.append(URLQueryItem(name: "a", value: bucket.replacingOccurrences(of: "+", with: "%2B")))
         items.append(URLQueryItem(name: "p", value: pro ? "1" : "0"))
+        if let isDefault { items.append(URLQueryItem(name: "d", value: isDefault ? "1" : "0")) }
         if manual { items.append(URLQueryItem(name: "m", value: "1")) }
         c.percentEncodedQueryItems = items
         return c.url ?? base
@@ -101,7 +106,7 @@ enum UpdateChecker {
         config.timeoutIntervalForRequest = 15
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         let bucket = ageBucket(installed: ensureInstallDate(), now: Date())
-        var request = URLRequest(url: requestURL(base: feedURL, bucket: bucket, pro: proActivated, manual: manual))
+        var request = URLRequest(url: requestURL(base: feedURL, bucket: bucket, pro: proActivated, manual: manual, isDefault: isDefaultViewer))
         request.setValue("Flipic/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         URLSession(configuration: config).dataTask(with: request) { data, response, error in
             let result: Result

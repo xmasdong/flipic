@@ -321,6 +321,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { CrashPromptShot.run(outDir: out) }
             return
         }
+        #if FLIPIC_PRO
+        // 精修自测：--retouch-test <照片文件夹> <输出文件夹> [张数]，不联网，最后一行 RETOUCHTEST summary
+        if let i = CommandLine.arguments.firstIndex(of: "--retouch-test"), i + 2 < CommandLine.arguments.count {
+            let a = CommandLine.arguments
+            RetouchSelfTest.run(folder: a[i + 1], outDir: a[i + 2], count: i + 3 < a.count ? (Int(a[i + 3]) ?? 3) : 3)
+            return
+        }
+        #endif
         if let i = CommandLine.arguments.firstIndex(of: "--settingstabtest"), i + 1 < CommandLine.arguments.count {
             buildMenu()
             #if FLIPIC_PRO
@@ -1202,6 +1210,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // --defaultprompttest <工作文件夹>：「设为默认」提示条的出现规则、菜单项和快捷键，不改系统默认。最后一行 DEFAULTPROMPT summary
             let outDir = CommandLine.arguments[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.runDefaultPromptTest(outDir: outDir) }
+        } else if let i = CommandLine.arguments.firstIndex(of: "--startinvitetest"), i + 1 < CommandLine.arguments.count {
+            // --startinvitetest <工作文件夹>：开始页「设为默认」邀请的出现规则和截图，不改系统默认。最后一行 STARTINVITE summary
+            let outDir = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.runStartInviteTest(outDir: outDir) }
         } else if let i = CommandLine.arguments.firstIndex(of: "--keyclosetest"), i + 1 < CommandLine.arguments.count {
             // --keyclosetest <工作文件夹>：⌘W、⌃Z、⌘Z 之后窗口去哪了，最后一行 KEYCLOSE summary
             let outDir = CommandLine.arguments[i + 1]
@@ -1774,13 +1786,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Pro 功能的菜单项右边挂一个「Pro」标，和设置里的标一致
     private func markProItems(in menu: NSMenu) {
-        let actions: Set<Selector> = [
+        var actions: Set<Selector> = [
             #selector(ViewerViewController.toggleBeforeAfter(_:)), #selector(ViewerViewController.toggleMergePairs(_:)),
             #selector(ViewerViewController.switchPairMember(_:)), #selector(ViewerViewController.zoomToEye(_:)),
             #selector(ViewerViewController.splitByRating(_:)), #selector(ViewerViewController.openAllInEditor(_:)),
             #selector(ViewerViewController.trashUnpicked(_:)), #selector(AppDelegate.showWorkbench(_:)),
             #selector(ViewerViewController.searchContent(_:)), #selector(ViewerViewController.matchNameList(_:)),
         ]
+        actions.insert(#selector(ViewerViewController.retouchSelected(_:)))
         func walk(_ m: NSMenu) {
             for it in m.items {
                 if proItems.contains(it) || it.action.map(actions.contains) == true { Self.badgePro(it) }
@@ -2027,6 +2040,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             #if FLIPIC_PRO
             item(m, L10n.t("menu.splitByRating", "按星级分到子文件夹…"), #selector(ViewerViewController.splitByRating(_:)))
             item(m, L10n.t("menu.openAllInEditor", "全部在后期软件中打开…"), #selector(ViewerViewController.openAllInEditor(_:)))
+            // 精修引擎只在试用版里打包；正式包没带引擎时整个菜单项不出现
+            if RetouchEngine.isAvailable {
+                item(m, L10n.t("menu.retouch", "精修（试用中）…"), #selector(ViewerViewController.retouchSelected(_:)))
+            }
             m.addItem(.separator())
             item(m, L10n.t("menu.trashUnmarked", "没标记的移到废纸篓…"), #selector(ViewerViewController.trashUnpicked(_:))).tag = 0
             item(m, L10n.t("menu.trashUnrated", "没评星的移到废纸篓…"), #selector(ViewerViewController.trashUnpicked(_:))).tag = 1

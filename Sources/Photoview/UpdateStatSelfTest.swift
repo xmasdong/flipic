@@ -65,6 +65,10 @@ enum UpdateStatSelfTest {
         check(customOut?.host == "127.0.0.1" && customOut?.port == 8080 && customOut?.path == "/feed.json", "url: custom feed host/path kept")
         let q = Dictionary(uniqueKeysWithValues: (customOut?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         check(q["token"] == "x" && q["a"] == "0-6" && q["p"] == "0" && q["m"] == nil, "url: existing query kept, a replaced (\(q))")
+        check(UpdateChecker.requestURL(base: plain, bucket: "7-29", pro: true, manual: false, isDefault: true).absoluteString == "https://flipic.app/version.json?a=7-29&p=1&d=1", "url: d=1 appended after p")
+        check(UpdateChecker.requestURL(base: plain, bucket: "30+", pro: false, manual: true, isDefault: false).absoluteString == "https://flipic.app/version.json?a=30%2B&p=0&d=0&m=1", "url: d=0 before m")
+        let oldD = URL(string: "http://127.0.0.1:8080/feed.json?d=9")!
+        check(URLComponents(url: UpdateChecker.requestURL(base: oldD, bucket: "0-6", pro: false, manual: false, isDefault: true), resolvingAgainstBaseURL: false)?.queryItems?.filter { $0.name == "d" }.map { $0.value } == ["1"], "url: existing d replaced")
         let file = URL(fileURLWithPath: "/tmp/feed.json")
         check(UpdateChecker.requestURL(base: file, bucket: "0-6", pro: false, manual: true) == file, "url: file feed untouched")
         #if !FLIPIC_PRO

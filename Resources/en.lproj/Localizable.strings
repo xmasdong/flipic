@@ -1483,3 +1483,74 @@ Drop a folder or image to open";
 "set.ocr.deleteInfo" = "“Copy All Text in Image” goes back to using only the system recognition. Download it again whenever you want it.";
 "set.ocr.licenseInfo" = "The text recognition model is PP-OCRv6 by PaddlePaddle, used under the Apache License 2.0. Flipic converted it to Core ML and changed nothing else.";
 "ocr.copiedTable" = "Copied %d lines of text. The table pastes straight into spreadsheet apps";
+
+/* 精修（试用中） */
+"menu.retouch" = "Retouch (Preview)…";
+"menu.retouchCount" = "Retouch (Preview): %d Photos…";
+"pro.f.retouch" = "Retouch (Preview)";
+"retouch.cancelled" = "Retouch Cancelled";
+"retouch.close" = "Close";
+"retouch.done" = "Retouch Finished";
+"retouch.folderName" = "Retouched";
+"retouch.intro.info" = "Only blemish healing, acne marks and spots, and neutral-grey skin smoothing are applied. Skin tone and face shape are left alone. Results go into a “Retouched” folder next to the originals with the same file names; the originals are never changed. Photos are processed on this Mac only and are never uploaded.
+
+Each photo takes a few seconds, two at a time. You can keep browsing while it runs.";
+"retouch.intro.start" = "Start";
+"retouch.intro.title" = "Retouch %d Photos (Preview)";
+"retouch.payload.copy" = "Copy";
+"retouch.payload.intro" = "This is everything that is sent when you submit a rating. It contains no photos, thumbnails, file names, paths, EXIF, location, camera serial numbers, license keys or email addresses. The anonymous ID is random and can be reset in Settings.";
+"retouch.payload.window" = "What Will Be Sent";
+"retouch.prob.color" = "Colors changed";
+"retouch.prob.distort" = "Features distorted";
+"retouch.prob.notClean" = "Not clean enough";
+"retouch.prob.other" = "Other";
+"retouch.prob.overdone" = "Overdone";
+"retouch.prob.patch" = "Patches or seams";
+"retouch.progress" = "Retouching %1$d of %2$d";
+"retouch.progressNote" = "Photos are processed in the background and the originals are not changed. Results go into the “Retouched” folder next to them.";
+"retouch.rate.ask" = "How did this retouch turn out?";
+"retouch.rate.dismiss" = "Close";
+"retouch.rate.never" = "Don’t Ask Again";
+"retouch.rate.problems" = "Any problems? (choose any)";
+"retouch.rate.savedLocal" = "Noted. Kept on this Mac only";
+"retouch.rate.sendFailed" = "Could not send. Your rating is saved on this Mac";
+"retouch.rate.sending" = "Sending…";
+"retouch.rate.sent" = "Sent, thank you";
+"retouch.rate.text" = "Comments (optional)";
+"retouch.rate.window" = "Retouch Result";
+"retouch.set.ask" = "Ask for a rating after retouching";
+"retouch.set.label" = "Retouch (Preview):";
+"retouch.set.note" = "Off by default. While off, ratings stay on this Mac and nothing is sent. When on, only the rating, processing data and a random anonymous ID are sent, never photos, file names, paths, EXIF or location.";
+"retouch.set.resetDone" = "A new anonymous ID has been generated";
+"retouch.set.resetID" = "Reset Anonymous ID";
+"retouch.set.share" = "Send retouch ratings and processing data anonymously (no photos)";
+"retouch.share.enable" = "Turn On";
+"retouch.share.explain" = "When on, each time you submit a retouch rating, the following is sent anonymously to help improve the results:
+
+Sent: the rating and the problems you ticked, any comment you wrote, the Flipic and retouch engine versions, the retouch preset, and processing data for each photo (how many faces were found, how many blemishes were healed, which steps took effect, strengths, time taken, and an image-size range), plus a randomly generated anonymous ID.
+
+Not sent: photos or thumbnails, file names or paths, EXIF or location, camera serial numbers, license keys, email addresses.
+
+When off, nothing is sent and ratings stay on this Mac. You can turn it off or reset the anonymous ID in Settings at any time.";
+"retouch.share.title" = "Send retouch ratings anonymously?";
+"retouch.share.toggle" = "Send rating and processing data anonymously (no photos)";
+"retouch.share.view" = "View What Will Be Sent…";
+"retouch.submit" = "Submit";
+"retouch.sum.cancelled" = "%d cancelled";
+"retouch.sum.done" = "%d retouched";
+"retouch.sum.failed" = "%d failed";
+"retouch.sum.noChange" = "%d had nothing to fix, no copy made";
+"retouch.sum.sep" = "; ";
+"retouch.sum.unsupported" = "%d in unsupported formats (RAW, etc.)";
+"retouch.title" = "Retouch (Preview)";
+"retouch.unavailable" = "The retouch engine is not included in this version";
+"retouch.viewResults" = "View Results";
+"retouch.bar.title" = "Rate Retouch";
+"retouch.bar.dismiss" = "Skip this photo";
+"retouch.bar.done" = "Submitted";
+"retouch.bar.markN" = "Mark Problem Spots (%d/5)";
+"retouch.bar.mark" = "Mark Problem Spots";
+"retouch.bar.markHint" = "Click problem spots on the photo, up to 5. Click a mark again to remove it";
+"si.message" = "Make Flipic your default photo viewer? Double-click a photo and it opens here.";
+"si.make" = "Make Default";
+"si.later" = "Not Now";
