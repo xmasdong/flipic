@@ -641,6 +641,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         #if FLIPIC_PRO
+        if let i = CommandLine.arguments.firstIndex(of: "--wbrestoretest"), i + 2 < CommandLine.arguments.count {
+            // --wbrestoretest <输出目录> <照片文件夹副本> [--wbrestore-mode 0|1|2] [--wbrestore-delay 秒]：慢盘上删了再放回，量照片多久重新出现，最后一行 WBRESTORE summary
+            let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { WorkbenchRestoreTest.run(outDir: outDir, folder: folder) }
+            return
+        }
+        #endif
+        #if FLIPIC_PRO
         if let i = CommandLine.arguments.firstIndex(of: "--splittest"), i + 2 < CommandLine.arguments.count {
             // --splittest <输出文件夹> <照片文件夹>：切图（Pro）和框放在主体上；只能在测试 bundle id 下跑，最后一行 SPLITTEST end 是汇总
             let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2]

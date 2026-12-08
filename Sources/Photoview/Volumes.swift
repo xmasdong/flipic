@@ -157,9 +157,18 @@ enum DiskIO {
         if isCancelled?() == true { return nil }
         guard Volumes.isSlowStorage(url) else { return work() }
         let key = Volumes.cachedInfo(for: url)?.key ?? "slow-default"
+        // 自测钩子：每次占着车道读盘多花这么久，在内置 SSD 上模拟机械盘（默认 0，正常使用不走这里）
+        if debugLaneDelay > 0 {
+            let delay = debugLaneDelay
+            return SlowVolumeScheduler.shared.perform(volumeKey: key, priority: priority, estimate: readEstimate(url),
+                                                      isCancelled: isCancelled) { Thread.sleep(forTimeInterval: delay); return work() }
+        }
         return SlowVolumeScheduler.shared.perform(volumeKey: key, priority: priority, estimate: readEstimate(url),
                                                   isCancelled: isCancelled, work)
     }
+
+    /// 仅自测用：慢盘车道里每次读盘额外停留的秒数
+    static var debugLaneDelay: TimeInterval = 0
 
     /// 这个文件打算读进内存多少字节（给内存预算排队用）：只用目录枚举时登记的大小，不碰外接盘。
     /// RAW 只读前缀，超过整读上限的大文件走 ImageIO 按需读，不占内存预算
