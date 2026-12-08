@@ -75,6 +75,20 @@ extension ViewerViewController {
             CGImageDestinationFinalize(d)
         }
 
+        /// 带 alpha 通道但每个像素都不透明的 PNG（设计软件、截图工具导出的 PNG 绝大多数是这样）；加噪点让它没有内嵌缩略图可用、体积也像样
+        func writeOpaqueRGBAPNG(_ url: URL, w: Int, h: Int, seed: UInt8) {
+            let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: srgb,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let p = ctx.data!.bindMemory(to: UInt8.self, capacity: w * h * 4)
+            for y in 0..<h { for x in 0..<w {
+                let o = (y * w + x) * 4
+                p[o] = UInt8(truncatingIfNeeded: x / 3 &+ Int(seed)); p[o + 1] = UInt8(truncatingIfNeeded: y / 2); p[o + 2] = 200; p[o + 3] = 255
+            } }
+            let d = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(d, ctx.makeImage()!, nil)
+            CGImageDestinationFinalize(d)
+        }
+
         func centerRGB(_ img: CGImage) -> (Int, Int, Int) {
             let w = img.width, h = img.height
             let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: srgb,
@@ -153,13 +167,72 @@ extension ViewerViewController {
             check(c.0 > c.2 + 80, "modified photo shows new red color rgb=\(c)")
         }
 
-        // 4. 带透明通道的 PNG 跳过 JPEG 缓存，保持透明标记
+        // 4. 真有透明像素的 PNG：用 PNG 无损存进缓存，重开命中后仍带透明标记（以前是整个跳过，PNG 一张都落不了盘）
         loader.purge()
-        let writesBeforeAlpha = ExtDiskCache.shared.debugWrites
+        ExtDiskCache.shared.debugResetCounters()
         let alphaPrev = loader.preview(for: pngAlpha, maxPixel: 800)
-        ExtDiskCache.shared.debugFlushWrites()
-        check(alphaPrev != nil && ImageLoader.isTransparent(alphaPrev) && ExtDiskCache.shared.debugWrites == writesBeforeAlpha,
-              "transparent PNG skipped from JPEG cache & keeps alpha flag")
+        check(ExtDiskCache.shared.flushPending(timeout: 5), "flushPending returns true once the write queue drains")
+        check(alphaPrev != nil && ImageLoader.isTransparent(alphaPrev) && ExtDiskCache.shared.debugWrites >= 1,
+              "transparent PNG is persisted as PNG with alpha (writes=\(ExtDiskCache.shared.debugWrites)) and keeps alpha flag")
+        loader.purge()
+        ExtDiskCache.shared.debugResetCounters()
+        let alphaAgain = loader.preview(for: pngAlpha, maxPixel: 800)
+        check(alphaAgain != nil && ExtDiskCache.shared.debugHits == 1 && ImageLoader.isTransparent(alphaAgain),
+              "transparent PNG second open hits SSD cache and is still flagged transparent (hits=\(ExtDiskCache.shared.debugHits))")
+        if let a = alphaAgain {
+            // 左上角是透明区：重开命中的图透明像素必须还是透明的，不能被拍成黑 / 白底
+            let ctx = CGContext(data: nil, width: a.width, height: a.height, bitsPerComponent: 8, bytesPerRow: a.width * 4, space: srgb,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(a, in: CGRect(x: 0, y: 0, width: a.width, height: a.height))
+            let px = ctx.data!.bindMemory(to: UInt8.self, capacity: a.width * a.height * 4)
+            check(px[3] == 0, "cached transparent PNG keeps transparent corner pixel (alpha=\(px[3]))")
+        }
+
+        // 4b. 带 alpha 通道但全不透明的 PNG（没有内嵌缩略图，必须整读才能出缩略图）：
+        //     缩略图 + 预览都落盘；重开时缩略图、预览、尺寸信息都从本机 SSD 出，外接盘文件一次都不用打开
+        let pngOpaque = photos.appendingPathComponent("04_opaque_rgba.png")
+        writeOpaqueRGBAPNG(pngOpaque, w: 2000, h: 1400, seed: 7)
+        loader.purge()
+        ExtDiskCache.shared.debugResetCounters()
+        let t0 = loader.thumb(for: pngOpaque)
+        let flushed = ExtDiskCache.shared.flushPending(timeout: 5)
+        let counts1 = ExtDiskCache.shared.debugCountsText
+        check(t0 != nil && flushed && counts1.contains("write.t=1"),
+              "opaque-RGBA PNG thumb tier persisted to SSD (\(counts1))")
+        check(counts1.contains("write.p=1"), "same full read also derives and persists the preview tier (\(counts1))")
+        // 重开：原文件改名挪走，等于外接盘上读不到它；缓存键只看 卷+相对路径+大小+mtime，所以连路径也得保持，改用「只读缓存」判断：直接看命中计数
+        loader.purge()
+        ExtDiskCache.shared.debugResetCounters()
+        let t1 = loader.thumb(for: pngOpaque)
+        let p1 = loader.preview(for: pngOpaque, maxPixel: 1600)
+        let i1 = loader.info(for: pngOpaque)
+        check(t1 != nil && p1 != nil && ExtDiskCache.shared.debugHits >= 2 && Int(i1?.pixelSize.width ?? 0) == 2000
+              && !ExtDiskCache.shared.debugCountsText.contains("store."),
+              "second open of PNG: thumb+preview+info all served from cache, no re-decode/store (\(ExtDiskCache.shared.debugCountsText))")
+        if let p = p1 { check(p.width == 1600 || max(p.width, p.height) <= 2560, "cached preview has display size (\(p.width)x\(p.height))") }
+
+        // 4c. 缩略图档丢了、预览档还在：缩略图从预览缩，不碰源文件
+        loader.purge()
+        ExtDiskCache.shared.debugResetCounters()
+        // 源文件「读不到」（权限 000，stat 还在）：缓存应当完全顶上
+        try? fm.setAttributes([.posixPermissions: 0], ofItemAtPath: pngOpaque.path)
+        let t2 = loader.thumb(for: pngOpaque)
+        let p2 = loader.preview(for: pngOpaque, maxPixel: 1600)
+        try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: pngOpaque.path)
+        check(t2 != nil && p2 != nil, "thumb and preview served with the source file unreachable (pure SSD cache)")
+
+        // 4d. 退出 flush：一口气排很多张预览，flushPending 之后全部落盘（不丢）
+        ExtDiskCache.shared.debugResetCounters()
+        var flushImgs: [URL] = []
+        for i in 0..<12 {
+            let u = photos.appendingPathComponent("flush_\(i).jpg")
+            writeJPEG(u, w: 1800, h: 1200, r: CGFloat(i) * 0.07, g: 0.3, b: 0.6)
+            flushImgs.append(u)
+        }
+        for u in flushImgs { _ = loader.preview(for: u, maxPixel: 1600) }
+        let okFlush = ExtDiskCache.shared.flushPending(timeout: 10)
+        check(okFlush && ExtDiskCache.shared.debugWrites >= 12 * 2 - 2,
+              "flushPending after burst: all queued writes landed (writes=\(ExtDiskCache.shared.debugWrites))")
 
         // 5. LRU 容量上限淘汰验证（设 120 KB 上限，写 6 张 ~40 KB 图，自动压回 ≤ 120 KB）
         let lruDir = root.appendingPathComponent("lru-cache")
@@ -186,6 +259,53 @@ extension ViewerViewController {
         _ = loader.preview(for: jpg1, maxPixel: 1600)
         check(ExtDiskCache.shared.debugHits == hitsWhileOff, "disabled switch bypasses SSD cache")
         ExtDiskCache.enabled = true
+
+        // 6b. 读与解码拆开：车道读完大文件立即让出，下一个任务的读与上一个的「解码」重叠；任何时刻仍只有一个线程在读盘
+        do {
+            let big1 = photos.appendingPathComponent("pipe1.bin"), big2 = photos.appendingPathComponent("pipe2.bin")
+            var blob = Data(count: 12 << 20)
+            blob.withUnsafeMutableBytes { for i in stride(from: 0, to: $0.count, by: 4096) { $0[i] = UInt8(truncatingIfNeeded: i >> 12) } }
+            try? blob.write(to: big1); try? blob.write(to: big2)
+            Volumes.debugForceSlow = true
+            DiskIO.debugResetSlowStats()
+            let g = DispatchGroup()
+            let tl = NSLock()
+            var aReadEnd = 0.0, aEnd = 0.0, bReadEnd = 0.0
+            let t0 = CFAbsoluteTimeGetCurrent()
+            g.enter()
+            DispatchQueue.global().async {
+                _ = DiskIO.run(for: big1, priority: .background) { () -> Bool? in
+                    _ = DiskIO.readFileData(big1)
+                    tl.lock(); aReadEnd = CFAbsoluteTimeGetCurrent() - t0; tl.unlock()
+                    Thread.sleep(forTimeInterval: 0.5)          // 解码
+                    tl.lock(); aEnd = CFAbsoluteTimeGetCurrent() - t0; tl.unlock()
+                    return true
+                }
+                g.leave()
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+            g.enter()
+            DispatchQueue.global().async {
+                _ = DiskIO.run(for: big2, priority: .background) { () -> Bool? in
+                    _ = DiskIO.readFileData(big2)
+                    tl.lock(); bReadEnd = CFAbsoluteTimeGetCurrent() - t0; tl.unlock()
+                    Thread.sleep(forTimeInterval: 0.5)
+                    return true
+                }
+                g.leave()
+            }
+            while g.wait(timeout: .now()) == .timedOut { pump(0.02) }
+            check(bReadEnd < aEnd && DiskIO.debugLaneYields >= 2 && DiskIO.debugSlowMaxConcurrent <= 1,
+                  String(format: "read of file 2 (%.2fs) overlaps decode of file 1 (read %.2fs, done %.2fs); yields=%d maxLaneConcurrency=%d",
+                         bReadEnd, aReadEnd, aEnd, DiskIO.debugLaneYields, DiskIO.debugSlowMaxConcurrent))
+            // 同一文件在内存里还活着时第二次整读直接共享，不再读盘
+            let sharedBefore = DiskIO.debugReadShared
+            let keep = DiskIO.readFileData(big1)
+            let again = DiskIO.readFileData(big1)
+            check(keep != nil && again != nil && DiskIO.debugReadShared == sharedBefore + 1 && keep!.count == again!.count,
+                  "second whole-file read of the same live file is shared (no second disk read)")
+            try? fm.removeItem(at: big1); try? fm.removeItem(at: big2)
+        }
 
         // 7. 慢盘切单通道顺序队列（width=1）与快盘恢复（width=2）
         Volumes.debugForceSlow = true

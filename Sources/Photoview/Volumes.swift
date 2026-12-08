@@ -157,41 +157,79 @@ enum DiskIO {
         if isCancelled?() == true { return nil }
         guard Volumes.isSlowStorage(url) else { return work() }
         let key = Volumes.cachedInfo(for: url)?.key ?? "slow-default"
-        return SlowVolumeScheduler.shared.perform(volumeKey: key, priority: priority, isCancelled: isCancelled, work)
+        return SlowVolumeScheduler.shared.perform(volumeKey: key, priority: priority, estimate: readEstimate(url),
+                                                  isCancelled: isCancelled, work)
     }
 
+    /// 这个文件打算读进内存多少字节（给内存预算排队用）：只用目录枚举时登记的大小，不碰外接盘。
+    /// RAW 只读前缀，超过整读上限的大文件走 ImageIO 按需读，不占内存预算
+    private static func readEstimate(_ url: URL) -> Int {
+        guard let size = ExtDiskCache.shared.knownSize(for: url), size > 0 else { return 0 }
+        if Video.isVideo(url) { return 0 }
+        if CleanupUnit.isRaw(url) { return Int(min(size, Int64(fastRawPrefix))) }
+        return size < Int64(wholeFileLimit) ? Int(size) : 0
+    }
+
+    /// 整个读进内存再解码的文件大小上限（再大的交给 ImageIO 按需读）
+    static let wholeFileLimit = 64 << 20
+    private static let fastRawPrefix = 4 << 20
+    /// 读进内存的文件达到这个大小，读完立刻把磁盘让给下一个任务，解码在车道外并发做
+    static let yieldAfterBytes = 8 << 20
+
     /// 开启内核顺序预读（F_RDAHEAD）并以大块（1 MB）一次性顺序读入内存，
-    /// 绕开 macOS 用户态 ExFAT 上 ImageIO 几十次 4KB–64KB 碎片小读的 IPC 往返惩罚
+    /// 绕开 macOS 用户态 ExFAT 上 ImageIO 几十次 4KB–64KB 碎片小读的 IPC 往返惩罚。
+    ///
+    /// 在慢盘车道（DiskIO.run）里调用时：读完 ≥ yieldAfterBytes 的整文件就立刻释放车道，
+    /// 解码在车道之外进行，磁头马上去读下一个文件，读和解码重叠。读进内存的字节计入 ReadBudget（Data 释放时归还）；
+    /// 同一个文件刚被另一个任务读进内存、还没释放时直接共享那份内存，不再读第二遍盘
     static func readFileData(_ url: URL, maxBytes: Int? = nil) -> Data? {
+        let lease = SlowVolumeScheduler.currentLease
+        if let lease, !lease.held { SlowVolumeScheduler.shared.reacquire(lease) }
+        let tOpen = CFAbsoluteTimeGetCurrent()
         let fd = Darwin.open(url.path, O_RDONLY)
         guard fd >= 0 else { return nil }
         defer { Darwin.close(fd) }
         _ = Darwin.fcntl(fd, F_RDAHEAD, 1)
         var st = stat()
         guard Darwin.fstat(fd, &st) == 0, st.st_size > 0 else { return nil }
+        ReadStats.addOpen(CFAbsoluteTimeGetCurrent() - tOpen, sinceAcquire: lease.map { tOpen - $0.acquiredAt })
         let fileSize = Int(st.st_size)
         let target = maxBytes.map { min($0, fileSize) } ?? fileSize
         guard target > 0 else { return nil }
-        var data = Data(count: target)
-        let got = data.withUnsafeMutableBytes { raw -> Int in
-            guard let base = raw.baseAddress else { return 0 }
-            var offset = 0
-            while offset < target {
-                let want = min(1 << 20, target - offset)
-                let n = Darwin.read(fd, base + offset, want)
-                if n <= 0 { break }
-                offset += n
-            }
-            return offset
+        let whole = target == fileSize
+        let shareKey = whole ? "\(url.standardizedFileURL.path)|\(fileSize)|\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec)" : nil
+        if let shareKey, let blob = ReadBlob.lookup(shareKey) {
+            ReadBlob.debugShared += 1
+            if let lease, lease.held, blob.count >= yieldAfterBytes { SlowVolumeScheduler.shared.yield(lease) }
+            return blob.data
         }
-        guard got > 0 else { return nil }
-        if got < target { data.count = got }
-        return data
+        guard let buf = malloc(target) else { return nil }
+        var offset = 0
+        let readStart = CFAbsoluteTimeGetCurrent()
+        defer {
+            let dt = CFAbsoluteTimeGetCurrent() - readStart
+            ReadStats.add(bytes: offset, secs: dt)
+            lease?.readSecs += dt
+        }
+        while offset < target {
+            let want = min(1 << 20, target - offset)
+            let n = Darwin.read(fd, buf + offset, want)
+            if n <= 0 { break }
+            offset += n
+        }
+        guard offset > 0 else { free(buf); return nil }
+        if ReadStats.trace, offset >= yieldAfterBytes { ReadStats.traceLong("whole-read " + url.lastPathComponent, 99, lease?.priority ?? .background) }
+        // 预留的额度换成实际读进来的字节
+        if let lease, lease.reserved > 0 { ReadBudget.shared.release(lease.reserved); lease.reserved = 0 }
+        let blob = ReadBlob(ptr: buf, count: offset, shareKey: offset == fileSize ? shareKey : nil)
+        if let lease, lease.held, offset >= yieldAfterBytes { SlowVolumeScheduler.shared.yield(lease) }
+        return blob.data
     }
 
     /// 从指定偏移量起大块顺序读最多 maxBytes（RAW 内嵌 JPEG 在 4 MB 之后时使用）
     static func readFileSlice(_ url: URL, offset: Int, maxBytes: Int) -> Data? {
         guard offset >= 0, maxBytes > 0 else { return nil }
+        if let lease = SlowVolumeScheduler.currentLease, !lease.held { SlowVolumeScheduler.shared.reacquire(lease) }
         let fd = Darwin.open(url.path, O_RDONLY)
         guard fd >= 0 else { return nil }
         defer { Darwin.close(fd) }
@@ -221,13 +259,155 @@ enum DiskIO {
     /// 测试统计：慢盘调度器峰值并发数（应始终 ≤ 1）与调度总次数
     static var debugSlowMaxConcurrent: Int { SlowVolumeScheduler.shared.debugMaxConcurrent }
     static var debugSlowScheduled: Int { SlowVolumeScheduler.shared.debugTotalScheduled }
-    static func debugResetSlowStats() { SlowVolumeScheduler.shared.debugResetStats() }
+    static func debugResetSlowStats() { SlowVolumeScheduler.shared.debugResetStats(); ReadBudget.shared.debugResetPeak(); ReadBlob.debugShared = 0; ReadStats.reset() }
+    /// 当前线程正握着慢盘车道（这时不该在里面睡着等别的东西）
+    static var holdsLane: Bool { SlowVolumeScheduler.currentLease?.held == true }
+
+    /// 测试统计：读进内存的字节数峰值（含排队预留）、共享同一份内存省下的读盘次数、预算排队等待次数
+    static var debugReadBudgetPeak: Int { ReadBudget.shared.peak }
+    static var debugReadShared: Int { ReadBlob.debugShared }
+    static var debugReadBudgetWaits: Int { ReadBudget.shared.waits }
+    static var debugLaneYields: Int { SlowVolumeScheduler.shared.debugYields }
+}
+
+/// 测试统计：读盘循环本身的吞吐（只算 read() 循环里的时间，不含排队和解码）
+enum ReadStats {
+    private static let lock = NSLock()
+    private static var bytes = 0
+    private static var secs = 0.0
+    static func add(bytes b: Int, secs s: Double) { lock.lock(); bytes += b; secs += s; lock.unlock() }
+    static var decodeSecs = 0.0
+    static var decodeCalls = 0
+    static var laneBusySecs = 0.0
+    static func addDecode(_ s: Double) { lock.lock(); decodeSecs += s; decodeCalls += 1; lock.unlock() }
+    static func addLaneBusy(_ s: Double) { lock.lock(); laneBusySecs += s; lock.unlock() }
+    static var preYieldSecs = 0.0, preYieldN = 0, noYieldSecs = 0.0, noYieldN = 0
+    static let trace = ProcessInfo.processInfo.environment["FLIPIC_LANE_TRACE"] == "1"
+    static func traceLong(_ what: String, _ secs: Double, _ pri: DiskIO.Priority) {
+        guard trace, secs > 0.25 else { return }
+        let frames = Thread.callStackSymbols.filter { $0.contains("Flipic") }.prefix(9).map { line -> String in
+            let parts = line.split(separator: " ", omittingEmptySubsequences: true)
+            return parts.dropFirst(3).prefix(4).joined(separator: " ")
+        }
+        print("LANETRACE \(what) \(String(format: "%.2f", secs))s pri=\(pri) :: " + frames.joined(separator: " <- "))
+    }
+    static var openSecs = 0.0, openN = 0, beforeOpenSecs = 0.0
+    static func addOpen(_ s: Double, sinceAcquire: Double?) { lock.lock(); openSecs += s; openN += 1; beforeOpenSecs += sinceAcquire ?? 0; lock.unlock() }
+    static func addPreYield(_ s: Double) { lock.lock(); preYieldSecs += s; preYieldN += 1; lock.unlock() }
+    static func addNoYield(_ s: Double) { lock.lock(); noYieldSecs += s; noYieldN += 1; lock.unlock() }
+    static func reset() { lock.lock(); bytes = 0; secs = 0; decodeSecs = 0; decodeCalls = 0; laneBusySecs = 0; preYieldSecs = 0; preYieldN = 0; openSecs = 0; openN = 0; beforeOpenSecs = 0; noYieldSecs = 0; noYieldN = 0; lock.unlock() }
+    static var summary: String {
+        lock.lock(); defer { lock.unlock() }
+        return String(format: "readLoop bytes=%.0fMB time=%.1fs => %.0f MB/s while reading; laneBusy=%.1fs (preRead overhead before yield %.1fs over %d ops, held without yield %.1fs over %d ops); open+fstat total %.1fs over %d calls, lane-acquire-to-open %.1fs; imageio decode calls=%d total=%.1fs (avg %.2fs)",
+                      Double(bytes) / 1_048_576, secs, secs > 0 ? Double(bytes) / 1_048_576 / secs : 0, laneBusySecs, preYieldSecs, preYieldN, noYieldSecs, noYieldN, openSecs, openN, beforeOpenSecs, decodeCalls, decodeSecs, decodeCalls > 0 ? decodeSecs / Double(decodeCalls) : 0)
+    }
+}
+
+/// 慢盘上「读进内存、还没解码完」的字节预算。读（车道内）比解码快时，不让已读入内存的文件无限堆积：
+/// 非 interactive 的任务在抢车道之前先到这里排队，已占用 + 它要读的超过上限就等（最多等几秒，等不到也放行，绝不死等）；
+/// interactive（当前看的图）不排队。额度在 Data 释放（解码完）时归还
+final class ReadBudget {
+    static let shared = ReadBudget()
+    static let capBytes = 160 << 20
+    private let cond = NSCondition()
+    private var inFlight = 0
+    private(set) var peak = 0
+    private(set) var waits = 0
+
+    func debugResetPeak() { cond.lock(); peak = inFlight; waits = 0; cond.unlock() }
+
+    /// 预留 estimate 字节；返回是否因为超额等过
+    func admit(estimate: Int, wait: Bool, isCancelled: (() -> Bool)?) {
+        cond.lock()
+        if wait, estimate > 0 {
+            let deadline = Date().addingTimeInterval(8)
+            var counted = false
+            while inFlight > 0, inFlight + estimate > Self.capBytes, Date() < deadline, isCancelled?() != true {
+                if !counted { waits += 1; counted = true }
+                _ = cond.wait(until: Date().addingTimeInterval(0.2))
+            }
+        }
+        inFlight += estimate
+        peak = max(peak, inFlight)
+        cond.unlock()
+    }
+
+    func add(_ n: Int) {
+        cond.lock(); inFlight += n; peak = max(peak, inFlight); cond.unlock()
+    }
+
+    func release(_ n: Int) {
+        cond.lock(); inFlight -= n; cond.broadcast(); cond.unlock()
+    }
+}
+
+/// 读进内存的一个文件（整个读）。Data 都指向它的内存，所有引用释放后才归还预算；
+/// 同一个文件在它还活着时被再次要求整读，直接共享这份内存
+final class ReadBlob {
+    let ptr: UnsafeMutableRawPointer
+    let count: Int
+    private let shareKey: String?
+    static var debugShared = 0
+    private static let lock = NSLock()
+    private static var table: [String: WeakBlob] = [:]
+    private final class WeakBlob { weak var blob: ReadBlob?; init(_ b: ReadBlob) { blob = b } }
+
+    init(ptr: UnsafeMutableRawPointer, count: Int, shareKey: String?) {
+        self.ptr = ptr
+        self.count = count
+        self.shareKey = shareKey
+        ReadBudget.shared.add(count)
+        if let shareKey {
+            Self.lock.lock()
+            if Self.table.count > 64 { Self.table = Self.table.filter { $0.value.blob != nil } }
+            Self.table[shareKey] = WeakBlob(self)
+            Self.lock.unlock()
+        }
+    }
+
+    deinit {
+        free(ptr)
+        ReadBudget.shared.release(count)
+    }
+
+    static func lookup(_ key: String) -> ReadBlob? {
+        lock.lock(); defer { lock.unlock() }
+        return table[key]?.blob
+    }
+
+    /// 零拷贝的 Data；Data 活着 blob 就活着
+    var data: Data {
+        Data(bytesNoCopy: ptr, count: count, deallocator: .custom { [self] _, _ in withExtendedLifetime(self) {} })
+    }
+}
+
+/// 一个线程当前持有（或刚让出）的慢盘车道
+final class LaneLease {
+    let volumeKey: String
+    let priority: DiskIO.Priority
+    var held = true
+    var reserved: Int
+    var acquiredAt = CFAbsoluteTimeGetCurrent()
+    var readSecs = 0.0
+    init(volumeKey: String, priority: DiskIO.Priority, reserved: Int) {
+        self.volumeKey = volumeKey; self.priority = priority; self.reserved = reserved
+    }
 }
 
 /// 按卷维护的优先级单车道门控：同卷任意时刻最多 1 个线程真正碰磁盘，
 /// 高优先级任务（当前看图 / 缩放）永远插在后台任务（星级 / EXIF / 清理 / 离屏预热）之前拿到磁头。
-private final class SlowVolumeScheduler {
+/// 任务可以在读完大文件后让出车道（yield），自己接着解码，下一个任务立刻开始读下一个文件
+final class SlowVolumeScheduler {
     static let shared = SlowVolumeScheduler()
+
+    private static let leaseKey = "flipic.lane.lease"
+    static var currentLease: LaneLease? {
+        get { Thread.current.threadDictionary[leaseKey] as? LaneLease }
+        set {
+            if let newValue { Thread.current.threadDictionary[leaseKey] = newValue }
+            else { Thread.current.threadDictionary.removeObject(forKey: leaseKey) }
+        }
+    }
 
     private final class Waiter {
         let priority: DiskIO.Priority
@@ -238,6 +418,7 @@ private final class SlowVolumeScheduler {
 
     private final class Lane {
         var busy = false
+        var busySince = 0.0
         var waiters: [Waiter] = []
     }
 
@@ -247,16 +428,63 @@ private final class SlowVolumeScheduler {
     private var activeCount = 0
     private(set) var debugMaxConcurrent = 0
     private(set) var debugTotalScheduled = 0
+    private(set) var debugYields = 0
 
     func debugResetStats() {
         lock.lock()
         debugMaxConcurrent = 0
         debugTotalScheduled = 0
+        debugYields = 0
         lock.unlock()
     }
 
-    func perform<T>(volumeKey: String, priority: DiskIO.Priority, isCancelled: (() -> Bool)?, _ work: () -> T?) -> T? {
+    func perform<T>(volumeKey: String, priority: DiskIO.Priority, estimate: Int = 0, isCancelled: (() -> Bool)?, _ work: () -> T?) -> T? {
         if isCancelled?() == true { return nil }
+        // 先在车道外排内存预算（不占磁头），再抢车道
+        ReadBudget.shared.admit(estimate: estimate, wait: priority != .interactive, isCancelled: isCancelled)
+        let lease = LaneLease(volumeKey: volumeKey, priority: priority, reserved: estimate)
+        let previous = Self.currentLease
+        acquire(volumeKey: volumeKey, priority: priority)
+        lease.acquiredAt = CFAbsoluteTimeGetCurrent()
+        Self.currentLease = lease
+        defer {
+            Self.currentLease = previous
+            if lease.held {
+                let held = CFAbsoluteTimeGetCurrent() - lease.acquiredAt
+                ReadStats.addNoYield(held)
+                ReadStats.traceLong("held-without-yield", held, priority)
+                releaseLane(volumeKey: volumeKey)
+            }
+            if lease.reserved > 0 { ReadBudget.shared.release(lease.reserved) }
+        }
+        if isCancelled?() == true { return nil }
+        lock.lock()
+        debugTotalScheduled += 1
+        lock.unlock()
+        return work()
+    }
+
+    /// 读完了，磁盘让给下一个等着的任务，本线程继续解码
+    func yield(_ lease: LaneLease) {
+        guard lease.held else { return }
+        lease.held = false
+        let pre = CFAbsoluteTimeGetCurrent() - lease.acquiredAt - lease.readSecs
+        ReadStats.addPreYield(pre)
+        ReadStats.traceLong("pre-read", pre, lease.priority)
+        lock.lock(); debugYields += 1; lock.unlock()
+        releaseLane(volumeKey: lease.volumeKey)
+    }
+
+    /// 让出过车道的任务又要读盘了：按原来的优先级重新排队
+    func reacquire(_ lease: LaneLease) {
+        guard !lease.held else { return }
+        acquire(volumeKey: lease.volumeKey, priority: lease.priority)
+        lease.held = true
+        lease.acquiredAt = CFAbsoluteTimeGetCurrent()
+        lease.readSecs = 0
+    }
+
+    private func acquire(volumeKey: String, priority: DiskIO.Priority) {
         let waiter: Waiter?
         lock.lock()
         let lane = lanes[volumeKey] ?? {
@@ -274,27 +502,19 @@ private final class SlowVolumeScheduler {
             waiter = w
         }
         lock.unlock()
-
         if let waiter { waiter.sem.wait() }
-        defer { release(volumeKey: volumeKey) }
-
-        if isCancelled?() == true { return nil }
         lock.lock()
         activeCount += 1
-        debugTotalScheduled += 1
         if activeCount > debugMaxConcurrent { debugMaxConcurrent = activeCount }
+        lanes[volumeKey]?.busySince = CFAbsoluteTimeGetCurrent()
         lock.unlock()
-        defer {
-            lock.lock()
-            activeCount -= 1
-            lock.unlock()
-        }
-        return work()
     }
 
-    private func release(volumeKey: String) {
+    private func releaseLane(volumeKey: String) {
         lock.lock()
+        activeCount -= 1
         guard let lane = lanes[volumeKey] else { lock.unlock(); return }
+        ReadStats.addLaneBusy(CFAbsoluteTimeGetCurrent() - lane.busySince)
         if lane.waiters.isEmpty {
             lane.busy = false
             lock.unlock()

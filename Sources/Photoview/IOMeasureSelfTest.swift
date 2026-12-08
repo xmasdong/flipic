@@ -26,6 +26,15 @@ enum IOMeasure {
         if let logURL { try? (lines.joined(separator: "\n") + "\n").write(to: logURL, atomically: true, encoding: .utf8) }
     }
 
+    /// 本进程生命周期内的物理内存占用峰值（phys_footprint，和活动监视器「内存」一致）
+    static func peakFootprintBytes() -> UInt64 {
+        var ri = rusage_info_v4()
+        let rc = withUnsafeMutablePointer(to: &ri) { p in
+            p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+        }
+        return rc == 0 ? ri.ri_lifetime_max_phys_footprint : 0
+    }
+
     static func diskBytesRead() -> UInt64 {
         var ri = rusage_info_v4()
         let rc = withUnsafeMutablePointer(to: &ri) { p in
@@ -113,6 +122,9 @@ enum IOMeasure {
         let lock = NSLock()
         var maxOpen = 0, openNow = 0
         var seenOpen = Set<String>()
+        // 每 5ms 看一眼：这段时间本进程从磁盘多读了多少字节，记到当时开着的文件头上（没有开着的文件记在 "(none)"）
+        var attributed: [String: UInt64] = [:]
+        var lastDisk = diskBytesRead()
         var pausedForScan = false
         var stop = false
         // fd 里的路径是解开符号链接的（/private/tmp），standardizedFileURL 是 /tmp
@@ -127,6 +139,14 @@ enum IOMeasure {
                     openNow = Set(list).count
                     maxOpen = max(maxOpen, openNow)
                     seenOpen.formUnion(list)
+                    let cur = diskBytesRead()
+                    let delta = cur &- lastDisk
+                    lastDisk = cur
+                    if delta > 0 {
+                        let keys = Set(list).map { ($0 as NSString).lastPathComponent }
+                        if keys.isEmpty { attributed["(none)", default: 0] += delta }
+                        else { for k in keys { attributed[k, default: 0] += delta / UInt64(keys.count) } }
+                    }
                     lock.unlock()
                 }
                 usleep(5000)
@@ -249,6 +269,16 @@ enum IOMeasure {
             }
             let touchTimes = firstTouch.values.sorted()
             log("events: " + events.joined(separator: " → "))
+            lock.lock(); let opened = seenOpen.map { ($0 as NSString).lastPathComponent }.sorted(); lock.unlock()
+            log("opened files (\(opened.count)): " + opened.joined(separator: ", "))
+            lock.lock()
+            let top = attributed.sorted { $0.value > $1.value }.prefix(14).map { String(format: "%@=%.1fMB", $0.key, mb($0.value)) }
+            lock.unlock()
+            log("disk bytes by open file (sampled): " + top.joined(separator: ", "))
+            let flushed = ExtDiskCache.shared.flushPending(timeout: 8)
+            log("extcache counters: \(ExtDiskCache.shared.debugCountsText) flushedAtEnd=\(flushed ? 1 : 0)")
+            log("pipeline: laneYields=\(DiskIO.debugLaneYields) sharedReads=\(DiskIO.debugReadShared) budgetPeakMB=\(String(format: "%.0f", Double(DiskIO.debugReadBudgetPeak) / 1_048_576)) budgetWaits=\(DiskIO.debugReadBudgetWaits) \(ReadStats.summary)")
+            log(String(format: "peakFootprintMB=%.1f", mb(peakFootprintBytes())))
             log(String(format: "per-type: raw %d files %.1fMB read %.1fMB (%.0f%%) full=%d partial=%d | other %d files %.1fMB read %.1fMB (%.0f%%) full=%d partial=%d",
                        rawCount, mb(rawBytes), mb(resRaw), pct(resRaw, rawBytes), rawFull, rawPart,
                        paths.count - rawCount, mb(otherBytes), mb(resOther), pct(resOther, otherBytes), otherFull, otherPart))

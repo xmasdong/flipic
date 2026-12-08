@@ -1606,6 +1606,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 裁剪、拉直的保存正在写盘时，等写完再退出（写的是临时文件，原图不会写一半，但临时文件会留在文件夹里）
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // 外接盘缩略图 / 预览的本机缓存写入是后台排队的，退出前最多等 2 秒让它们落盘，否则下次打开还得重读外接盘
+        ExtDiskCache.shared.flushPending(timeout: 2)
         let testing = CommandLine.arguments.contains("--cropquittest")
         guard Straighten.hasActiveSave else { return .terminateNow }
         if testing { NSLog("QUITTEST applicationShouldTerminate: save running, terminate later") }

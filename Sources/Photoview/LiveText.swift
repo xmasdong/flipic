@@ -174,10 +174,15 @@ final class TextAnalysisStore {
 
     private func compute(_ key: Key, prefetch: Bool) async -> ImageAnalysis? {
         let url = key.url
-        let img: CGImage? = DiskIO.run(for: url, priority: prefetch ? .prefetch : .interactive) {
-            guard let d = ImageLoader.decodedFull(url: url, maxPixel: Self.maxPixel) else { return nil }
-            return key.turns == 0 ? d : ImageLoader.rotated(d, quarterTurns: key.turns)
-        }
+        // 外接慢盘上本机 SSD 已有这张的屏幕尺寸预览（最长边 ≤ 2560）就直接用它识别，不再为认字把整张原图（几十 MB）再读一遍外接盘；
+        // 没有缓存才回源解码。原图本身不超过 2560 时缓存就是原图分辨率，识别结果一样
+        let cached: CGImage? = Volumes.isSlowStorage(url)
+            ? ExtDiskCache.shared.load(for: url, kind: .preview, minLongEdge: ExtDiskCache.maxPreviewEdge)?.image : nil
+        let img: CGImage? = cached.map { key.turns == 0 ? $0 : ImageLoader.rotated($0, quarterTurns: key.turns) }
+            ?? DiskIO.run(for: url, priority: prefetch ? .prefetch : .interactive) {
+                guard let d = ImageLoader.decodedFull(url: url, maxPixel: Self.maxPixel) else { return nil }
+                return key.turns == 0 ? d : ImageLoader.rotated(d, quarterTurns: key.turns)
+            }
         guard let img else { return nil }
         return await analyze(img, prefetch: prefetch)
     }

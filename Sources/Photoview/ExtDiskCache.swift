@@ -18,8 +18,8 @@ import UniformTypeIdentifiers
 ///    [4..7]  origW (Float32 LE) — 原图转正后宽
 ///    [8..11] origH (Float32 LE) — 原图转正后高
 ///    [12..15] encodedLongEdge (UInt32 LE) — 本缓存图长边像素
-///    [16..19] flags (UInt32 LE, 保留)
-///    [20..]  JPEG 数据（Display P3 / sRGB）
+///    [16..19] flags (UInt32 LE)：bit0 = 动图（保留），bit1 = 带真实透明（数据是 PNG，不是 JPEG）
+///    [20..]  JPEG 数据（Display P3 / sRGB）；真正有透明像素的图用 PNG 无损存，保住 alpha
 ///    命中本机 SSD 缓存时一次顺序读同时恢复 ImageInfo 与清晰预览，外接盘 0 I/O、0 RAW 耗时解码。
 /// 4. 异步后台原子写盘，500 MB LRU 自动淘汰（超限压回 400 MB）；直接版与 App Store 沙盒版通用。
 final class ExtDiskCache {
@@ -37,6 +37,8 @@ final class ExtDiskCache {
         let image: CGImage
         let info: ImageInfo
         let encodedLongEdge: Int
+        /// 缓存里是带真实透明像素的 PNG（上屏时要标成透明图）
+        var hasAlpha = false
     }
 
     static var shared = ExtDiskCache(directory: defaultDirectory)
@@ -59,6 +61,9 @@ final class ExtDiskCache {
     static let defaultMaxBytes: Int64 = 500 << 20    // 500 MB
     private static let magic: [UInt8] = [0x46, 0x50, 0x43, 0x31]   // "FPC1"
     private static let headerBytes = 20
+    private static let flagAnimated: UInt32 = 1
+    private static let flagAlpha: UInt32 = 2
+    private static let maxAlphaPNGBytes = 12 << 20
 
     let directory: URL
     let maxBytes: Int64
@@ -69,12 +74,17 @@ final class ExtDiskCache {
     private var stamps: [URL: FileStamp] = [:]
     /// 正在后台写盘的键（去重 & 限制积压）
     private var pendingWrites = Set<String>()
+    /// 排队待编码的图占的内存（CGImage 像素字节）：超过上限就不再排（批量派生预览时反压调用方）
+    private var pendingBytes = 0
+    private static let pendingBytesCap = 96 << 20
+    /// 所有排队 / 正在写的任务；退出时 flushPending 等它清空
+    private let inflight = DispatchGroup()
     /// 上次 touch mtime 的时间（同一键 1 小时内不重复 touch，减少 SSD 写放大）
     private var touchedAt: [String: TimeInterval] = [:]
     private var bytesWrittenSinceTrim: Int64 = 0
 
     /// 低优先级串行写队列：后台落盘绝不抢前台看图与翻页的 CPU/IO
-    private let writeQueue = DispatchQueue(label: "flipic.extcache.write", qos: .background)
+    private let writeQueue = DispatchQueue(label: "flipic.extcache.write", qos: .utility)
     /// 测试统计（命中次数与写盘次数）
     private(set) var debugHits = 0
     private(set) var debugWrites = 0
@@ -99,6 +109,18 @@ final class ExtDiskCache {
             stamps[url.standardizedFileURL] = FileStamp(size: size, mtime: mt)
         }
         lock.unlock()
+    }
+
+    /// 目录枚举时登记过的文件大小（不会去碰外接盘）；没登记过返回 nil
+    func knownSize(for url: URL) -> Int64? {
+        lock.lock(); defer { lock.unlock() }
+        return stamps[url.standardizedFileURL]?.size
+    }
+
+    /// 退出 / 测试收尾：等排队中的缓存写入落盘（最多等 timeout 秒，写不完就放弃，缓存丢了只是下次重解）。返回是否全部写完
+    @discardableResult
+    func flushPending(timeout: TimeInterval = 3) -> Bool {
+        inflight.wait(timeout: .now() + timeout) == .success
     }
 
     /// 文件在软件内被旋转/外部改写后，丢弃其缓存指纹与旧盘上条目
@@ -135,11 +157,11 @@ final class ExtDiskCache {
               let key = keyFor(url: url, kind: kind) else { return nil }
         let file = directory.appendingPathComponent("\(key).fpc")
         guard let data = try? Data(contentsOf: file), data.count > Self.headerBytes,
-              let hdr = parseHeader(data) else { return nil }
+              let hdr = parseHeader(data) else { count("miss.\(kind.rawValue).nofile"); return nil }
         let origLong = max(hdr.origSize.width, hdr.origSize.height)
         let need = min(minLongEdge, origLong > 0 ? origLong : minLongEdge)
         // 缓存图比当前窗口需要的明显小太多（例如 1080p 换到 5K 屏），不勉强用，回源重解更清的并覆盖
-        guard CGFloat(hdr.encodedLongEdge) >= need * 0.85 else { return nil }
+        guard CGFloat(hdr.encodedLongEdge) >= need * 0.85 else { count("miss.\(kind.rawValue).small"); return nil }
         let jpegSlice = data.subdata(in: Self.headerBytes..<data.count)
         guard let src = CGImageSourceCreateWithData(jpegSlice as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let img = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else {
@@ -147,26 +169,37 @@ final class ExtDiskCache {
         }
         touchForLRU(key: key, file: file)
         lock.lock(); debugHits += 1; lock.unlock()
+        count("hit.\(kind.rawValue)")
         return Hit(image: img, info: ImageInfo(pixelSize: hdr.origSize, isAnimated: hdr.isAnimated),
-                   encodedLongEdge: hdr.encodedLongEdge)
+                   encodedLongEdge: hdr.encodedLongEdge, hasAlpha: hdr.hasAlpha)
     }
 
     // MARK: - 写缓存（异步后台队列，绝不阻塞看图）
 
-    func store(_ image: CGImage, origSize: CGSize, for url: URL, kind: Kind) {
-        guard Self.enabled, Volumes.isSlowStorage(url), !Video.isVideo(url),
-              !ImageLoader.hasAlphaChannel(image),
-              !(ImageLoader.isHDR(image) && ImageLoader.hdrActive),
-              let key = keyFor(url: url, kind: kind) else { return }
+    /// blocking：批量派生（胶片条预热顺带出预览）时，排队内存超限就等一会儿而不是丢掉；看图主路径不阻塞
+    func store(_ image: CGImage, origSize: CGSize, for url: URL, kind: Kind, blocking: Bool = false) {
+        count("store.\(kind.rawValue)")
+        guard Self.enabled, Volumes.isSlowStorage(url), !Video.isVideo(url) else { count("skip.notEligible"); return }
+        guard !(ImageLoader.isHDR(image) && ImageLoader.hdrActive) else { count("skip.hdr"); return }
+        guard let key = keyFor(url: url, kind: kind) else { count("skip.noKey"); return }
 
-        lock.lock()
-        // 已经排着写、或者队列积压太多（连翻几十张）时跳过，等用户停下来自然会写入正在看的图
-        if pendingWrites.contains(key) || pendingWrites.count >= 24 {
+        let cost = max(1, image.bytesPerRow * image.height)
+        let deadline = Date().addingTimeInterval(8)
+        while true {
+            lock.lock()
+            // 已经排着写：跳过。队列积压的内存太多（连翻几十张 / 批量预热）时：看图路径丢掉，等用户停下来自然会写入正在看的图；批量路径等一会儿
+            if pendingWrites.contains(key) { lock.unlock(); count("skip.pending"); return }
+            if pendingBytes == 0 || pendingBytes + cost <= Self.pendingBytesCap {
+                pendingWrites.insert(key)
+                pendingBytes += cost
+                inflight.enter()
+                lock.unlock()
+                break
+            }
             lock.unlock()
-            return
+            if !blocking || Date() > deadline { count("skip.backlog"); return }
+            Thread.sleep(forTimeInterval: 0.02)
         }
-        pendingWrites.insert(key)
-        lock.unlock()
 
         let quality: Double = kind == .preview ? 0.86 : 0.80
         // 缩略图上限放宽到 640 px（覆盖工作台最大格子 320pt @2x），否则工作台 384px 格子写盘被截到 240px、下次重开直接 miss
@@ -176,24 +209,35 @@ final class ExtDiskCache {
             defer {
                 self.lock.lock()
                 self.pendingWrites.remove(key)
+                self.pendingBytes -= cost
                 self.lock.unlock()
+                self.inflight.leave()
             }
-            let targetImg = Self.downscaleIfNeeded(image, maxEdge: capEdge)
+            // PNG、PSD 等解出来带 alpha 通道，但绝大多数其实每个像素都不透明：真不透明的压成 JPEG，真有透明的用 PNG 无损存
+            guard let prepared = Self.prepare(image, maxEdge: capEdge) else { return }
+            let targetImg = prepared.image
             let encodedLong = max(targetImg.width, targetImg.height)
-            let jpeg = NSMutableData()
-            guard let dest = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil) else { return }
-            CGImageDestinationAddImage(dest, targetImg, [
-                kCGImageDestinationLossyCompressionQuality as String: quality,
-            ] as CFDictionary)
-            guard CGImageDestinationFinalize(dest), jpeg.length > 0 else { return }
+            let bytes = NSMutableData()
+            let utType = prepared.hasAlpha ? UTType.png : UTType.jpeg
+            guard let dest = CGImageDestinationCreateWithData(bytes, utType.identifier as CFString, 1, nil) else { return }
+            if prepared.hasAlpha {
+                CGImageDestinationAddImage(dest, targetImg, nil)
+            } else {
+                CGImageDestinationAddImage(dest, targetImg, [
+                    kCGImageDestinationLossyCompressionQuality as String: quality,
+                ] as CFDictionary)
+            }
+            guard CGImageDestinationFinalize(dest), bytes.length > 0 else { return }
+            // 真透明图的 PNG 太大（超过 12 MB）就不存了，一张顶掉 40 张普通预览不划算
+            if prepared.hasAlpha, bytes.length > Self.maxAlphaPNGBytes { self.count("skip.alphaTooBig"); return }
 
-            var payload = Data(capacity: Self.headerBytes + jpeg.length)
+            var payload = Data(capacity: Self.headerBytes + bytes.length)
             payload.append(contentsOf: Self.magic)
             Self.appendU32LE(&payload, Float(origSize.width).bitPattern)
             Self.appendU32LE(&payload, Float(origSize.height).bitPattern)
             Self.appendU32LE(&payload, UInt32(max(1, encodedLong)))
-            Self.appendU32LE(&payload, 0)
-            payload.append(jpeg as Data)
+            Self.appendU32LE(&payload, prepared.hasAlpha ? Self.flagAlpha : 0)
+            payload.append(bytes as Data)
 
             let fm = FileManager.default
             try? fm.createDirectory(at: self.directory, withIntermediateDirectories: true)
@@ -211,6 +255,7 @@ final class ExtDiskCache {
             var shouldTrim = false
             self.lock.lock()
             self.debugWrites += 1
+            self.debugCounts["write.\(kind.rawValue)\(prepared.hasAlpha ? ".alpha" : "")", default: 0] += 1
             self.bytesWrittenSinceTrim += Int64(payload.count)
             if self.bytesWrittenSinceTrim >= min(16 << 20, max(1, self.maxBytes / 4)) {
                 self.bytesWrittenSinceTrim = 0
@@ -232,7 +277,17 @@ final class ExtDiskCache {
     }
 
     func debugResetCounters() {
-        lock.lock(); debugHits = 0; debugWrites = 0; lock.unlock()
+        lock.lock(); debugHits = 0; debugWrites = 0; debugCounts.removeAll(); lock.unlock()
+    }
+
+    /// 测试统计：按原因分的写入 / 跳过 / 未命中计数（IOMEASURE summary 会打印）
+    private var debugCounts: [String: Int] = [:]
+    private func count(_ k: String) {
+        lock.lock(); debugCounts[k, default: 0] += 1; lock.unlock()
+    }
+    var debugCountsText: String {
+        lock.lock(); defer { lock.unlock() }
+        return debugCounts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
     }
 
     // MARK: - 管理与 LRU 淘汰
@@ -334,7 +389,7 @@ final class ExtDiskCache {
         }
     }
 
-    private func parseHeader(_ data: Data) -> (origSize: CGSize, encodedLongEdge: Int, isAnimated: Bool)? {
+    private func parseHeader(_ data: Data) -> (origSize: CGSize, encodedLongEdge: Int, isAnimated: Bool, hasAlpha: Bool)? {
         guard data.count >= Self.headerBytes else { return nil }
         return data.withUnsafeBytes { raw in
             let b = raw.bindMemory(to: UInt8.self)
@@ -347,13 +402,44 @@ final class ExtDiskCache {
             let long = Int(u32(12))
             let flags = u32(16)
             guard w > 0, h > 0, w.isFinite, h.isFinite, long > 0 else { return nil }
-            return (CGSize(width: w, height: h), long, (flags & 1) != 0)
+            return (CGSize(width: w, height: h), long, (flags & Self.flagAnimated) != 0, (flags & Self.flagAlpha) != 0)
         }
     }
 
     private static func appendU32LE(_ d: inout Data, _ v: UInt32) {
         var le = v.littleEndian
         withUnsafeBytes(of: &le) { d.append(contentsOf: $0) }
+    }
+
+    /// 缩到 maxEdge 以内并判断有没有真实透明：没有 alpha 通道的原样缩；有 alpha 通道的画成 8 位带 alpha，
+    /// 逐像素看 alpha 是否全是 255，全不透明就改画成不带 alpha 的（可以压 JPEG），否则保留 alpha（压 PNG）
+    private static func prepare(_ img: CGImage, maxEdge: CGFloat) -> (image: CGImage, hasAlpha: Bool)? {
+        guard ImageLoader.hasAlphaChannel(img) else { return (downscaleIfNeeded(img, maxEdge: maxEdge), false) }
+        let long = CGFloat(max(img.width, img.height))
+        let k = min(1, maxEdge / long)
+        let w = max(1, Int((CGFloat(img.width) * k).rounded())), h = max(1, Int((CGFloat(img.height) * k).rounded()))
+        let space = img.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.displayP3)!
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let base = ctx.data else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let rowBytes = ctx.bytesPerRow
+        let p = base.bindMemory(to: UInt8.self, capacity: rowBytes * h)
+        var opaque = true
+        scan: for y in 0..<h {
+            var o = y * rowBytes + 3
+            for _ in 0..<w {
+                if p[o] != 255 { opaque = false; break scan }
+                o += 4
+            }
+        }
+        guard let withAlpha = ctx.makeImage() else { return nil }
+        if !opaque { return (withAlpha, true) }
+        guard let flat = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        flat.draw(withAlpha, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return flat.makeImage().map { ($0, false) }
     }
 
     private static func downscaleIfNeeded(_ img: CGImage, maxEdge: CGFloat) -> CGImage {

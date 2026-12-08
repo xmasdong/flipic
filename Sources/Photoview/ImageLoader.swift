@@ -122,7 +122,10 @@ final class ImageLoader {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         if !CleanupUnit.isRaw(url) {
             if Volumes.isSlowStorage(url) {
-                if let data = DiskIO.readFileData(url, maxBytes: 64 << 20), data.count < (64 << 20) {
+                // 已知超过整读上限的大文件直接交给 ImageIO 按需读，别先白读 64 MB 再丢掉
+                let known = ExtDiskCache.shared.knownSize(for: url)
+                if known == nil || known! < Int64(DiskIO.wholeFileLimit),
+                   let data = DiskIO.readFileData(url, maxBytes: DiskIO.wholeFileLimit), data.count < DiskIO.wholeFileLimit {
                     return CGImageSourceCreateWithData(data as CFData, options)
                 }
             } else if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 64 << 20,
@@ -155,6 +158,8 @@ final class ImageLoader {
             kCGImageSourceShouldCacheImmediately: true,
         ]
         if hdr { addHDRRequest(&options) }
+        let t0 = CFAbsoluteTimeGetCurrent()
+        defer { ReadStats.addDecode(CFAbsoluteTimeGetCurrent() - t0) }
         return CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary)
     }
 
@@ -222,7 +227,7 @@ final class ImageLoader {
         if slow, !Video.isVideo(url),
            let disk = ExtDiskCache.shared.load(for: url, kind: .preview, minLongEdge: min(maxPixel, ExtDiskCache.maxPreviewEdge)) {
             infoCache.setObject(InfoBox(disk.info), forKey: url as NSURL)
-            let img = Self.displayReady(disk.image, transparent: false)
+            let img = Self.displayReady(disk.image, transparent: disk.hasAlpha)
             let storedPx = max(CGFloat(max(img.width, img.height)), min(maxPixel, ExtDiskCache.maxPreviewEdge))
             previewCache.set(CGBox(image: img, px: storedPx), for: url, cost: pixelBytes(img))
             draftCache.remove(url)
@@ -298,22 +303,28 @@ final class ImageLoader {
 
     private func storeThumb(downscaling src: CGImage, for url: URL) {
         let px = FilmstripView.thumbPixel
-        let k = min(1, px / CGFloat(max(src.width, src.height)))
-        let w = max(1, Int((CGFloat(src.width) * k).rounded())), h = max(1, Int((CGFloat(src.height) * k).rounded()))
-        let space = src.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        let opaque = !Self.hasAlphaChannel(src)
-        let alphaInfo: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
-        guard !Self.isHDR(src),
-              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                  bitmapInfo: alphaInfo.rawValue) else { return }
-        ctx.interpolationQuality = .high
-        ctx.draw(src, in: CGRect(x: 0, y: 0, width: w, height: h))
-        guard let img = ctx.makeImage() else { return }
+        guard let img = Self.downscaled(src, maxPixel: px) else { return }
         thumbCache.set(CGBox(image: img, px: px), for: url, cost: pixelBytes(img))
-        if opaque, Volumes.isSlowStorage(url), !Video.isVideo(url) {
+        // 带 alpha 通道的图（PNG、PSD）由 ExtDiskCache 判断是否真有透明像素，全不透明的照样压 JPEG 存
+        if Volumes.isSlowStorage(url), !Video.isVideo(url) {
             let orig = cachedInfo(for: url)?.pixelSize ?? CGSize(width: src.width, height: src.height)
             ExtDiskCache.shared.store(img, origSize: orig, for: url, kind: .thumb)
         }
+    }
+
+    /// 按长边 maxPixel 缩小（不放大）；保留 alpha，HDR 不缩（返回 nil）
+    static func downscaled(_ src: CGImage, maxPixel px: CGFloat) -> CGImage? {
+        let k = min(1, px / CGFloat(max(src.width, src.height)))
+        let w = max(1, Int((CGFloat(src.width) * k).rounded())), h = max(1, Int((CGFloat(src.height) * k).rounded()))
+        let space = src.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        let opaque = !hasAlphaChannel(src)
+        let alphaInfo: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
+        guard !isHDR(src),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: alphaInfo.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(src, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage()
     }
 
     /// RAW 先用相机内嵌的 JPEG 预览：4000 万像素的 RAF 冷启动解码要 4 秒，内嵌预览不到 0.1 秒。
@@ -364,7 +375,11 @@ final class ImageLoader {
     static let debugIgnoreSystemRAW = UserDefaults.standard.bool(forKey: "debugIgnoreSystemRAW")
 
     private static func systemDecodedFull(url: URL, maxPixel: CGFloat?, hdr: Bool) -> CGImage? {
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+        // 慢盘上的非 RAW 文件整个顺序读进内存再解（和预览、缩略图共用同一份读入）：
+        // 让 ImageIO 按 URL 自己分页读，在用户态 ExFAT 外接盘上只有十几 MB/s，还会长时间占着磁头
+        let slowWhole = !CleanupUnit.isRaw(url) && Volumes.isSlowStorage(url)
+        guard let src = (slowWhole ? imageSource(url: url) : nil)
+                ?? CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
             return nil
         }
         let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [String: Any]
@@ -540,6 +555,14 @@ final class ImageLoader {
                 thumbCache.set(CGBox(image: disk.image, px: px), for: url, cost: pixelBytes(disk.image))
                 return disk.image
             }
+            // 缩略图档没有、预览档有（比如这张图是当前看的，预览先落了盘）：从本机 SSD 的预览缩一张，不碰外接盘
+            if slow, !Video.isVideo(url), let pv = ExtDiskCache.shared.load(for: url, kind: .preview, minLongEdge: px),
+               let small = Self.downscaled(pv.image, maxPixel: px) {
+                infoCache.setObject(InfoBox(pv.info), forKey: url as NSURL)
+                ExtDiskCache.shared.store(small, origSize: pv.info.pixelSize, for: url, kind: .thumb)
+                thumbCache.set(CGBox(image: small, px: px), for: url, cost: pixelBytes(small))
+                return small
+            }
             var decoded: CGImage?
             var meta: ImageInfo? = cachedInfo(for: url)
             if Video.isVideo(url) {
@@ -578,7 +601,17 @@ final class ImageLoader {
                         : Self.imageSource(url: url)
                     if let src {
                         if meta == nil { meta = info(for: url, source: src) }
-                        decoded = Self.renderThumbnail(source: src, maxPixel: px, allowEmbedded: allowEmb)
+                        // 慢盘上整个文件已经读进内存了（PNG、PSD 这类没有内嵌缩略图的格式必须整读）：
+                        // 同一次解码顺带出屏幕尺寸的预览存进本机 SSD，缩略图再从它缩小，文件不用再读第二遍
+                        if slow, !Self.hdrActive, meta?.isAnimated != true,
+                           let pv = Self.renderThumbnail(source: src, maxPixel: ExtDiskCache.maxPreviewEdge) {
+                            let orig = meta?.pixelSize ?? CGSize(width: pv.width, height: pv.height)
+                            ExtDiskCache.shared.store(pv, origSize: orig, for: url, kind: .preview, blocking: !DiskIO.holdsLane)
+                            decoded = Self.downscaled(pv, maxPixel: px)
+                        }
+                        if decoded == nil {
+                            decoded = Self.renderThumbnail(source: src, maxPixel: px, allowEmbedded: allowEmb)
+                        }
                     }
                 }
             }

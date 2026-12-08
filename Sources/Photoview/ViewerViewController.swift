@@ -2206,15 +2206,20 @@ final class ViewerViewController: NSViewController {
             next += 1
         }
         let loader = self.loader
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            for url in urls {
-                // 视频播放中先停：4K 素材在存储卡上要的读盘带宽和解码器，别让预热缩略图抢走（等的时候不抓着窗口不放）
-                while VideoPlayback.anyPlaying, self?.warmupGeneration == gen { Thread.sleep(forTimeInterval: 0.25) }
-                guard let self, self.warmupGeneration == gen else { return }
-                _ = DiskIO.run(for: url, priority: .background, isCancelled: { [weak self] in self?.warmupGeneration != gen }) {
-                    loader.thumb(for: url)
+        // 慢盘上两路并发：车道只管读，一路在解码时另一路已经在读下一张，磁盘不空转；交错取下标，仍然由近到远
+        let width = dir.map(Volumes.isSlowStorage) == true ? 2 : 1
+        for lane in 0..<width {
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                for idx in stride(from: lane, to: urls.count, by: width) {
+                    let url = urls[idx]
+                    // 视频播放中先停：4K 素材在存储卡上要的读盘带宽和解码器，别让预热缩略图抢走（等的时候不抓着窗口不放）
+                    while VideoPlayback.anyPlaying, self?.warmupGeneration == gen { Thread.sleep(forTimeInterval: 0.25) }
+                    guard let self, self.warmupGeneration == gen else { return }
+                    _ = DiskIO.run(for: url, priority: .background, isCancelled: { [weak self] in self?.warmupGeneration != gen }) {
+                        loader.thumb(for: url)
+                    }
+                    Thread.sleep(forTimeInterval: 0.03)
                 }
-                Thread.sleep(forTimeInterval: 0.03)
             }
         }
     }

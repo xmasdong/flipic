@@ -2634,6 +2634,9 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.74", "2026-12-08", [
+            "外接硬盘、存储卡上更快（免费）：PNG、PSD 和 RAW 的预览现在也会存到 Mac 本机，第二次打开同一个文件夹基本不用再读硬盘，拔了再插也一样；第一次打开也更快，硬盘读文件和解码同时进行。",
+        ]),
         ("1.0.73", "2026-12-08", [
             "修复：1.0.72 更新后「设置 › Pro」页面空白。",
         ]),
@@ -2721,6 +2724,9 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.74", "2026-12-08", [
+            "Faster on external drives and memory cards (Free): previews of PNG, PSD and RAW files are now kept on your Mac too, so reopening a folder barely touches the drive, even after unplugging it; the first open is quicker as well, because reading and decoding now run side by side.",
+        ]),
         ("1.0.73", "2026-12-08", [
             "Fixed: the Settings › Pro page was blank after updating to 1.0.72.",
         ]),
