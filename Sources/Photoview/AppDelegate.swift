@@ -264,6 +264,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--bigfoldertest"), i + 2 < CommandLine.arguments.count {
+            // --bigfoldertest <输出文件夹> <照片>：十几万张的文件夹里打开一张，量首图上屏、主线程卡顿、完整列表装上，最后一行 BIGFOLDER summary
+            buildMenu()
+            windowController = ViewerWindowController()
+            windowController.showWindow(nil)
+            let out = CommandLine.arguments[i + 1], file = CommandLine.arguments[i + 2]
+            DispatchQueue.main.async { [weak self] in
+                (self?.windowController.contentViewController as? ViewerViewController)?.runBigFolderTest(outDir: out, file: file)
+            }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--listtest"), i + 1 < CommandLine.arguments.count {
             // --listtest <文件>：打开一个文件，列出同文件夹里能翻到的图片，逐张确认解码出画面
             buildMenu()

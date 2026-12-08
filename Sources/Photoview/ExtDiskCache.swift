@@ -96,14 +96,14 @@ final class ExtDiskCache {
     }
 
     /// 目录列完后批量登记文件指纹（FolderModel / Workbench 已通过列目录拿到，零额外外接盘 syscall）
-    func register(items: [ImageItem]) {
-        register(stamps: items.map { ($0.url, Int64($0.fileSize), $0.modified) })
+    func register(items: [ImageItem], prune: Bool = true) {
+        register(stamps: items.map { ($0.url, Int64($0.fileSize), $0.modified) }, prune: prune)
     }
 
-    func register(stamps list: [(URL, Int64, Date?)]) {
+    func register(stamps list: [(URL, Int64, Date?)], prune: Bool = true) {
         guard !list.isEmpty else { return }
         lock.lock()
-        if stamps.count > 20_000 { stamps.removeAll(keepingCapacity: true) }
+        if prune, stamps.count > 20_000 { stamps.removeAll(keepingCapacity: true) }
         for (url, size, modified) in list {
             let mt = Int64((modified?.timeIntervalSince1970 ?? 0).rounded())
             stamps[url.standardizedFileURL] = FileStamp(size: size, mtime: mt)

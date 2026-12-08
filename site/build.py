@@ -2634,6 +2634,9 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.76", "2026-12-09", [
+            "修复：文件夹里照片非常多（十几万张）时，双击一张照片要卡很久才打开，在外接硬盘上像是打不开。现在先显示你点的这张，整个文件夹的列表在后台准备，好了再接上。在这样的大文件夹里翻页、切回 Flipic 时也不再卡顿。",
+        ]),
         ("1.0.75", "2026-12-08", [
             "修复（Pro 工作台）：在外接硬盘上删除照片后按 ⌘Z 放回，照片要等很久或切换文件夹后才重新出现在列表里。现在立刻出现。重命名、修正后缀、旋转后另存在外接硬盘上也不再让列表卡住。",
         ]),
@@ -2727,6 +2730,9 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.76", "2026-12-09", [
+            "Fixed: in a folder with a very large number of photos (100,000 or more), double-clicking a photo froze for a long time before it opened, and on an external drive it looked as if it never would. The photo you clicked now shows first, and the rest of the folder is listed in the background and joins when ready. Paging and switching back to Flipic in such folders no longer stall either.",
+        ]),
         ("1.0.75", "2026-12-08", [
             "Fixed (Pro Workbench): on an external drive, a photo put back with ⌘Z after deleting took a long time to reappear in the list, or only showed up after switching folders. It now reappears at once. Renaming, fixing an extension and saving a rotated copy on an external drive no longer stall the list either.",
         ]),

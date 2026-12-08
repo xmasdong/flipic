@@ -1341,6 +1341,15 @@ final class ViewerViewController: NSViewController {
     func open(urls: [URL]) {
         guard let first = urls.first else { return }
         open(url: first)
+        // 文件夹很大、列表还在后台列：等完整列表装上再选中这几张
+        pendingPickedOpen = folder.isPartial && urls.count > 1 ? urls : nil
+        if pendingPickedOpen != nil { return }
+        selectPickedOpen(urls)
+    }
+
+    private var pendingPickedOpen: [URL]?
+
+    private func selectPickedOpen(_ urls: [URL]) {
         let want = Set(urls.map { $0.standardizedFileURL.path })
         let idx = folder.items.indices.filter { want.contains(folder.items[$0].url.standardizedFileURL.path) }
         guard idx.count > 1 else { return }
@@ -1372,11 +1381,13 @@ final class ViewerViewController: NSViewController {
         filmUI.panel?.forgetThumbs()
         #endif
         folderGeneration += 1
+        pendingPickedOpen = nil
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
         showFirstAfterResort = isDir.boolValue
         openedFile = !isDir.boolValue
         peekOnFirstImage = !isDir.boolValue && Self.openInPeek && !CommandLine.arguments.contains(where: { $0.hasPrefix("--") && !["--peekopentest", "--press-esc", "--press-next"].contains($0) })
+        let readable = true
         let slow = Volumes.isSlowStorage(url)
         currentFolderSlow = slow
         // 外接慢速机械盘最怕多线程抢磁头寻道：切单通道顺序读反而快 2–4 倍；内置 SSD 照旧并发拉满
@@ -1391,18 +1402,192 @@ final class ViewerViewController: NSViewController {
                 _ = DiskIO.run(for: target, priority: .interactive) { loader.preview(for: target, maxPixel: px) }
             }
         }
-        let ok = folder.open(url: url)
-        if ok { ExtDiskCache.shared.register(items: folder.allItems) }
+        let listed = beginListing(url: url, isDir: isDir.boolValue)
+        finishOpen(url: url, isDir: isDir.boolValue, ok: listed.ok, waiting: listed.waiting, slow: slow, readable: readable)
+    }
+
+    // MARK: - 打开：列目录放到后台
+
+    /// 主线程最多等列目录这么久；等到了就和以前一样一步到位，等不到先把打开的这一张放上屏，列完再换成完整列表
+    static var listingBudget: TimeInterval = 0.15
+    /// 超过这个张数的文件夹，和磁盘对一遍、重排、登记缓存这类按张数线性增长的活都放到后台
+    static let bigFolderCount = 20_000
+
+    /// 后台列目录的交接盒：主线程等到了就直接拿，没等到就由后台线程在列完时通知主线程
+    private final class ListingBox {
+        private let lock = NSLock()
+        private let done = DispatchSemaphore(value: 0)
+        private var result: FolderListing?
+        private var abandoned = false
+        var onLate: ((FolderListing) -> Void)?
+        /// 后台线程交结果；主线程已经放弃等待时，改走 onLate
+        func deliver(_ l: FolderListing) {
+            lock.lock()
+            if abandoned { lock.unlock(); DispatchQueue.main.async { [self] in onLate?(l) }; return }
+            result = l
+            lock.unlock()
+            done.signal()
+        }
+        /// 主线程等；到时间没有就放弃，之后由 onLate 接
+        func wait(_ seconds: TimeInterval) -> FolderListing? {
+            if done.wait(timeout: .now() + seconds) == .success { return result }
+            lock.lock(); defer { lock.unlock() }
+            if let r = result { return r }
+            abandoned = true
+            return nil
+        }
+    }
+
+    /// 返回 ok：列表里有可以显示的照片；waiting：打开的是文件夹、列表还在后台列，先显示空白等着
+    private func beginListing(url: URL, isDir: Bool) -> (ok: Bool, waiting: Bool) {
+        let plan = folder.prepareOpen(url: url)
+        let gen = folderGeneration
+        let box = ListingBox()
+        box.onLate = { [weak self] l in self?.listingArrived(l, isDir: isDir, url: url, gen: gen) }
+        DispatchQueue.global(qos: .userInitiated).async { box.deliver(FolderModel.list(plan, deferTags: true)) }
+        if let l = box.wait(Self.listingBudget) {
+            folder.adopt(l)
+            registerExtDiskCache()
+            startTagLoadIfNeeded()
+            return (!folder.items.isEmpty, false)
+        }
+        if !isDir {
+            folder.openSingle(plan)
+            filmstrip.collectionView.alphaValue = 0
+            return (true, false)
+        }
+        folder.clearItemsKeepingFolder()
+        return (false, true)
+    }
+
+    /// 后台列完了（主线程）
+    private func listingArrived(_ l: FolderListing, isDir: Bool, url: URL, gen: Int) {
+        guard folderGeneration == gen else { return }
+        // 等的时候用户换了排序：在后台按新的排一遍再来
+        let spec = folder.sortSpec
+        if l.sort != spec {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                var l2 = l
+                l2.items.sort(by: spec.before)
+                l2 = FolderListing(folderURL: l.folderURL, target: l.target, sort: spec, items: l2.items,
+                                   xmpStems: l.xmpStems, tagsPending: l.tagsPending)
+                DispatchQueue.main.async { self?.listingArrived(l2, isDir: isDir, url: url, gen: gen) }
+            }
+            return
+        }
+        if isDir {
+            folder.adopt(l)
+            registerExtDiskCache()
+            startTagLoadIfNeeded()
+            finishOpen(url: url, isDir: true, ok: !folder.items.isEmpty, waiting: false, slow: currentFolderSlow, readable: true)
+            return
+        }
+        let before = folder.current?.url
+        folder.adoptFull(l)
+        filmstrip.collectionView.alphaValue = 1
+        registerExtDiskCache()
+        #if FLIPIC_PRO
+        if folder.count > 0 { applyMergePairs(keep: folder.current?.url) }
+        #endif
+        filmstrip.collectionView.reloadData()
+        if folder.count == 0 {
+            imageView.set(image: nil, resetToFit: true, isNew: true)
+            emptyState.isHidden = false
+            emptyHint.stringValue = L10n.t("ui.noMore", "文件夹里没有更多图片了")
+            updateControlsPresence()
+            updateHUD()
+            return
+        }
+        if folder.current?.url != before {
+            showImage(resetToFit: true)
+        } else {
+            updateHUD()
+            updateSmartCache()
+        }
+        syncFilmstripSelection()
+        filmstrip.scrollTo(index: folder.index)
+        startBackgroundFolderWork()
+        showCleanupHintIfNeeded()
+        #if FLIPIC_PRO
+        contentSearchFolderDidOpen()
+        #endif
+        startTagLoadIfNeeded()
+        if let picked = pendingPickedOpen { pendingPickedOpen = nil; selectPickedOpen(picked) }
+        onFullListAdopted?()
+    }
+
+    /// 缩略图预热和拍摄时间扫描。慢速盘首图还在解码时延迟到首图清晰上屏后（或最多 1.5s 兜底），把全部 USB 带宽留给首图
+    private func startBackgroundFolderWork() {
+        if currentFolderSlow && shown != .sharp {
+            let gen = folderGeneration
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.folderGeneration == gen else { return }
+                self.pendingSlowBackground = nil
+                self.startFolderWarmup()
+                self.loadCaptureDatesIfNeeded()
+            }
+            pendingSlowBackground?.cancel()
+            pendingSlowBackground = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+        } else {
+            startFolderWarmup()
+            loadCaptureDatesIfNeeded()
+        }
+    }
+
+    /// 自测用：完整列表装上之后调
+    var onFullListAdopted: (() -> Void)?
+
+    /// 把整个文件夹的大小和修改时间登记给外接盘缓存。张数多的放后台，免得 standardizedFileURL 一路算下来卡住主线程
+    private func registerExtDiskCache() {
+        guard !folder.isPartial else { return }
+        let all = folder.allItems
+        if all.count <= Self.bigFolderCount {
+            ExtDiskCache.shared.register(items: all)
+        } else {
+            // 分段登记：一把锁攥着十几万项，慢盘车道上读盘估算要等它
+            DispatchQueue.global(qos: .utility).async {
+                var i = 0
+                while i < all.count {
+                    ExtDiskCache.shared.register(items: Array(all[i..<min(i + 5000, all.count)]), prune: i == 0)
+                    i += 5000
+                }
+            }
+        }
+    }
+
+    /// 文件夹太大没在列目录时读的访达标签，在后台读完再套上：标记、颜色标签、「只看已标记」都靠它
+    private func startTagLoadIfNeeded() {
+        guard folder.tagsPending, !folder.isPartial else { return }
+        let gen = folderGeneration
+        let urls = folder.allItems.map(\.url)
+        let rev = folder.revision
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let found = FolderModel.readTags(of: urls) { [weak self] in self?.folderGeneration != gen }
+            DispatchQueue.main.async {
+                guard let self, self.folderGeneration == gen, self.folder.tagsPending else { return }
+                self.folder.applyTags(found, revisionAtRead: rev)
+                if self.folder.filter != nil { self.filmstrip.collectionView.reloadData() }
+                self.refreshTags()
+                self.onTagsLoaded?()
+            }
+        }
+    }
+    /// 自测用：后台读回的标签套上之后调
+    var onTagsLoaded: (() -> Void)?
+
+    /// open(url:) 列完目录之后的那一半
+    private func finishOpen(url: URL, isDir: Bool, ok: Bool, waiting: Bool, slow: Bool, readable: Bool) {
         updateSortButtonTip()
         #if FLIPIC_PRO
-        if ok { applyMergePairs(keep: isDir.boolValue ? nil : url.standardizedFileURL) }
+        if ok { applyMergePairs(keep: isDir ? nil : url.standardizedFileURL) }
         #endif
-        emptyState.isHidden = ok
+        emptyState.isHidden = ok || waiting
         updateControlsPresence()
         if !ok {
             imageView.set(image: nil, resetToFit: true, isNew: true)
             refreshInspectOverlays()
-            emptyHint.stringValue = L10n.t("ui.noImages", "这里没有可识别的图片文件")
+            if !waiting { emptyHint.stringValue = L10n.t("ui.noImages", "这里没有可识别的图片文件") }
         }
         filmstrip.collectionView.reloadData()
         filmstrip.scrollTo(index: folder.index)
@@ -1411,26 +1596,18 @@ final class ViewerViewController: NSViewController {
         if ok {
             view.window?.makeFirstResponder(imageView)
             showImage(resetToFit: true)
-            if slow && shown != .sharp {
-                // 慢速盘首图还在解码：把后台缩略图预热和 EXIF 扫描延迟到首图清晰上屏后（或最多 1.5s 兜底），把全部 USB 带宽留给首图
-                let gen = folderGeneration
-                let work = DispatchWorkItem { [weak self] in
-                    guard let self, self.folderGeneration == gen else { return }
-                    self.pendingSlowBackground = nil
-                    self.startFolderWarmup()
-                    self.loadCaptureDatesIfNeeded()
-                }
-                pendingSlowBackground = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+            // 列表还只有这一张：预热、读拍摄时间、清理提示、内容分析等整个文件夹的事，等完整列表装上再做
+            let partial = folder.isPartial
+            if partial {
+                // nothing more until the full list arrives
             } else {
-                startFolderWarmup()
-                loadCaptureDatesIfNeeded()
+                startBackgroundFolderWork()
             }
-            showCleanupHintIfNeeded()
-            scheduleDefaultPrompt(for: isDir.boolValue ? nil : url)
+            if !partial { showCleanupHintIfNeeded() }
+            scheduleDefaultPrompt(for: isDir ? nil : url)
             #if FLIPIC_PRO
             // 用过按内容查找的：闲下来后在后台先把这个文件夹分析好
-            contentSearchFolderDidOpen()
+            if !partial { contentSearchFolderDidOpen() }
             #endif
         } else {
             updateHUD()
@@ -1733,18 +1910,90 @@ final class ViewerViewController: NSViewController {
 
     /// 文件夹有变化：先换掉被改过的照片，再对一遍新增和不见了的
     func folderDidChange(removing: Bool = false) {
-        guard folder.folderURL != nil else { return }
+        // 整个文件夹还在后台列的时候不对，列完自然是最新的
+        guard folder.folderURL != nil, !folder.isPartial else { return }
+        if folder.count > Self.bigFolderCount {
+            bigFolderSync(removing: removing)
+            return
+        }
         reloadChangedFiles()
         syncFolderWithDisk(removing: removing)
     }
 
+    // MARK: 张数很多的文件夹：读盘放后台，主线程只套结果
+
+    private var bigSyncRunning = false
+    private var lastBigSyncEnd: CFAbsoluteTime = 0
+    private var bigSyncDeferred: DispatchWorkItem?
+    private var bigSyncDeferredRemoving: Bool?
+    static var slowSyncInterval: TimeInterval = 60
+    /// 后台对盘的时候又来了变化：这一趟完了再对一遍（取并集：只要有一次要拿掉不见的，就拿）
+    private var bigSyncAgain: Bool?
+
+    private func bigFolderSync(removing: Bool) {
+        guard let dir = folder.folderURL else { return }
+        if bigSyncRunning { bigSyncAgain = (bigSyncAgain ?? false) || removing; return }
+        // 慢盘上读一遍十几万项的目录要好几分钟，别一有变化、一切回前台就读：两次之间至少隔一会儿，期间的变化合并成一次
+        let wait = currentFolderSlow ? Self.slowSyncInterval - (CFAbsoluteTimeGetCurrent() - lastBigSyncEnd) : 0
+        if wait > 0 {
+            bigSyncDeferredRemoving = (bigSyncDeferredRemoving ?? false) || removing
+            if bigSyncDeferred == nil {
+                let gen = folderGeneration
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self, self.folderGeneration == gen else { return }
+                    let r = self.bigSyncDeferredRemoving ?? false
+                    self.bigSyncDeferred = nil
+                    self.bigSyncDeferredRemoving = nil
+                    self.bigFolderSync(removing: r)
+                }
+                bigSyncDeferred = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+            }
+            return
+        }
+        bigSyncRunning = true
+        let gen = folderGeneration
+        let snapshot = folder.allItems
+        let rev = folder.revision
+        let checkDisk = mainViewerActive && cleanup == nil
+        // 查「被别的软件改过」只查正在看的这张前后一段（慢盘 500 张）：十几万个文件挨个 stat 一遍，
+        // 内置盘也要几秒，慢盘是几分钟；窗口外的照片翻到时本来就会重新读
+        let reach = currentFolderSlow ? 500 : 1500
+        let lo = max(0, folder.index - reach), hi = min(snapshot.count, folder.index + reach)
+        let statSlice = lo < hi ? Array(snapshot[lo..<hi]) : []
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let stamps = FolderModel.scanStamps(statSlice)
+            let scan = checkDisk ? FolderModel.scanDisk(folderURL: dir, known: snapshot, lean: true) : nil
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.bigSyncRunning = false
+                self.lastBigSyncEnd = CFAbsoluteTimeGetCurrent()
+                guard self.folderGeneration == gen else { self.bigSyncAgain = nil; return }
+                let changed = self.folder.applyStamps(stamps)
+                self.handleChangedFiles(changed)
+                var again = self.bigSyncAgain
+                self.bigSyncAgain = nil
+                if let scan {
+                    if self.folder.revision == rev {
+                        self.syncFolderWithDisk(removing: removing, scan: scan)
+                    } else {
+                        // 对盘的时候列表变了（翻了排序、删了照片）：结果对不上，重来一遍
+                        again = (again ?? false) || removing
+                    }
+                }
+                if let again { self.bigFolderSync(removing: again) }
+            }
+        }
+    }
+
     /// 别处新放进来的照片加进列表和缩略图栏，删掉、改名走的拿掉；当前这张还在就停在它上面。
-    /// 并排对比、清理模式里先不动，回到看图时（切回来、下次有变化）再对
-    private func syncFolderWithDisk(removing: Bool) {
+    /// 并排对比、清理模式里先不动，回到看图时（切回来、下次有变化）再对。
+    /// scan 有值时是后台已经对好的结果（张数很多的文件夹），新来的分批插进已排好的列表，不整表重排
+    private func syncFolderWithDisk(removing: Bool, scan: FolderDiskScan? = nil) {
         guard mainViewerActive, cleanup == nil else { return }
         let before = folder.current?.url
         let wasEmpty = folder.count == 0
-        let r = folder.syncWithDisk(removing: removing)
+        let r = scan.map { folder.applyScan($0, removing: removing, incremental: true) } ?? folder.syncWithDisk(removing: removing)
         if !removing, !r.missing.isEmpty {
             pendingRemovalCheck?.cancel()
             let work = DispatchWorkItem { [weak self] in self?.folderDidChange(removing: true) }
@@ -1753,10 +2002,33 @@ final class ViewerViewController: NSViewController {
         }
         let removed = removing ? r.missing : []
         guard !r.added.isEmpty || !removed.isEmpty else { return }
-        if !r.added.isEmpty { ExtDiskCache.shared.register(items: folder.allItems) }
+        if let scan, !scan.added.isEmpty {
+            mergeInChunks(scan.added, gen: folderGeneration, before: before, wasEmpty: wasEmpty, removed: removed)
+        } else {
+            syncApplied(added: r.added, removed: removed, before: before, wasEmpty: wasEmpty)
+        }
+    }
+
+    /// 新来的照片每批最多这么多张：每张要二分查找，localizedStandardCompare 一次几微秒，一批在十几毫秒内
+    private static let mergeChunk = 500
+
+    private func mergeInChunks(_ items: [ImageItem], gen: Int, before: URL?, wasEmpty: Bool, removed: Set<URL>) {
+        let chunk = Array(items.prefix(Self.mergeChunk))
+        let rest = Array(items.dropFirst(Self.mergeChunk))
+        folder.mergeAdded(chunk)
+        syncApplied(added: chunk.map(\.url), removed: removed, before: before, wasEmpty: wasEmpty)
+        guard !rest.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+            guard let self, self.folderGeneration == gen else { return }
+            self.mergeInChunks(rest, gen: gen, before: self.folder.current?.url, wasEmpty: self.folder.count == 0, removed: [])
+        }
+    }
+
+    private func syncApplied(added: [URL], removed: Set<URL>, before: URL?, wasEmpty: Bool) {
+        if !added.isEmpty { registerExtDiskCache() }
         for u in removed { loader.evict(url: u); prefetchedURLs.remove(u) }
         #if FLIPIC_PRO
-        if !r.added.isEmpty { applyMergePairs(keep: folder.current?.url) }
+        if !added.isEmpty { applyMergePairs(keep: folder.current?.url) }
         #endif
         filmstrip.collectionView.reloadData()
         if folder.count == 0 {
@@ -1779,14 +2051,22 @@ final class ViewerViewController: NSViewController {
     /// 文件夹里有照片被别的软件改过：清掉旧缓存、刷新缩略图；正在看的这张原地换成新的，缩放和位置不动
     private func reloadChangedFiles() {
         guard folder.count > 0 else { return }
-        let changed = folder.takeModifiedOutside()
+        handleChangedFiles(folder.takeModifiedOutside())
+    }
+
+    private func handleChangedFiles(_ changed: [URL]) {
         guard !changed.isEmpty else { return }
         for u in changed { loader.evict(url: u) }
         #if FLIPIC_PRO
         for u in changed { FilmCache.shared.invalidate(path: u.standardizedFileURL.path) }
         #endif
         prefetchedURLs.subtract(changed)
-        let rows = changed.compactMap { u in folder.items.firstIndex { $0.url == u } }
+        let rows: [Int]
+        if changed.count <= 64 { rows = changed.compactMap { u in folder.items.firstIndex { $0.url == u } } }
+        else {
+            let set = Set(changed)
+            rows = folder.items.indices.filter { set.contains(folder.items[$0].url) }
+        }
         filmstrip.collectionView.reloadItems(at: Set(rows.map { IndexPath(item: $0, section: 0) }))
         guard let url = folder.current?.url, changed.contains(url) else { return }
         guard mainViewerActive else { showImage(resetToFit: false); return }
@@ -1922,6 +2202,11 @@ final class ViewerViewController: NSViewController {
         if BenchProbe.traceNav { NSLog("TRACE navigate delta=%d slideshow=%d from=%d", delta, advancingSlideshow ? 1 : 0, folder.index) }
         if CommandLine.arguments.contains("--selftest") {
             NSLog("SELFTEST navigate delta=\(delta) index \(folder.index) ->")
+        }
+        // 整个文件夹还在后台列：现在只有这一张，不翻（也不绕回自己再解一遍）
+        if !advancingSlideshow, folder.isPartial {
+            imageView.bounce(direction: delta)
+            return
         }
         // 挑片时按住方向键一路翻，到头了不能悄悄绕回第一张，不然会把挑过的又挑一遍
         if !advancingSlideshow, !Self.wrapAround, folder.count > 0, !(0..<folder.count).contains(folder.index + delta) {
@@ -2072,6 +2357,10 @@ final class ViewerViewController: NSViewController {
         updateSortButtonTip()
         guard folder.count > 0 else { return }
         exitCompare()
+        if folder.allItems.count > Self.bigFolderCount {
+            applySortInBackground()
+            return
+        }
         if showFirstAfterResort {
             folder.resort(keeping: nil)
             filmstrip.collectionView.reloadData()
@@ -2086,15 +2375,48 @@ final class ViewerViewController: NSViewController {
         filmstrip.scrollTo(index: folder.index)
     }
 
+    /// 张数很多的文件夹：排序放后台，排好的顺序在列表没变时套上，当前这张不动
+    private func applySortInBackground() {
+        let gen = folderGeneration
+        let all = folder.allItems
+        let rev = folder.revision
+        let spec = folder.sortSpec
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let order = FolderModel.sortedOrder(of: all, by: spec)
+            DispatchQueue.main.async {
+                guard let self, self.folderGeneration == gen else { return }
+                let first = self.showFirstAfterResort
+                guard self.folder.sortSpec == spec,
+                      self.folder.applyOrder(order, revisionAtSort: rev, keeping: first ? nil : self.folder.current?.url) else {
+                    // 排的时候排序方式或列表又变了：按最新的再排一遍
+                    self.applySort()
+                    return
+                }
+                self.filmstrip.collectionView.reloadData()
+                if first { self.showImage(resetToFit: true) } else {
+                    self.updateHUD()
+                    self.updateSmartCache()
+                    self.syncFilmstripSelection()
+                }
+                self.filmstrip.scrollTo(index: self.folder.index)
+                self.onSortApplied?()
+            }
+        }
+    }
+    /// 自测用：后台排序套上之后调
+    var onSortApplied: (() -> Void)?
+
     /// 按拍摄时间排序时在后台并发读 EXIF（只读文件头），读完一次性重排
     private func loadCaptureDatesIfNeeded() {
         guard folder.needsCaptureDates else { return }
+        // 慢盘上的大文件夹：十几万次读文件头会把唯一的车道排上几个小时，不读；没读到的按修改时间排，顺序始终一致
+        if currentFolderSlow, folder.count > Self.bigFolderCount { return }
         let gen = folderGeneration
-        let fallbacks = Dictionary(folder.items.filter { $0.captureDate == nil }.map { ($0.url, $0.modified) },
-                                   uniquingKeysWith: { a, _ in a })
-        // 按文件名排好：慢存储上每路按目录顺序读一段，少寻道
-        let urls = fallbacks.keys.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        let pending = folder.items.filter { $0.captureDate == nil }.map { ($0.url, $0.modified) }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let fallbacks = Dictionary(pending, uniquingKeysWith: { a, _ in a })
+            // 按文件名排好：慢存储上每路按目录顺序读一段，少寻道
+            let urls = fallbacks.keys.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             var dates = [Date](repeating: .distantPast, count: urls.count)
             dates.withUnsafeMutableBufferPointer { buf in
                 DiskIO.forEach(urls) { i in
@@ -2129,9 +2451,13 @@ final class ViewerViewController: NSViewController {
             let d = abs(j - i)
             return min(d, n - d)   // 翻页是循环的，首尾相邻
         }
+        // 只走窗口里的下标，不扫整个列表（十几万张时每翻一张都扫一遍太慢）
         var keep = Set<URL>()
-        for j in folder.items.indices where distance(j) <= CachePolicy.evictPreviewOutside {
-            keep.insert(folder.items[j].url)
+        let radius = CachePolicy.evictPreviewOutside
+        if 2 * radius + 1 >= n {
+            for item in folder.items { keep.insert(item.url) }
+        } else {
+            for d in -radius...radius { keep.insert(folder.items[((i + d) % n + n) % n].url) }
         }
         for stale in prefetchedURLs.subtracting(keep) {
             loader.evictPreview(url: stale)
@@ -3992,6 +4318,8 @@ final class ViewerViewController: NSViewController {
         contentSearchFilterDidChange()
         if case .content = folder.filter { markedOnlyPill.isHidden = true }
         #endif
+        // 没开筛选时条是藏着的，不用为它数一遍整个列表（十几万张时每翻一张都数一遍太慢）
+        guard folder.filter != nil else { return }
         switch folder.filter {
         case .colorTag(let c):
             markedOnlyPillIcon.isHidden = false
