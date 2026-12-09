@@ -2050,7 +2050,8 @@ final class ViewerViewController: NSViewController {
         let checkDisk = mainViewerActive && cleanup == nil
         // 查「被别的软件改过」只查正在看的这张前后一段（慢盘 500 张）：十几万个文件挨个 stat 一遍，
         // 内置盘也要几秒，慢盘是几分钟；窗口外的照片翻到时本来就会重新读
-        let reach = currentFolderSlow ? 500 : 1500
+        // exFAT、FAT、NTFS、网络卷上按名字找一个文件要扫一遍目录，500 张就是上千次整目录扫描，和看图抢盘：只查眼前这几十张
+        let reach = Volumes.skipsFinderTags(for: dir) ? 20 : (currentFolderSlow ? 500 : 1500)
         let lo = max(0, folder.index - reach), hi = min(snapshot.count, folder.index + reach)
         let statSlice = lo < hi ? Array(snapshot[lo..<hi]) : []
         DispatchQueue.global(qos: .utility).async { [weak self] in

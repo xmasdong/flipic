@@ -2634,6 +2634,10 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.78", "2026-12-09", [
+            "修复：exFAT、FAT、NTFS 格式的外接硬盘和网络盘上，照片很多的文件夹读完以后照片显示不出来，窗口一直是黑的，放幻灯片也只是一张张黑屏。原因是每显示一张图都要在整个文件夹里反复查找这个文件，文件越多越慢。现在不再这样查，十几万张的文件夹里翻页和缩略图都跟得上。",
+            "修复：外接硬盘上没有内嵌缩略图的 JPG（比如导出的成片），底部缩略图只显示上半截、下半截是灰的。",
+        ]),
         ("1.0.77", "2026-12-09", [
             "修复：exFAT、FAT、NTFS 格式的外接硬盘和网络盘上，照片很多的文件夹读取极慢（5 万张要两分多钟，十几万张要几十分钟），期间窗口一直是黑的。现在 5 万张不到 1 秒。Pro 工作台读这类文件夹也一样变快。",
             "读取文件夹超过半秒时，窗口里会显示「正在读取文件夹」和已读到的文件数，不再是一片黑。",
@@ -2734,6 +2738,10 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.78", "2026-12-09", [
+            "Fixed: on external drives formatted as exFAT, FAT or NTFS and on network volumes, a folder with many photos could finish reading and then show nothing: the window stayed black, and a slideshow just stepped through black frames. Showing each photo made Flipic look the file up in the whole folder again and again, which gets slower the more files there are. It no longer does, so paging and thumbnails keep up in folders with 100,000 photos or more.",
+            "Fixed: on external drives, JPEGs without an embedded thumbnail (exported finals, for example) showed only the top part in the filmstrip, with the rest gray.",
+        ]),
         ("1.0.77", "2026-12-09", [
             "Fixed: on external drives formatted as exFAT, FAT or NTFS and on network volumes, folders with many photos were extremely slow to read (over two minutes for 50,000 photos, tens of minutes for 100,000 or more), and the window stayed black meanwhile. 50,000 photos now take under a second. The Pro Workbench reads such folders just as fast.",
             "When reading a folder takes more than half a second, the window now shows \"Reading folder\" with the number of files read so far instead of staying black.",

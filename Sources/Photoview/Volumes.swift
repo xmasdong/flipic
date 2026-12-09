@@ -84,22 +84,78 @@ enum Volumes {
         return keepsMarksOffVolume(vol) || !vol.local || (!vol.internalDisk && fs != "apfs" && fs != "hfs")
     }
 
-    /// 按卷缓存的完整卷信息（statfs 拿挂载点和 fsid 当键，一次系统调用），任何线程都能调；
-    /// 给 isSlowStorage 和 ExtDiskCache 共用，避免对文件夹里每张图都重复查 URLResourceValues
+    /// 按卷缓存的完整卷信息，任何线程都能调；给 isSlowStorage 和 ExtDiskCache 共用。
+    /// 看一张图要问十几次「这个文件在哪块盘上」，所以绝不能拿文件自己的路径去问系统：exFAT、FAT、NTFS 上
+    /// 按名字找一个文件要把目录从头扫一遍，十几万张的文件夹里一次就是零点几秒，一张图光问这个就要好几秒。
+    /// 改成问它所在的文件夹，并按文件夹路径记几秒（盘被推出、同一路径换了一块盘，几秒后就能看出来）
     static func cachedInfo(for url: URL) -> VolumeInfo? {
+        let path = url.standardizedFileURL.path
+        let dir = probeDirectory(path: path, isDirectory: url.hasDirectoryPath)
+        let now = CFAbsoluteTimeGetCurrent()
+        slowLock.lock()
+        if let hit = dirCache[dir], now - hit.at < dirCacheTTL { slowLock.unlock(); return hit.info }
+        slowLock.unlock()
         var fs = statfs()
-        guard statfs(url.standardizedFileURL.path, &fs) == 0 else { return nil }
+        var probe = dir
+        if statfs(dir, &fs) != 0 {
+            probe = path
+            guard statfs(path, &fs) == 0 else { return nil }
+        }
         let root = withUnsafePointer(to: &fs.f_mntonname) {
             $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
         }
         let key = "\(root)|\(fs.f_fsid.val.0)|\(fs.f_fsid.val.1)"
         slowLock.lock()
-        if let hit = infoCache[key] { slowLock.unlock(); return hit }
+        var found = infoCache[key]
         slowLock.unlock()
-        guard let built = info(for: url) else { return nil }
-        slowLock.lock(); infoCache[key] = built; slowLock.unlock()
-        return built
+        if found == nil {
+            found = info(for: probe == dir ? URL(fileURLWithPath: dir, isDirectory: true) : url)
+            guard let built = found else { return nil }
+            slowLock.lock(); infoCache[key] = built; slowLock.unlock()
+        }
+        slowLock.lock()
+        if dirCache.count > 512 { dirCache.removeAll(keepingCapacity: true) }
+        dirCache[dir] = (found, now)
+        slowLock.unlock()
+        debugVolumeProbes += 1
+        return found
     }
+
+    /// 拿哪个路径去问卷信息：文件问它所在的文件夹；文件夹、没有扩展名的、本身就是挂载点的问它自己
+    private static func probeDirectory(path: String, isDirectory: Bool) -> String {
+        if isDirectory || path == "/" { return path }
+        let ns = path as NSString
+        if ns.pathExtension.isEmpty || mountPoints().contains(path) { return path }
+        return ns.deletingLastPathComponent
+    }
+
+    /// 当前所有挂载点（一次 getfsstat，不碰任何一块盘），记 2 秒
+    private static func mountPoints() -> Set<String> {
+        let now = CFAbsoluteTimeGetCurrent()
+        slowLock.lock()
+        if now - mountsAt < 2 { let m = mounts; slowLock.unlock(); return m }
+        slowLock.unlock()
+        var set = Set<String>()
+        let n = getfsstat(nil, 0, MNT_NOWAIT)
+        if n > 0 {
+            var buf = Array<Darwin.statfs>(repeating: Darwin.statfs(), count: Int(n))
+            let got = getfsstat(&buf, Int32(MemoryLayout<Darwin.statfs>.stride * buf.count), MNT_NOWAIT)
+            for i in 0..<max(0, Int(got)) {
+                set.insert(withUnsafePointer(to: &buf[i].f_mntonname) {
+                    $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+                })
+            }
+        }
+        slowLock.lock(); mounts = set; mountsAt = now; slowLock.unlock()
+        return set
+    }
+
+    private static let dirCacheTTL: CFAbsoluteTime = 5
+    private static var dirCache: [String: (info: VolumeInfo?, at: CFAbsoluteTime)] = [:]
+    private static var mounts = Set<String>()
+    private static var mountsAt: CFAbsoluteTime = 0
+    /// 自测用：真的去问了系统多少次（应该只跟文件夹个数有关，跟照片张数无关）
+    nonisolated(unsafe) static var debugVolumeProbes = 0
 
     /// 慢存储：外接盘（USB 机械硬盘、读卡器）、可移除 / 可推出的盘、网络卷。
     /// 这些盘随机读贵（机械盘每次寻道约 10ms，USB 带宽也小），后台分析要少开几路、按目录顺序读。

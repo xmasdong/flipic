@@ -64,7 +64,8 @@ final class FolderWatcher {
 
     /// 读磁盘上的修改时间和大小；新建 URL 读，免得拿到 URL 自己缓存的旧值
     static func stamp(of url: URL) -> Stamp? {
-        let v = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        // isDirectory 写明：不写的话 URL 自己先 lstat 一次，exFAT 这类盘上按名字找文件很贵
+        let v = try? URL(fileURLWithPath: url.path, isDirectory: false).resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
         guard let m = v?.contentModificationDate else { return nil }
         return Stamp(modified: m, size: v?.fileSize ?? 0)
     }

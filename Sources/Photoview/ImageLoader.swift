@@ -136,6 +136,30 @@ final class ImageLoader {
         return CGImageSourceCreateWithURL(url as CFURL, options)
     }
 
+    /// JPEG 文件头的 Exif 段里有没有内嵌的缩略图（段里再出现一次 JPEG 开头 FF D8 FF）
+    static func hasExifThumbnail(_ head: Data) -> Bool {
+        head.withUnsafeBytes { (b: UnsafeRawBufferPointer) -> Bool in
+            let n = b.count
+            var i = 2
+            while i + 4 <= n, b[i] == 0xFF {
+                let marker = b[i + 1]
+                if marker == 0xDA || marker == 0xD9 { return false }
+                let len = Int(b[i + 2]) << 8 | Int(b[i + 3])
+                guard len >= 2 else { return false }
+                if marker == 0xE1, len > 8 {
+                    let end = min(n, i + 2 + len)
+                    var k = i + 10
+                    while k + 2 < end {
+                        if b[k] == 0xFF, b[k + 1] == 0xD8, b[k + 2] == 0xFF { return true }
+                        k += 1
+                    }
+                }
+                i += 2 + len
+            }
+            return false
+        }
+    }
+
     /// ImageIO 降采样解码：maxPixel 是需要的最大边长像素
     /// allowEmbedded：允许直接用文件内嵌的 EXIF 缩略图（胶片条用，免去整图解码）
     static func renderThumbnail(url: URL, maxPixel: CGFloat, allowEmbedded: Bool = false, hdr: Bool = false) -> CGImage? {
@@ -581,6 +605,9 @@ final class ImageLoader {
                 if allowEmb && slow && (ext == "jpg" || ext == "jpeg" || ext == "jpe"),
                    let head = DiskIO.readFileData(url, maxBytes: 128 << 10),
                    FormatMismatch.hasJPEGHeader(head),
+                   // 文件头里真有内嵌缩略图才用（整个文件不到 128 KB 时读到的就是全图，也行）：
+                   // 没有内嵌缩略图时 ImageIO 会拿这半截数据硬解一张，出来的缩略图只有上半截、下面是灰的
+                   head.count < 128 << 10 || Self.hasExifThumbnail(head),
                    let headSrc = CGImageSourceCreateWithData(head as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) {
                     if meta == nil { meta = info(for: url, source: headSrc) }
                     let embOpts: [CFString: Any] = [
