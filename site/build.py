@@ -2634,6 +2634,10 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.77", "2026-12-09", [
+            "修复：exFAT、FAT、NTFS 格式的外接硬盘和网络盘上，照片很多的文件夹读取极慢（5 万张要两分多钟，十几万张要几十分钟），期间窗口一直是黑的。现在 5 万张不到 1 秒。Pro 工作台读这类文件夹也一样变快。",
+            "读取文件夹超过半秒时，窗口里会显示「正在读取文件夹」和已读到的文件数，不再是一片黑。",
+        ]),
         ("1.0.76", "2026-12-09", [
             "修复：文件夹里照片非常多（十几万张）时，双击一张照片要卡很久才打开，在外接硬盘上像是打不开。现在先显示你点的这张，整个文件夹的列表在后台准备，好了再接上。在这样的大文件夹里翻页、切回 Flipic 时也不再卡顿。",
         ]),
@@ -2730,6 +2734,10 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.77", "2026-12-09", [
+            "Fixed: on external drives formatted as exFAT, FAT or NTFS and on network volumes, folders with many photos were extremely slow to read (over two minutes for 50,000 photos, tens of minutes for 100,000 or more), and the window stayed black meanwhile. 50,000 photos now take under a second. The Pro Workbench reads such folders just as fast.",
+            "When reading a folder takes more than half a second, the window now shows \"Reading folder\" with the number of files read so far instead of staying black.",
+        ]),
         ("1.0.76", "2026-12-09", [
             "Fixed: in a folder with a very large number of photos (100,000 or more), double-clicking a photo froze for a long time before it opened, and on an external drive it looked as if it never would. The photo you clicked now shows first, and the rest of the folder is listed in the background and joins when ready. Paging and switching back to Flipic in such folders no longer stall either.",
         ]),

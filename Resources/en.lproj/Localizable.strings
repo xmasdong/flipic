@@ -64,6 +64,8 @@
 "ui.emptyHint" = "Drop a folder or image into this window, or click Open…";
 "ui.openButton" = "Open…";
 "ui.noImages" = "No recognizable image files here";
+"ui.listing" = "Reading folder…";
+"ui.listingCount" = "Reading folder, %@ files so far";
 "ui.noMore" = "No more images in this folder";
 "ui.exifTitle" = "Photo Info";
 "ui.noExif" = "No EXIF data for this file";

@@ -795,6 +795,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { vc?.debugCapture(to: out); NSApp.terminate(nil) }
                 }
             }
+        } else if let i = CommandLine.arguments.firstIndex(of: "--thumbspeedtest"), i + 1 < CommandLine.arguments.count {
+            let file = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                (self?.windowController?.contentViewController as? ViewerViewController)?.runThumbSpeedTest(file: file)
+            }
         } else if let i = CommandLine.arguments.firstIndex(of: "--thumbtest"), i + 2 < CommandLine.arguments.count {
             let outDir = CommandLine.arguments[i + 1]
             let folder = CommandLine.arguments[i + 2]

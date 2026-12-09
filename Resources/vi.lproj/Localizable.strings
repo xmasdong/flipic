@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Kéo thư mục hoặc ảnh vào cửa sổ này, hoặc nhấp Mở…";
 "ui.openButton" = "Mở…";
 "ui.noImages" = "Không có tệp ảnh nào nhận dạng được ở đây";
+"ui.listing" = "Đang đọc thư mục…";
+"ui.listingCount" = "Đang đọc thư mục, đã đọc %@ tệp";
 "ui.noMore" = "Không còn ảnh nào trong thư mục này";
 "ui.exifTitle" = "Thông tin ảnh";
 "ui.noExif" = "Tệp này không có dữ liệu EXIF";

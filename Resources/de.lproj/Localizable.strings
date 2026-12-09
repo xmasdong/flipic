@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Ordner oder Bild in dieses Fenster ziehen oder auf Öffnen… klicken";
 "ui.openButton" = "Öffnen…";
 "ui.noImages" = "Keine erkennbaren Bilddateien hier";
+"ui.listing" = "Ordner wird gelesen …";
+"ui.listingCount" = "Ordner wird gelesen, bisher %@ Dateien";
 "ui.noMore" = "Keine weiteren Bilder in diesem Ordner";
 "ui.exifTitle" = "Foto-Info";
 "ui.noExif" = "Keine EXIF-Daten für diese Datei";

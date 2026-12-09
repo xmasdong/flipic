@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Arraste uma pasta ou imagem para esta janela ou clique em Abrir…";
 "ui.openButton" = "Abrir…";
 "ui.noImages" = "Nenhum arquivo de imagem reconhecível aqui";
+"ui.listing" = "Lendo a pasta…";
+"ui.listingCount" = "Lendo a pasta, %@ arquivos até agora";
 "ui.noMore" = "Não há mais imagens nesta pasta";
 "ui.exifTitle" = "Informações da foto";
 "ui.noExif" = "Este arquivo não tem dados EXIF";

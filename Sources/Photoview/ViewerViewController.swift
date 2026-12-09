@@ -1235,6 +1235,90 @@ final class ViewerViewController: NSViewController {
         ])
     }
 
+    // MARK: - 「正在读取文件夹」提示
+
+    private let listingStatus = NSView()
+    private let listingSpinner = NSProgressIndicator()
+    private let listingLabel = NSTextField(labelWithString: "")
+    private var listingStatusCenterY: NSLayoutConstraint?
+    private var listingStatusBottom: NSLayoutConstraint?
+    private var listingSeen = 0
+    /// 列目录超过这么久还没完，才把提示亮出来（普通文件夹一闪而过，不打扰）
+    static var listingStatusDelay: TimeInterval = 0.6
+    /// 自测用：提示现在是否亮着、上面写的什么
+    var debugListingStatus: String? { listingStatus.isHidden ? nil : listingLabel.stringValue }
+
+    private func buildListingStatus() {
+        listingStatus.translatesAutoresizingMaskIntoConstraints = false
+        listingStatus.wantsLayer = true
+        listingStatus.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
+        listingStatus.layer?.cornerRadius = 8
+        listingStatus.isHidden = true
+        listingSpinner.style = .spinning
+        listingSpinner.controlSize = .small
+        listingSpinner.isDisplayedWhenStopped = false
+        listingSpinner.appearance = NSAppearance(named: .darkAqua)
+        listingSpinner.translatesAutoresizingMaskIntoConstraints = false
+        listingLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        listingLabel.textColor = NSColor.white.withAlphaComponent(0.85)
+        listingLabel.translatesAutoresizingMaskIntoConstraints = false
+        listingStatus.addSubview(listingSpinner)
+        listingStatus.addSubview(listingLabel)
+        view.addSubview(listingStatus)
+        let cy = listingStatus.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        let bottom = listingStatus.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -28)
+        listingStatusCenterY = cy
+        listingStatusBottom = bottom
+        NSLayoutConstraint.activate([
+            listingStatus.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            cy,
+            listingSpinner.leadingAnchor.constraint(equalTo: listingStatus.leadingAnchor, constant: 12),
+            listingSpinner.centerYAnchor.constraint(equalTo: listingStatus.centerYAnchor),
+            listingLabel.leadingAnchor.constraint(equalTo: listingSpinner.trailingAnchor, constant: 8),
+            listingLabel.trailingAnchor.constraint(equalTo: listingStatus.trailingAnchor, constant: -14),
+            listingLabel.topAnchor.constraint(equalTo: listingStatus.topAnchor, constant: 8),
+            listingLabel.bottomAnchor.constraint(equalTo: listingStatus.bottomAnchor, constant: -8),
+        ])
+    }
+
+    /// 列表还在后台列：过一小会儿还没好，就告诉用户在读、读到多少了
+    private func scheduleListingStatus() {
+        listingSeen = 0
+        let gen = folderGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.listingStatusDelay) { [weak self] in
+            guard let self, self.folderGeneration == gen, self.folder.isPartial else { return }
+            // 打开文件夹时画面是空的，放正中；已经有一张照片在看，放到底部不挡画面
+            let empty = self.folder.count == 0
+            self.listingStatusBottom?.isActive = false
+            self.listingStatusCenterY?.isActive = false
+            (empty ? self.listingStatusCenterY : self.listingStatusBottom)?.isActive = true
+            self.refreshListingLabel()
+            self.listingStatus.isHidden = false
+            self.listingSpinner.startAnimation(nil)
+        }
+    }
+
+    private func hideListingStatus() {
+        guard !listingStatus.isHidden else { return }
+        listingSpinner.stopAnimation(nil)
+        listingStatus.isHidden = true
+    }
+
+    private func refreshListingLabel() {
+        if listingSeen > 0 {
+            let n = NumberFormatter.localizedString(from: NSNumber(value: listingSeen), number: .decimal)
+            listingLabel.stringValue = L10n.f("ui.listingCount", "正在读取文件夹，已读到 %@ 个文件", n)
+        } else {
+            listingLabel.stringValue = L10n.t("ui.listing", "正在读取文件夹…")
+        }
+    }
+
+    private func listingProgress(_ seen: Int, gen: Int) {
+        guard folderGeneration == gen, folder.isPartial else { return }
+        listingSeen = seen
+        if !listingStatus.isHidden { refreshListingLabel() }
+    }
+
     private func buildEmptyState() {
         emptyState.orientation = .vertical
         emptyState.alignment = .centerX
@@ -1262,6 +1346,7 @@ final class ViewerViewController: NSViewController {
         emptyState.setCustomSpacing(22, after: recentList)
         emptyState.addArrangedSubview(buildStartInvite())
         view.addSubview(emptyState)
+        buildListingStatus()
         refreshRecentList()
         NotificationCenter.default.addObserver(forName: Recents.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.refreshRecentList()
@@ -1382,6 +1467,7 @@ final class ViewerViewController: NSViewController {
         #endif
         folderGeneration += 1
         pendingPickedOpen = nil
+        hideListingStatus()
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
         showFirstAfterResort = isDir.boolValue
@@ -1404,6 +1490,7 @@ final class ViewerViewController: NSViewController {
         }
         let listed = beginListing(url: url, isDir: isDir.boolValue)
         finishOpen(url: url, isDir: isDir.boolValue, ok: listed.ok, waiting: listed.waiting, slow: slow, readable: readable)
+        if folder.isPartial { scheduleListingStatus() }
     }
 
     // MARK: - 打开：列目录放到后台
@@ -1444,7 +1531,11 @@ final class ViewerViewController: NSViewController {
         let gen = folderGeneration
         let box = ListingBox()
         box.onLate = { [weak self] l in self?.listingArrived(l, isDir: isDir, url: url, gen: gen) }
-        DispatchQueue.global(qos: .userInitiated).async { box.deliver(FolderModel.list(plan, deferTags: true)) }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            box.deliver(FolderModel.list(plan, deferTags: true) { seen in
+                DispatchQueue.main.async { self?.listingProgress(seen, gen: gen) }
+            })
+        }
         if let l = box.wait(Self.listingBudget) {
             folder.adopt(l)
             registerExtDiskCache()
@@ -1463,6 +1554,7 @@ final class ViewerViewController: NSViewController {
     /// 后台列完了（主线程）
     private func listingArrived(_ l: FolderListing, isDir: Bool, url: URL, gen: Int) {
         guard folderGeneration == gen else { return }
+        hideListingStatus()
         // 等的时候用户换了排序：在后台按新的排一遍再来
         let spec = folder.sortSpec
         if l.sort != spec {

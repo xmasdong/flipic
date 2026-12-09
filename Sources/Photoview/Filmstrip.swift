@@ -288,6 +288,9 @@ final class FilmstripItem: NSCollectionViewItem {
         holder.layer?.backgroundColor = ZoomableImageView.thumbBackground(for: image)
     }
 
+    /// 测试用：这一格的缩略图到了没有
+    var debugHasThumb: Bool { holder.layer?.contents != nil }
+
     /// 测试用：这一格是否垫着棋盘格
     var debugChecker: Bool { holder.layer?.backgroundColor != nil }
 

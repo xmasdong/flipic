@@ -56,6 +56,8 @@
 "ui.emptyHint" = "폴더나 이미지를 이 윈도우로 드래그하거나 '열기…'를 클릭하세요";
 "ui.openButton" = "열기…";
 "ui.noImages" = "인식 가능한 이미지 파일이 없습니다";
+"ui.listing" = "폴더를 읽는 중…";
+"ui.listingCount" = "폴더를 읽는 중, 지금까지 %@개";
 "ui.noMore" = "이 폴더에 더 이상 이미지가 없습니다";
 "ui.exifTitle" = "사진 정보";
 "ui.noExif" = "이 파일에는 EXIF 정보가 없습니다";

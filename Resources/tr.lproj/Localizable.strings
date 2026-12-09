@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Bu pencereye bir klasör veya resim sürükleyin ya da Aç… düğmesine tıklayın";
 "ui.openButton" = "Aç…";
 "ui.noImages" = "Burada tanınan resim dosyası yok";
+"ui.listing" = "Klasör okunuyor…";
+"ui.listingCount" = "Klasör okunuyor, şu ana kadar %@ dosya";
 "ui.noMore" = "Bu klasörde başka resim yok";
 "ui.exifTitle" = "Fotoğraf Bilgisi";
 "ui.noExif" = "Bu dosyada EXIF verisi yok";

@@ -64,6 +64,8 @@
 "ui.emptyHint" = "把文件夹或图片拖进这个窗口，或点击「打开…」";
 "ui.openButton" = "打开…";
 "ui.noImages" = "这里没有可识别的图片文件";
+"ui.listing" = "正在读取文件夹…";
+"ui.listingCount" = "正在读取文件夹，已读到 %@ 个文件";
 "ui.noMore" = "文件夹里没有更多图片了";
 "ui.exifTitle" = "照片信息";
 "ui.noExif" = "此文件没有 EXIF 信息";

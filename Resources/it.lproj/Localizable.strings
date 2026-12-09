@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Trascina una cartella o un'immagine in questa finestra, oppure premi Apri…";
 "ui.openButton" = "Apri…";
 "ui.noImages" = "Nessun file immagine riconosciuto qui";
+"ui.listing" = "Lettura della cartella…";
+"ui.listingCount" = "Lettura della cartella, %@ file finora";
 "ui.noMore" = "Non ci sono altre immagini in questa cartella";
 "ui.exifTitle" = "Info foto";
 "ui.noExif" = "Questo file non contiene dati EXIF";

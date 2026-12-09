@@ -64,6 +64,20 @@ enum Volumes {
 
     /// exFAT / FAT / NTFS / 网络卷等没有原生扩展属性的卷：列目录时绝不请求 .tagNamesKey，
     /// 避免在 macOS 用户态 ExFAT 驱动上触发成千上万次 AppleDouble (._*) 目录查找与机械盘寻道
+    /// 列照片文件夹时怎么跳过隐藏文件。系统的 .skipsHiddenFiles 在 exFAT、FAT、NTFS、网络卷上会对每个文件
+    /// 再单独查一次属性，而这些文件系统按名字找文件要把目录从头扫一遍：5 万张要 100 多秒，十几万张几十分钟。
+    /// 这些卷上改成不带这个选项、自己按文件名开头的点过滤（它们本来也没有 APFS 那种隐藏标志）
+    static func hiddenSkipOptions(for folder: URL) -> (options: FileManager.DirectoryEnumerationOptions, filterDotNames: Bool) {
+        skipsFinderTags(for: folder) ? ([], true) : ([.skipsHiddenFiles], false)
+    }
+
+    /// contentsOfDirectory 的替身：跳过隐藏文件，但不踩上面那个坑
+    static func visibleContents(of folder: URL, keys: [URLResourceKey]?) throws -> [URL] {
+        let h = hiddenSkipOptions(for: folder)
+        let all = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: h.options)
+        return h.filterDotNames ? all.filter { !$0.lastPathComponent.hasPrefix(".") } : all
+    }
+
     static func skipsFinderTags(for url: URL) -> Bool {
         guard let vol = cachedInfo(for: url) else { return false }
         let fs = vol.fsType.lowercased()

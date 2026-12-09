@@ -56,6 +56,8 @@
 "ui.emptyHint" = "フォルダか画像をこのウインドウにドラッグするか、「開く…」をクリック";
 "ui.openButton" = "開く…";
 "ui.noImages" = "認識できる画像ファイルがありません";
+"ui.listing" = "フォルダを読み込み中…";
+"ui.listingCount" = "フォルダを読み込み中（%@ 件）";
 "ui.noMore" = "このフォルダに画像はもうありません";
 "ui.exifTitle" = "写真の情報";
 "ui.noExif" = "このファイルには EXIF データがありません";

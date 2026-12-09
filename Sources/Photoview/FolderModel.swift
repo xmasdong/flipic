@@ -417,21 +417,39 @@ final class FolderModel {
     nonisolated(unsafe) static var debugListDelay: TimeInterval = 0
     /// 文件夹不超过这个数就在列目录的同一趟里把访达标签读完；更大的留给后台
     nonisolated(unsafe) static var inlineTagLimit = 6000
+    /// 列目录每读到这么多项报一次进度
+    nonisolated(unsafe) static var listProgressStep = 1000
 
     private static let resourceKeysNoTags: [URLResourceKey] = [.contentModificationDateKey, .creationDateKey, .fileSizeKey, .addedToDirectoryDateKey]
 
     /// 列目录、建条目、排序，不碰任何实例状态，后台线程可以调。
     /// deferTags：批量列目录时不要访达标签（每个文件多一次 getxattr，十几万张要好几秒），
     /// 不超过 inlineTagLimit 张的文件夹马上补读，更大的 tagsPending 留给后台
-    static func list(_ plan: FolderOpenPlan, deferTags: Bool = false) -> FolderListing {
+    /// progress：每读到一批目录项报一次已读到的个数（后台线程上调），给「正在读取」提示用
+    static func list(_ plan: FolderOpenPlan, deferTags: Bool = false, progress: ((Int) -> Void)? = nil) -> FolderListing {
         if debugListDelay > 0 { Thread.sleep(forTimeInterval: debugListDelay) }
         let folderURL = plan.folderURL, target = plan.target
         let skipTags = Volumes.skipsFinderTags(for: folderURL)
         let keys = skipTags ? fastResourceKeys : (deferTags ? resourceKeysNoTags : resourceKeys)
         let keySet = Set(keys)
         // 列目录时一并取回时间、大小，并顺带收集现有 .xmp 旁车名（零额外磁盘探测）
-        let allEntries = (try? FileManager.default.contentsOfDirectory(
-            at: folderURL, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
+        let allEntries: [URL]
+        if let progress {
+            // 一项一项往外拿，才报得出进度；contentsOfDirectory 要等整个目录读完才返回
+            var acc: [URL] = []
+            let h = Volumes.hiddenSkipOptions(for: folderURL)
+            if let e = FileManager.default.enumerator(at: folderURL, includingPropertiesForKeys: keys,
+                                                      options: h.options.union(.skipsSubdirectoryDescendants)) {
+                for case let u as URL in e {
+                    if h.filterDotNames, u.lastPathComponent.hasPrefix(".") { continue }
+                    acc.append(u)
+                    if acc.count % listProgressStep == 0 { progress(acc.count) }
+                }
+            }
+            allEntries = acc
+        } else {
+            allEntries = (try? Volumes.visibleContents(of: folderURL, keys: keys)) ?? []
+        }
         var stems = Set<String>()
         var urls: [URL] = []
         var values: [URLResourceValues?] = []
@@ -666,8 +684,7 @@ final class FolderModel {
         }
         let (keys, _) = enumerationKeys(for: folderURL)
         let keySet = Set(keys)
-        guard let listed = try? FileManager.default.contentsOfDirectory(
-            at: folderURL, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { return nil }
+        guard let listed = try? Volumes.visibleContents(of: folderURL, keys: keys) else { return nil }
         var stems = Set<String>()
         var prefetched: [URL: URLResourceValues] = [:]
         var mapped: [URL] = []

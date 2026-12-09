@@ -56,6 +56,8 @@
 "ui.emptyHint" = "Arrastra una carpeta o imagen a esta ventana o pulsa Abrir…";
 "ui.openButton" = "Abrir…";
 "ui.noImages" = "No hay archivos de imagen reconocibles aquí";
+"ui.listing" = "Leyendo la carpeta…";
+"ui.listingCount" = "Leyendo la carpeta, %@ archivos hasta ahora";
 "ui.noMore" = "No hay más imágenes en esta carpeta";
 "ui.exifTitle" = "Información de foto";
 "ui.noExif" = "Este archivo no tiene datos EXIF";

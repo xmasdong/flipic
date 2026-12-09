@@ -58,6 +58,49 @@ extension ViewerViewController {
         let t0 = CFAbsoluteTimeGetCurrent()
         func since() -> Double { CFAbsoluteTimeGetCurrent() - t0 }
 
+        // 传的是文件夹：测「打开文件夹」这条路。等待时要有「正在读取」提示，列完第一张上屏、提示收掉
+        var isDirArg: ObjCBool = false
+        if FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirArg), isDirArg.boolValue {
+            if let d = arg("--statusdelay").flatMap(Double.init) { Self.listingStatusDelay = d }
+            let limit = arg("--wait").flatMap(Double.init) ?? 600
+            var statusSeen = false, shot = false
+            var lastLog = -10.0
+            var lastStatus: String?
+            open(url: fileURL)
+            log("folder open(url:) returned after \(ms(since())); partial=\(folder.isPartial ? 1 : 0) count=\(folder.count)")
+            let wasPartial = folder.isPartial
+            func poll() {
+                let st = debugListingStatus
+                if st != nil { statusSeen = true }
+                if st != lastStatus, since() - lastLog > 2 || (st == nil) != (lastStatus == nil) {
+                    lastLog = since()
+                    log("status at \(ms(since())): \(st ?? "(hidden)")")
+                }
+                lastStatus = st
+                if st != nil, !shot, since() > Self.listingStatusDelay + 0.5 {
+                    shot = true
+                    tracker.paused = true; captureWindow(to: outDir + "/folder-waiting.png", raw: true); tracker.paused = false
+                }
+                if !folder.isPartial, imageView.debugHasImage || folder.count == 0 {
+                    log("folder list ready, first image on screen at \(ms(since())); count=\(folder.count); longest main-thread stall \(ms(tracker.maxBusy)) at +\(ms(tracker.worstAt))")
+                    if wasPartial, since() > Self.listingStatusDelay + 0.3 { check(statusSeen, "reading status was shown while waiting") }
+                    check(debugListingStatus == nil, "reading status hidden once the list is ready")
+                    check(tracker.maxBusy < 0.4, "main-thread stall < 400ms (\(ms(tracker.maxBusy)))")
+                    tracker.paused = true; captureWindow(to: outDir + "/folder-ready.png", raw: true)
+                    print("BIGFOLDER summary failures=\(failures)"); fflush(stdout)
+                    tracker.end(); NSApp.terminate(nil); return
+                }
+                if since() > limit {
+                    check(false, "folder list ready within \(Int(limit))s (status: \(st ?? "none"))")
+                    print("BIGFOLDER summary failures=\(failures)"); fflush(stdout)
+                    tracker.end(); NSApp.terminate(nil); return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02, execute: poll)
+            }
+            poll()
+            return
+        }
+
         var firstImageAt: Double?
         var sharpAt: Double?
         var adoptedAt: Double?
@@ -65,6 +108,7 @@ extension ViewerViewController {
         var phase = 0
         var openStall = 0.0
         var shotsDone = false
+        var statusShot = false
 
         func shoot(_ name: String) {
             tracker.paused = true
@@ -126,6 +170,11 @@ extension ViewerViewController {
                 shoot("before-adopt.png")
                 log("first image on screen at \(ms(firstImageAt!)) (sharp at \(sharpAt.map(ms) ?? "n/a")); partial at that moment=\(folder.isPartial ? 1 : 0); count=\(folder.count)")
                 log("longest main-thread stall until first image: \(ms(openStall)) at +\(ms(tracker.worstAt))")
+            }
+            if !statusShot, let st = debugListingStatus, imageView.debugHasImage {
+                statusShot = true
+                log("reading status over the photo at \(ms(since())): \(st)")
+                shoot("status-over-photo.png")
             }
             if since() > 60 { check(false, "first image within 60s"); finish(); return }
             if firstImageAt == nil || adoptedAt == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: pollFirst); return }

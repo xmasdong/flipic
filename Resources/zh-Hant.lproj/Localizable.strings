@@ -56,6 +56,8 @@
 "ui.emptyHint" = "把資料夾或圖片拖進這個視窗，或點擊「開啟…」";
 "ui.openButton" = "開啟…";
 "ui.noImages" = "這裡沒有可辨識的圖片檔";
+"ui.listing" = "正在讀取檔案夾…";
+"ui.listingCount" = "正在讀取檔案夾，已讀到 %@ 個檔案";
 "ui.noMore" = "資料夾裡沒有更多圖片了";
 "ui.exifTitle" = "照片資訊";
 "ui.noExif" = "此檔案沒有 EXIF 資訊";
