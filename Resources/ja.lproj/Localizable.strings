@@ -1473,3 +1473,7 @@ Return  表示中の画像を名称変更
 "set.ocr.deleteInfo" = "「画像内のテキストをすべてコピー」はシステムの認識だけを使う状態に戻ります。必要になったら、もう一度ダウンロードできます。";
 "set.ocr.licenseInfo" = "文字認識モデルは PaddlePaddle の PP-OCRv6 で、Apache License 2.0 に従って使用しています。Flipic は Core ML 形式に変換しただけで、ほかの変更は加えていません。";
 "ocr.copiedTable" = "%d 行のテキストをコピーしました。表はそのまま表計算アプリに貼り付けられます";
+"menu.exportDiag" = "診断情報を書き出す…";
+"msg.diagCollecting" = "診断情報を収集中です。10 秒ほどかかります…";
+"msg.diagSaved" = "診断情報の保存先：%@";
+"msg.diagFailed" = "診断情報を保存できませんでした";

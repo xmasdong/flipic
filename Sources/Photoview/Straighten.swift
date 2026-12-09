@@ -143,7 +143,7 @@ enum Straighten {
     /// 传入已在内存中的目录列表 candidates 时 0 磁盘探测
     static func pairedPartners(of url: URL, among candidates: [URL]? = nil) -> [URL] {
         let stem = url.deletingPathExtension().path.lowercased()
-        let selfPath = url.standardizedFileURL.path.lowercased()
+        let selfPath = url.cleanFileURL.path.lowercased()
         let srcIsRaw = CleanupUnit.isRaw(url)
         let allowedExts = srcIsRaw ? companionRasterExtensions : RawOrientation.extensions
         let pool: [URL]
@@ -156,7 +156,7 @@ enum Straighten {
         var seen = Set<String>([selfPath])
         var out: [URL] = []
         for c in pool {
-            let cp = c.standardizedFileURL.path.lowercased()
+            let cp = c.cleanFileURL.path.lowercased()
             guard !seen.contains(cp),
                   c.deletingPathExtension().path.lowercased() == stem,
                   allowedExts.contains(c.pathExtension.lowercased()) else { continue }

@@ -87,7 +87,7 @@ final class TextAnalysisStore {
         let modified: Date
         let turns: Int
         init(url: URL, turns: Int) {
-            self.url = url.standardizedFileURL
+            self.url = url.cleanFileURL
             self.modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
             self.turns = ((turns % 4) + 4) % 4
         }

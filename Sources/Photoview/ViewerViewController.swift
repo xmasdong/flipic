@@ -1413,8 +1413,8 @@ final class ViewerViewController: NSViewController {
 
     /// 从工作台回来：这张就在当前列表里时直接翻过去，不重新读文件夹
     func show(photo url: URL) {
-        let path = url.standardizedFileURL.path
-        if let i = folder.items.firstIndex(where: { $0.url.standardizedFileURL.path == path }) {
+        let path = url.cleanFileURL.path
+        if let i = folder.items.firstIndex(where: { $0.url.cleanFileURL.path == path }) {
             exitCompare()
             if i != folder.index { goTo(i) }
         } else {
@@ -1435,8 +1435,8 @@ final class ViewerViewController: NSViewController {
     private var pendingPickedOpen: [URL]?
 
     private func selectPickedOpen(_ urls: [URL]) {
-        let want = Set(urls.map { $0.standardizedFileURL.path })
-        let idx = folder.items.indices.filter { want.contains(folder.items[$0].url.standardizedFileURL.path) }
+        let want = Set(urls.map { $0.cleanFileURL.path })
+        let idx = folder.items.indices.filter { want.contains(folder.items[$0].url.cleanFileURL.path) }
         guard idx.count > 1 else { return }
         if !idx.contains(folder.index), let i = idx.first { goTo(i) }
         keepStripSelection = true
@@ -1476,13 +1476,14 @@ final class ViewerViewController: NSViewController {
         let readable = true
         let slow = Volumes.isSlowStorage(url)
         currentFolderSlow = slow
+        Diag.log("open isDir=\(isDir.boolValue ? 1 : 0) \(Diag.volume(url))")
         // 外接慢速机械盘最怕多线程抢磁头寻道：切单通道顺序读反而快 2–4 倍；内置 SSD 照旧并发拉满
         decodeQueue.maxConcurrentOperationCount = slow ? 1 : 2
         draftQueue.maxConcurrentOperationCount = slow ? 1 : 3
         thumbQueue.maxConcurrentOperationCount = slow ? 1 : 2
         // 外接慢盘双击单张图时，在列目录之前就先把这张图投进高优先级单车道，目录列完时图已在缓存里或快解好了
         if !isDir.boolValue, slow {
-            let target = url.standardizedFileURL
+            let target = url.cleanFileURL
             let px = previewPixelTarget
             prefetchQueue.addOperation { [loader] in
                 _ = DiskIO.run(for: target, priority: .interactive) { loader.preview(for: target, maxPixel: px) }
@@ -1553,7 +1554,8 @@ final class ViewerViewController: NSViewController {
 
     /// 后台列完了（主线程）
     private func listingArrived(_ l: FolderListing, isDir: Bool, url: URL, gen: Int) {
-        guard folderGeneration == gen else { return }
+        guard folderGeneration == gen else { Diag.log("listing arrived for an older open, dropped (\(l.items.count) items)"); return }
+        Diag.log("listing arrived items=\(l.items.count) isDir=\(isDir ? 1 : 0) tagsPending=\(l.tagsPending ? 1 : 0) sortMatches=\(l.sort == folder.sortSpec ? 1 : 0)")
         hideListingStatus()
         // 等的时候用户换了排序：在后台按新的排一遍再来
         let spec = folder.sortSpec
@@ -1630,6 +1632,43 @@ final class ViewerViewController: NSViewController {
     /// 自测用：完整列表装上之后调
     var onFullListAdopted: (() -> Void)?
 
+    /// 帮助 › 导出诊断信息：把这个窗口的现状、最近的事件、当场读一遍当前照片的结果存成桌面上的一个文本文件
+    func exportDiagnostics(done: ((URL?) -> Void)? = nil) {
+        var state: [String] = []
+        let all = folder.allItems
+        state.append("folder: \(folder.folderURL.map { Diag.volume($0) } ?? "none")")
+        state.append("items=\(folder.count) all=\(all.count) index=\(folder.index) partial=\(folder.isPartial ? 1 : 0) tagsPending=\(folder.tagsPending ? 1 : 0) slow=\(currentFolderSlow ? 1 : 0) filter=\(folder.filter == nil ? 0 : 1)")
+        var exts: [String: Int] = [:]
+        var sizes: [Int] = []
+        for (i, it) in all.enumerated() {
+            exts[it.url.pathExtension.lowercased(), default: 0] += 1
+            if i % max(1, all.count / 2000) == 0 { sizes.append(it.fileSize) }
+        }
+        sizes.sort()
+        state.append("extensions: " + exts.sorted { $0.value > $1.value }.prefix(10).map { "\($0.key.isEmpty ? "-" : $0.key)=\($0.value)" }.joined(separator: " "))
+        if !sizes.isEmpty {
+            state.append(String(format: "file sizes (sampled): min=%.2fMB median=%.2fMB max=%.2fMB zero=%d", Double(sizes.first!) / 1_048_576, Double(sizes[sizes.count / 2]) / 1_048_576, Double(sizes.last!) / 1_048_576, sizes.filter { $0 == 0 }.count))
+        }
+        state.append("shown=\(shown) generation=\(generation) folderGeneration=\(folderGeneration) rapidPaging=\(rapidPaging ? 1 : 0) imageOnScreen=\(imageView.debugHasImage ? 1 : 0) emptyStateHidden=\(emptyState.isHidden ? 1 : 0) videoActive=\(video.isActive ? 1 : 0)")
+        state.append("queues: decode=\(decodeQueue.operationCount) draft=\(draftQueue.operationCount) thumb=\(thumbQueue.operationCount) prefetch=\(prefetchQueue.operationCount) thumbOps=\(thumbOps.count)")
+        let cells = filmstrip.collectionView.visibleItems().compactMap { $0 as? FilmstripItem }
+        state.append("filmstrip: visible cells=\(cells.count) with thumbnail=\(cells.filter(\.debugHasThumb).count)")
+        state.append("window: \(Int(view.bounds.width))x\(Int(view.bounds.height)) scale=\(view.window?.backingScaleFactor ?? 0) previewTarget=\(Int(previewPixelTarget))")
+        let cur = folder.current?.url
+        let lo = max(0, folder.index - 3), hi = min(folder.items.count, folder.index + 4)
+        let near = lo < hi ? folder.items[lo..<hi].map(\.url) : []
+        flash(L10n.t("msg.diagCollecting", "正在收集诊断信息，大约需要十几秒…"), seconds: 30)
+        Diag.export(state: state, current: cur, neighbours: near, maxPixel: previewPixelTarget) { [weak self] saved in
+            if let saved {
+                self?.flash(L10n.f("msg.diagSaved", "诊断信息已存到：%@", saved.lastPathComponent), seconds: 6)
+                if !QuietTest.on { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
+            } else {
+                self?.flash(L10n.t("msg.diagFailed", "诊断信息没存成"), seconds: 4)
+            }
+            done?(saved)
+        }
+    }
+
     /// 把整个文件夹的大小和修改时间登记给外接盘缓存。张数多的放后台，免得 standardizedFileURL 一路算下来卡住主线程
     private func registerExtDiskCache() {
         guard !folder.isPartial else { return }
@@ -1672,7 +1711,7 @@ final class ViewerViewController: NSViewController {
     private func finishOpen(url: URL, isDir: Bool, ok: Bool, waiting: Bool, slow: Bool, readable: Bool) {
         updateSortButtonTip()
         #if FLIPIC_PRO
-        if ok { applyMergePairs(keep: isDir ? nil : url.standardizedFileURL) }
+        if ok { applyMergePairs(keep: isDir ? nil : url.cleanFileURL) }
         #endif
         emptyState.isHidden = ok || waiting
         updateControlsPresence()
@@ -1726,8 +1765,9 @@ final class ViewerViewController: NSViewController {
         let fast = fastStep
         fastStep = false
         scheduleLiveText(restart: true)
-        guard let item = folder.current else { return }
+        guard let item = folder.current else { Diag.log("showImage: no current item (count=\(folder.count))"); return }
         let url = item.url
+        Diag.log("showImage gen=\(gen) index=\(folder.index)/\(folder.count) \(Diag.tag(url)) fast=\(fast ? 1 : 0)")
         // 换图（或写回后重新载入）：裁剪、拉直和没保存的旋转都跟着新图清零，底部那条收起
         if imageView.isCropping { imageView.endCrop(apply: false) }
         rotationBar.showPending(false)
@@ -1851,6 +1891,9 @@ final class ViewerViewController: NSViewController {
             }
             let cost = CFAbsoluteTimeGetCurrent() - t0
             BenchProbe.log("sharp decoded \(url.lastPathComponent) \(Int(cost * 1000))ms")
+            let stale = self?.generation != gen || op?.isCancelled == true
+            Diag.log(String(format: "sharp gen=%d %@ in %.2fs%@ %@", gen, res == nil ? "NIL" : "ok", cost, stale ? " (stale: user moved on)" : "", Diag.tag(url)))
+            Diag.count(res == nil ? (stale ? "sharp.cancelled" : "sharp.nil") : "sharp.ok")
             DispatchQueue.main.async {
                 guard let self, self.generation == gen, let (pv, info) = res else { return }
                 if !cached { self.sharpCost = self.sharpCost * 0.7 + cost * 0.3 }
@@ -2044,6 +2087,8 @@ final class ViewerViewController: NSViewController {
             return
         }
         bigSyncRunning = true
+        let syncStart = CFAbsoluteTimeGetCurrent()
+        Diag.log("big folder sync start removing=\(removing ? 1 : 0)")
         let gen = folderGeneration
         let snapshot = folder.allItems
         let rev = folder.revision
@@ -2061,6 +2106,7 @@ final class ViewerViewController: NSViewController {
                 guard let self else { return }
                 self.bigSyncRunning = false
                 self.lastBigSyncEnd = CFAbsoluteTimeGetCurrent()
+                Diag.log(String(format: "big folder sync done in %.1fs changed=%d added=%d missing=%d", self.lastBigSyncEnd - syncStart, stamps.count, scan?.added.count ?? -1, scan?.missing.count ?? -1))
                 guard self.folderGeneration == gen else { self.bigSyncAgain = nil; return }
                 let changed = self.folder.applyStamps(stamps)
                 self.handleChangedFiles(changed)
@@ -2151,7 +2197,7 @@ final class ViewerViewController: NSViewController {
         guard !changed.isEmpty else { return }
         for u in changed { loader.evict(url: u) }
         #if FLIPIC_PRO
-        for u in changed { FilmCache.shared.invalidate(path: u.standardizedFileURL.path) }
+        for u in changed { FilmCache.shared.invalidate(path: u.cleanFileURL.path) }
         #endif
         prefetchedURLs.subtract(changed)
         let rows: [Int]
@@ -4626,7 +4672,7 @@ final class ViewerViewController: NSViewController {
     }
 
     private func runFolderExport(_ urls: [URL], to target: URL, from source: URL, move: Bool) {
-        guard target.standardizedFileURL.path != source.standardizedFileURL.path else {
+        guard target.cleanFileURL.path != source.cleanFileURL.path else {
             flash(L10n.t("msg.exportSameFolder", "目标就是当前文件夹，换一个文件夹"), seconds: 3)
             return
         }
@@ -5907,7 +5953,7 @@ final class ViewerViewController: NSViewController {
         let target = previewPixelTarget
         #if FLIPIC_PRO
         // 胶片开着时屏幕上是套过的图，不能拿它当新文件的底图：从文件重新载入，套的是新文件的像素
-        FilmCache.shared.invalidate(path: url.standardizedFileURL.path)
+        FilmCache.shared.invalidate(path: url.cleanFileURL.path)
         let filmOn = FilmState.shared.enabled
         #else
         let filmOn = false
@@ -7226,8 +7272,8 @@ final class ViewerViewController: NSViewController {
     /// 透明 PNG、不透明 PNG、JPEG、GIF 依次截图，再关掉棋盘格截一次。测完恢复原来的设置
     func runPNGTest(outDir: String, folder path: String) {
         let savedGrid = ZoomableImageView.showsTransparencyGrid, savedRecents = Recents.enabled
-        let target = URL(fileURLWithPath: path).standardizedFileURL.path
-        func recorded() -> Bool { NSDocumentController.shared.recentDocumentURLs.contains { $0.standardizedFileURL.path == target } }
+        let target = URL(fileURLWithPath: path).cleanFileURL.path
+        func recorded() -> Bool { NSDocumentController.shared.recentDocumentURLs.contains { $0.cleanFileURL.path == target } }
         func listed() -> Int { recentList.arrangedSubviews.count }
         var t = 0.0
         func at(_ dt: Double, _ f: @escaping () -> Void) { t += dt; DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: f) }
@@ -8813,7 +8859,10 @@ final class ViewerViewController: NSViewController {
         mismatchBanner.isHidden = true
         guard !Video.isVideo(url), !CleanupUnit.isRaw(url) else { return }
         mismatchQueue.async { [weak self] in
+            let mmStart = CFAbsoluteTimeGetCurrent()
             let found = FormatMismatch.detect(url)
+            let mmCost = CFAbsoluteTimeGetCurrent() - mmStart
+            if found != nil || mmCost > 0.5 { Diag.log(String(format: "header check %.2fs mismatch=%@ %@", mmCost, found.map { "\($0.actual)" } ?? "none", Diag.tag(url))) }
             DispatchQueue.main.async {
                 guard let self, self.generation == gen, self.folder.current?.url == url else { return }
                 self.currentMismatch = found
@@ -8976,9 +9025,14 @@ extension ViewerViewController: NSCollectionViewDataSource, NSCollectionViewDele
         let op = BlockOperation()
         op.addExecutionBlock { [weak self, weak op] in
             guard op?.isCancelled == false else { return }
+            let tStart = CFAbsoluteTimeGetCurrent()
             let t = DiskIO.run(for: url, priority: .visible, isCancelled: { [weak op] in op?.isCancelled == true }) {
                 loader.thumb(for: url)
             }
+            let tCost = CFAbsoluteTimeGetCurrent() - tStart
+            Diag.count(t != nil ? "thumb.ok" : (op?.isCancelled == true ? "thumb.cancelled" : "thumb.nil"))
+            if t == nil, op?.isCancelled != true { Diag.log(String(format: "thumb NIL in %.2fs %@", tCost, Diag.tag(url))) }
+            else if tCost > 1 { Diag.log(String(format: "thumb slow %.2fs %@", tCost, Diag.tag(url))) }
             // 视频出缩略图时顺带读过文件头，时长已经在缓存里
             let d = isVideo ? Video.cachedMeta(url)?.duration : nil
             DispatchQueue.main.async {

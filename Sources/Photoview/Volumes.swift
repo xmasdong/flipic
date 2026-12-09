@@ -24,7 +24,7 @@ struct VolumeInfo {
 
 enum Volumes {
     static func info(for url: URL) -> VolumeInfo? {
-        let path = url.standardizedFileURL.path
+        let path = url.cleanFileURL.path
         var fs = statfs()
         guard statfs(path, &fs) == 0 else { return nil }
         let root = withUnsafePointer(to: &fs.f_mntonname) {
@@ -35,7 +35,7 @@ enum Volumes {
         }
         let rootURL = URL(fileURLWithPath: root)
         // 卷信息向文件夹本身要（对这个卷上的任何路径都一样）：沙盒版只放行用户授权过的文件夹，不一定能直接读卷根
-        var probe = url.standardizedFileURL
+        var probe = url.cleanFileURL
         while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" { probe.deleteLastPathComponent() }
         let keys: Set<URLResourceKey> = [.volumeIsReadOnlyKey, .volumeIsRemovableKey, .volumeIsEjectableKey,
                                          .volumeIsInternalKey, .volumeIsLocalKey, .volumeUUIDStringKey,
@@ -89,7 +89,7 @@ enum Volumes {
     /// 按名字找一个文件要把目录从头扫一遍，十几万张的文件夹里一次就是零点几秒，一张图光问这个就要好几秒。
     /// 改成问它所在的文件夹，并按文件夹路径记几秒（盘被推出、同一路径换了一块盘，几秒后就能看出来）
     static func cachedInfo(for url: URL) -> VolumeInfo? {
-        let path = url.standardizedFileURL.path
+        let path = url.cleanFileURL.path
         let dir = probeDirectory(path: path, isDirectory: url.hasDirectoryPath)
         let now = CFAbsoluteTimeGetCurrent()
         slowLock.lock()
@@ -266,17 +266,19 @@ enum DiskIO {
         if let lease, !lease.held { SlowVolumeScheduler.shared.reacquire(lease) }
         let tOpen = CFAbsoluteTimeGetCurrent()
         let fd = Darwin.open(url.path, O_RDONLY)
-        guard fd >= 0 else { return nil }
+        guard fd >= 0 else { Diag.log("read: open FAILED errno=\(errno) \(Diag.tag(url))"); Diag.count("read.openFailed"); return nil }
         defer { Darwin.close(fd) }
         _ = Darwin.fcntl(fd, F_RDAHEAD, 1)
         var st = stat()
-        guard Darwin.fstat(fd, &st) == 0, st.st_size > 0 else { return nil }
+        guard Darwin.fstat(fd, &st) == 0, st.st_size > 0 else { Diag.log("read: fstat failed or empty file size=\(st.st_size) errno=\(errno) \(Diag.tag(url))"); Diag.count("read.empty"); return nil }
+        let openCost = CFAbsoluteTimeGetCurrent() - tOpen
+        if openCost > 0.3 { Diag.log(String(format: "read: open+fstat took %.2fs %@", openCost, Diag.tag(url))) }
         ReadStats.addOpen(CFAbsoluteTimeGetCurrent() - tOpen, sinceAcquire: lease.map { tOpen - $0.acquiredAt })
         let fileSize = Int(st.st_size)
         let target = maxBytes.map { min($0, fileSize) } ?? fileSize
         guard target > 0 else { return nil }
         let whole = target == fileSize
-        let shareKey = whole ? "\(url.standardizedFileURL.path)|\(fileSize)|\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec)" : nil
+        let shareKey = whole ? "\(url.cleanFileURL.path)|\(fileSize)|\(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec)" : nil
         if let shareKey, let blob = ReadBlob.lookup(shareKey) {
             ReadBlob.debugShared += 1
             if let lease, lease.held, blob.count >= yieldAfterBytes { SlowVolumeScheduler.shared.yield(lease) }
@@ -293,9 +295,15 @@ enum DiskIO {
         while offset < target {
             let want = min(1 << 20, target - offset)
             let n = Darwin.read(fd, buf + offset, want)
-            if n <= 0 { break }
+            if n <= 0 {
+                Diag.log("read: read() returned \(n) errno=\(errno) at \(offset)/\(target) \(Diag.tag(url))"); Diag.count("read.short")
+                break
+            }
             offset += n
         }
+        let readCost = CFAbsoluteTimeGetCurrent() - readStart
+        Diag.count("read.files"); Diag.count("read.bytesKB", offset >> 10)
+        if readCost > 0.5 { Diag.log(String(format: "read: %.1fMB took %.2fs %@", Double(offset) / 1_048_576, readCost, Diag.tag(url))) }
         guard offset > 0 else { free(buf); return nil }
         if ReadStats.trace, offset >= yieldAfterBytes { ReadStats.traceLong("whole-read " + url.lastPathComponent, 99, lease?.priority ?? .background) }
         // 预留的额度换成实际读进来的字节
@@ -498,7 +506,20 @@ final class SlowVolumeScheduler {
     private final class Lane {
         var busy = false
         var busySince = 0.0
+        var holder: DiskIO.Priority?
         var waiters: [Waiter] = []
+    }
+
+    /// 诊断用：每条车道现在忙不忙、忙了多久、谁占着、几个在等
+    func diagSnapshot() -> [(busy: Bool, busyFor: Double, holder: String, waiters: Int, waiting: String)] {
+        lock.lock(); defer { lock.unlock() }
+        let now = CFAbsoluteTimeGetCurrent()
+        return lanes.values.map { l in
+            var byPri: [String: Int] = [:]
+            for w in l.waiters { byPri["\(w.priority)", default: 0] += 1 }
+            return (l.busy, l.busy ? now - l.busySince : 0, l.holder.map { "\($0)" } ?? "-", l.waiters.count,
+                    byPri.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " "))
+        }
     }
 
     private let lock = NSLock()
@@ -532,6 +553,7 @@ final class SlowVolumeScheduler {
                 let held = CFAbsoluteTimeGetCurrent() - lease.acquiredAt
                 ReadStats.addNoYield(held)
                 ReadStats.traceLong("held-without-yield", held, priority)
+                if held > 0.5 { Diag.log(String(format: "lane held %.2fs pri=%@ (read %.2fs)", held, "\(priority)", lease.readSecs)) }
                 releaseLane(volumeKey: volumeKey)
             }
             if lease.reserved > 0 { ReadBudget.shared.release(lease.reserved) }
@@ -581,11 +603,16 @@ final class SlowVolumeScheduler {
             waiter = w
         }
         lock.unlock()
+        let waitStart = CFAbsoluteTimeGetCurrent()
         if let waiter { waiter.sem.wait() }
+        let waited = CFAbsoluteTimeGetCurrent() - waitStart
+        if waited > 0.5 { Diag.log(String(format: "lane wait %.2fs pri=%@", waited, "\(priority)")) }
+        Diag.count("lane.acquire.\(priority)")
         lock.lock()
         activeCount += 1
         if activeCount > debugMaxConcurrent { debugMaxConcurrent = activeCount }
         lanes[volumeKey]?.busySince = CFAbsoluteTimeGetCurrent()
+        lanes[volumeKey]?.holder = priority
         lock.unlock()
     }
 
@@ -614,5 +641,25 @@ final class SlowVolumeScheduler {
         let next = lane.waiters.remove(at: bestIdx)
         lock.unlock()
         next.sem.signal()
+    }
+}
+
+extension URL {
+    /// standardizedFileURL 的替身：只整理路径字符串（去掉 . 和 ..、重复的斜杠），绝不碰磁盘。
+    /// 系统那个在新版 macOS 上会顺手查一次文件在不在（faccessat）。exFAT、FAT、NTFS 上按名字找一个文件要把目录从头扫一遍，
+    /// 十几万张的文件夹里给每张照片各调一次就是几个小时，期间攥着的锁把读图全堵死（用户那边一直黑屏就是这个）。
+    /// 软件里所有拿 URL 当键、做比较的地方都用这个，两边口径一致
+    var cleanFileURL: URL {
+        guard isFileURL else { return self }
+        let p = path
+        if baseURL == nil, p.hasPrefix("/"), !p.contains("/./"), !p.contains("/../"), !p.contains("//"),
+           !p.hasSuffix("/."), !p.hasSuffix("/..") { return self }
+        var parts: [Substring] = []
+        for c in absoluteURL.path.split(separator: "/", omittingEmptySubsequences: true) {
+            if c == "." { continue }
+            if c == ".." { if !parts.isEmpty { parts.removeLast() }; continue }
+            parts.append(c)
+        }
+        return URL(fileURLWithPath: "/" + parts.joined(separator: "/"), isDirectory: hasDirectoryPath)
     }
 }

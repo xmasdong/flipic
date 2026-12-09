@@ -1556,3 +1556,7 @@ When off, nothing is sent and ratings stay on this Mac. You can turn it off or r
 "si.message" = "Make Flipic your default photo viewer? Double-click a photo and it opens here.";
 "si.make" = "Make Default";
 "si.later" = "Not Now";
+"menu.exportDiag" = "Export Diagnostics…";
+"msg.diagCollecting" = "Collecting diagnostics, this takes about ten seconds…";
+"msg.diagSaved" = "Diagnostics saved to: %@";
+"msg.diagFailed" = "Could not save diagnostics";

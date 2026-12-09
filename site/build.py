@@ -2634,6 +2634,10 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.79", "2026-12-10", [
+            "修复：较新的 macOS 上，打开 exFAT、FAT、NTFS 外接硬盘或网络盘里照片很多的文件夹，列表读完后照片和缩略图一直不显示（黑屏）。原因是软件登记整个文件夹时，系统会为每张照片各查一次硬盘，十几万张要查几个小时，期间读图被堵住。现在不再这样查。",
+            "新增：「帮助 › 导出诊断信息…」。遇到我们这边复现不了的问题时，点一下会在桌面生成一个文本文件，发给我们就能定位。里面不含照片、文件名和文件夹名，只在你点导出时才生成。",
+        ]),
         ("1.0.78", "2026-12-09", [
             "修复：exFAT、FAT、NTFS 格式的外接硬盘和网络盘上，照片很多的文件夹读完以后照片显示不出来，窗口一直是黑的，放幻灯片也只是一张张黑屏。原因是每显示一张图都要在整个文件夹里反复查找这个文件，文件越多越慢。现在不再这样查，十几万张的文件夹里翻页和缩略图都跟得上。",
             "修复：外接硬盘上没有内嵌缩略图的 JPG（比如导出的成片），底部缩略图只显示上半截、下半截是灰的。",
@@ -2738,6 +2742,10 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.79", "2026-12-10", [
+            "Fixed: on recent versions of macOS, a folder with many photos on an exFAT, FAT or NTFS external drive or a network volume could finish reading and then never show the photo or any thumbnails (black window). While registering the folder, the system checked the disk once per photo, which takes hours for 100,000 photos and blocked all image reading meanwhile. Flipic no longer triggers that check.",
+            "New: Help › Export Diagnostics…. When something goes wrong that we cannot reproduce, this saves a text file to your Desktop that you can send us. It contains no photos, file names or folder names, and is only created when you choose to export.",
+        ]),
         ("1.0.78", "2026-12-09", [
             "Fixed: on external drives formatted as exFAT, FAT or NTFS and on network volumes, a folder with many photos could finish reading and then show nothing: the window stayed black, and a slideshow just stepped through black frames. Showing each photo made Flipic look the file up in the whole folder again and again, which gets slower the more files there are. It no longer does, so paging and thumbnails keep up in folders with 100,000 photos or more.",
             "Fixed: on external drives, JPEGs without an embedded thumbnail (exported finals, for example) showed only the top part in the filmstrip, with the rest gray.",

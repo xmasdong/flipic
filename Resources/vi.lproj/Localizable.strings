@@ -1473,3 +1473,7 @@ Kéo thư mục hoặc ảnh vào để mở";
 "set.ocr.deleteInfo" = "“Sao chép toàn bộ văn bản trong ảnh” sẽ quay lại chỉ dùng nhận dạng của hệ thống. Bạn có thể tải lại bất cứ lúc nào.";
 "set.ocr.licenseInfo" = "Mô hình nhận dạng văn bản là PP-OCRv6 của PaddlePaddle, dùng theo giấy phép Apache 2.0. Flipic chỉ chuyển nó sang định dạng Core ML, không thay đổi gì khác.";
 "ocr.copiedTable" = "Đã sao chép %d dòng văn bản. Bảng có thể dán thẳng vào ứng dụng bảng tính";
+"menu.exportDiag" = "Xuất thông tin chẩn đoán…";
+"msg.diagCollecting" = "Đang thu thập thông tin chẩn đoán, mất khoảng mười giây…";
+"msg.diagSaved" = "Đã lưu thông tin chẩn đoán vào: %@";
+"msg.diagFailed" = "Không lưu được thông tin chẩn đoán";

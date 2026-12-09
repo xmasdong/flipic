@@ -229,8 +229,8 @@ final class FolderModel {
     func noteOwnWrites(_ urls: [URL]) {
         for u in urls {
             guard let s = FolderWatcher.stamp(of: u) else { continue }
-            let name = u.lastPathComponent, target = u.standardizedFileURL.path
-            func match(_ item: ImageItem) -> Bool { item.url.lastPathComponent == name && item.url.standardizedFileURL.path == target }
+            let name = u.lastPathComponent, target = u.cleanFileURL.path
+            func match(_ item: ImageItem) -> Bool { item.url.lastPathComponent == name && item.url.cleanFileURL.path == target }
             for i in items.indices where match(items[i]) { items[i].modified = s.modified; items[i].fileSize = s.size }
             if var all = unfiltered {
                 for i in all.indices where match(all[i]) { all[i].modified = s.modified; all[i].fileSize = s.size }
@@ -402,7 +402,7 @@ final class FolderModel {
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
         // 文件夹与目标文件统一用规整后的路径，否则 /private/tmp 与 /tmp 会被当成两个文件
-        let std = url.standardizedFileURL
+        let std = url.cleanFileURL
         let folderURL = isDir.boolValue ? std : std.deletingLastPathComponent()
         let target: URL? = isDir.boolValue ? nil : std
         // 同一个文件夹重新列（批量改名后）时，跟随访达下手动点的倒序留着
@@ -660,7 +660,7 @@ final class FolderModel {
             var hasMov = false
             for name in names where !name.hasPrefix(".") {
                 let lower = name.lowercased()
-                if lower.hasSuffix(".xmp") { stems.insert(Rating.sidecarStem(for: URL(fileURLWithPath: name))) }
+                if lower.hasSuffix(".xmp") { stems.insert(Rating.sidecarStem(for: URL(fileURLWithPath: name, isDirectory: false))) }
                 else if isListable(name) { listed.append(name); if lower.hasSuffix(".mov") { hasMov = true } }
             }
             var onDisk = Set(listed)
@@ -693,7 +693,7 @@ final class FolderModel {
             if name.lowercased().hasSuffix(".xmp") {
                 stems.insert(Rating.sidecarStem(for: raw))
             } else if isListable(name) {
-                let canonical = folderURL.appendingPathComponent(name)
+                let canonical = folderURL.appendingPathComponent(name, isDirectory: false)
                 mapped.append(canonical)
                 if let v = try? raw.resourceValues(forKeys: keySet) { prefetched[canonical] = v }
             }

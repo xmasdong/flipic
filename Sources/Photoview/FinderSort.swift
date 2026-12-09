@@ -8,7 +8,7 @@ enum FinderSort {
     typealias Order = (key: SortKey, reversed: Bool)
 
     static func resolve(_ folder: URL) -> Order {
-        let dir = folder.standardizedFileURL
+        let dir = folder.cleanFileURL
         var rec: [String: Any] = [:]
         if dir.path != "/" {
             rec = DSStore.record(at: dir.deletingLastPathComponent().appendingPathComponent(".DS_Store"), named: dir.lastPathComponent)

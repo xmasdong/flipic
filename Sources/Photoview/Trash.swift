@@ -102,7 +102,7 @@ enum Trash {
 
         // 以实际落点为准：复制成功进了 ~/.Trash 的才算「本机废纸篓」，
         // 复制不成退回盘上废纸篓的那些不能被说成本机废纸篓
-        let localRoot = localTrashFolder.standardizedFileURL.path
+        let localRoot = localTrashFolder.cleanFileURL.path
         let copyLocally = out.usedLocalTrash
         DispatchQueue.global(qos: .userInitiated).async {
             var moved: [URL: URL] = [:]
@@ -118,7 +118,7 @@ enum Trash {
                 }
                 if let dest {
                     moved[url] = dest
-                    if dest.standardizedFileURL.path.hasPrefix(localRoot + "/") { localCount += 1 }
+                    if dest.cleanFileURL.path.hasPrefix(localRoot + "/") { localCount += 1 }
                 } else {
                     failed.append(url)
                 }

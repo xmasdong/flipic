@@ -1473,3 +1473,7 @@ Ordner oder Bild hineinziehen zum Öffnen";
 "set.ocr.deleteInfo" = "„Gesamten Text im Bild kopieren“ nutzt danach wieder nur die Systemerkennung. Du kannst das Modell jederzeit erneut laden.";
 "set.ocr.licenseInfo" = "Das Texterkennungsmodell ist PP-OCRv6 von PaddlePaddle und wird unter der Apache License 2.0 verwendet. Flipic hat es in Core ML umgewandelt und nichts sonst geändert.";
 "ocr.copiedTable" = "%d Textzeilen kopiert. Die Tabelle lässt sich direkt in Tabellenkalkulationen einfügen";
+"menu.exportDiag" = "Diagnose exportieren …";
+"msg.diagCollecting" = "Diagnosedaten werden gesammelt, das dauert etwa zehn Sekunden …";
+"msg.diagSaved" = "Diagnose gespeichert unter: %@";
+"msg.diagFailed" = "Diagnose konnte nicht gespeichert werden";

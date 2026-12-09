@@ -1541,3 +1541,7 @@ Return  重新命名目前圖片
 "si.message" = "把 Flipic 設為預設看圖軟體？按兩下照片就會用它打開。";
 "si.make" = "設為預設";
 "si.later" = "以後再說";
+"menu.exportDiag" = "匯出診斷資訊…";
+"msg.diagCollecting" = "正在收集診斷資訊，大約需要十幾秒…";
+"msg.diagSaved" = "診斷資訊已儲存到：%@";
+"msg.diagFailed" = "診斷資訊沒有存成";

@@ -12,7 +12,7 @@ final class FolderWatcher {
     init(onChange: @escaping () -> Void) { self.onChange = onChange }
 
     func watch(_ folder: URL?) {
-        guard folder?.standardizedFileURL != watching else { return }
+        guard folder?.cleanFileURL != watching else { return }
         stop()
         guard let folder else { return }
         var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
@@ -36,7 +36,7 @@ final class FolderWatcher {
         FSEventStreamSetDispatchQueue(s, .main)
         FSEventStreamStart(s)
         stream = s
-        watching = folder.standardizedFileURL
+        watching = folder.cleanFileURL
     }
 
     func stop() {
@@ -72,7 +72,7 @@ final class FolderWatcher {
 
     static func noteOwnWrite(_ url: URL) {
         guard let s = stamp(of: url) else { return }
-        lock.lock(); ownWrites[url.standardizedFileURL] = s; lock.unlock()
+        lock.lock(); ownWrites[url.cleanFileURL] = s; lock.unlock()
     }
 
     /// 保存裁剪、拉直时先写的临时文件（Straighten.tempURL）
@@ -95,7 +95,7 @@ final class FolderWatcher {
 
     static func isOwnWrite(_ url: URL, _ s: Stamp) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return ownWrites[url.standardizedFileURL] == s
+        return ownWrites[url.cleanFileURL] == s
     }
 }
 
@@ -126,7 +126,7 @@ enum Recents {
         return NSDocumentController.shared.recentDocumentURLs.filter { u in
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue,
-                  seen.insert(u.standardizedFileURL.path).inserted else { return false }
+                  seen.insert(u.cleanFileURL.path).inserted else { return false }
             return true
         }.prefix(10).map { $0 }
     }

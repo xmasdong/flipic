@@ -1553,3 +1553,7 @@ Esc  先关掉右上角的照片信息
 "si.message" = "把 Flipic 设为默认看图软件？双击照片就会用它打开。";
 "si.make" = "设为默认";
 "si.later" = "以后再说";
+"menu.exportDiag" = "导出诊断信息…";
+"msg.diagCollecting" = "正在收集诊断信息，大约需要十几秒…";
+"msg.diagSaved" = "诊断信息已存到：%@";
+"msg.diagFailed" = "诊断信息没存成";

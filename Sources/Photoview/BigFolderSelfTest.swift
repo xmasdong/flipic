@@ -51,7 +51,7 @@ extension ViewerViewController {
         if let d = arg("--lanedelay").flatMap(Double.init) { DiskIO.debugLaneDelay = d; log("lane delay \(d)s") }
         Self.slowSyncInterval = 0
         if let n = arg("--taglimit").flatMap(Int.init) { FolderModel.inlineTagLimit = n }
-        let fileURL = URL(fileURLWithPath: file).standardizedFileURL
+        let fileURL = URL(fileURLWithPath: file).cleanFileURL
         let dir = fileURL.deletingLastPathComponent()
         let tracker = StallTracker()
         tracker.begin()
@@ -187,7 +187,7 @@ extension ViewerViewController {
             check(firstImageAt! < 0.6, "first image within 0.6s (\(ms(firstImageAt!)))")
             check(stallToAdopt < 0.25, "main-thread stall during open and adoption < 250ms (\(ms(stallToAdopt)))")
             check(!folder.isPartial, "list no longer partial")
-            check(folder.current?.url.standardizedFileURL == fileURL, "current URL unchanged after adoption (\(folder.current?.url.lastPathComponent ?? "-"))")
+            check(folder.current?.url.cleanFileURL == fileURL, "current URL unchanged after adoption (\(folder.current?.url.lastPathComponent ?? "-"))")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 shoot("after-adopt.png")
                 self.bigFolderVerify(tracker: tracker, expectedNames: expectedNames, fileURL: fileURL, arg: arg, check: check, log: log, ms: ms, finish: finish)

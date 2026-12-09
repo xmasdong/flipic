@@ -163,7 +163,7 @@ final class TrashBrowserWindowController: NSWindowController, NSTableViewDataSou
         var seen = Set<URL>()
 
         func consider(_ url: URL, place: String, original: URL?) {
-            guard seen.insert(url.standardizedFileURL).inserted else { return }
+            guard seen.insert(url.cleanFileURL).inserted else { return }
             guard ImageLoader.isSupportedExtension(url.lastPathComponent) || Video.isVideo(url) else { return }
             guard let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
                   v.isRegularFile == true, let date = v.contentModificationDate, date > cutoff else { return }
@@ -188,7 +188,7 @@ final class TrashBrowserWindowController: NSWindowController, NSTableViewDataSou
             if let subs = try? fm.contentsOfDirectory(at: all, includingPropertiesForKeys: [.isDirectoryKey],
                                                       options: [.skipsHiddenFiles]) {
                 for sub in subs where (try? sub.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                    if sub.standardizedFileURL.path == own.standardizedFileURL.path { continue }
+                    if sub.cleanFileURL.path == own.cleanFileURL.path { continue }
                     roots.append((sub, name))
                 }
             }
@@ -423,8 +423,8 @@ final class TrashBrowserWindowController: NSWindowController, NSTableViewDataSou
     static func videoCompanions(of item: Found) -> [(URL, URL)] {
         guard let original = item.original, Video.isVideo(original),
               let rec = ViewerViewController.lastTrash else { return [] }
-        let dir = original.deletingLastPathComponent().standardizedFileURL.path
-        let siblings = rec.moved.filter { $0.key.deletingLastPathComponent().standardizedFileURL.path == dir }
+        let dir = original.deletingLastPathComponent().cleanFileURL.path
+        let siblings = rec.moved.filter { $0.key.deletingLastPathComponent().cleanFileURL.path == dir }
         let names = siblings.keys.map(\.lastPathComponent)
         let picked = Set(VideoCompanions.match(video: original.lastPathComponent, among: names))
         return siblings.filter { picked.contains($0.key.lastPathComponent) }

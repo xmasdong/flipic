@@ -106,7 +106,7 @@ final class ExtDiskCache {
         if prune, stamps.count > 20_000 { stamps.removeAll(keepingCapacity: true) }
         for (url, size, modified) in list {
             let mt = Int64((modified?.timeIntervalSince1970 ?? 0).rounded())
-            stamps[url.standardizedFileURL] = FileStamp(size: size, mtime: mt)
+            stamps[url.cleanFileURL] = FileStamp(size: size, mtime: mt)
         }
         lock.unlock()
     }
@@ -114,7 +114,7 @@ final class ExtDiskCache {
     /// 目录枚举时登记过的文件大小（不会去碰外接盘）；没登记过返回 nil
     func knownSize(for url: URL) -> Int64? {
         lock.lock(); defer { lock.unlock() }
-        return stamps[url.standardizedFileURL]?.size
+        return stamps[url.cleanFileURL]?.size
     }
 
     /// 退出 / 测试收尾：等排队中的缓存写入落盘（最多等 timeout 秒，写不完就放弃，缓存丢了只是下次重解）。返回是否全部写完
@@ -125,7 +125,7 @@ final class ExtDiskCache {
 
     /// 文件在软件内被旋转/外部改写后，丢弃其缓存指纹与旧盘上条目
     func invalidate(url: URL) {
-        let std = url.standardizedFileURL
+        let std = url.cleanFileURL
         lock.lock()
         let oldStamp = stamps.removeValue(forKey: std)
         lock.unlock()
@@ -351,7 +351,7 @@ final class ExtDiskCache {
     }
 
     private func keyFor(url: URL, kind: Kind) -> String? {
-        let std = url.standardizedFileURL
+        let std = url.cleanFileURL
         guard let vol = Volumes.cachedInfo(for: std), let stamp = stampFor(std) else { return nil }
         return cacheKey(url: std, vol: vol, stamp: stamp, kind: kind)
     }
@@ -368,7 +368,7 @@ final class ExtDiskCache {
     }
 
     private func cacheKey(url std: URL, vol: VolumeInfo, stamp: FileStamp, kind: Kind) -> String {
-        let rootPath = vol.root.standardizedFileURL.path
+        let rootPath = vol.root.cleanFileURL.path
         var rel = std.path
         if rel.hasPrefix(rootPath) { rel = String(rel.dropFirst(rootPath.count)) }
         // exFAT / FAT / NTFS / HFS+ 等常见外接卷大小写不敏感，统一小写保证稳定命中

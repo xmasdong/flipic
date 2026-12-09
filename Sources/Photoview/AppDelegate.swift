@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var launched = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Diag.startWatchdog()
         Theme.apply()
         // 删除落点自测：--trashtest <文件夹>，跑完自己退出
         if let i = CommandLine.arguments.firstIndex(of: "--trashtest"), i + 1 < CommandLine.arguments.count {
@@ -793,6 +794,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let vc = self?.windowController?.contentViewController as? ViewerViewController
                     vc?.toggleInfoPanel(nil)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { vc?.debugCapture(to: out); NSApp.terminate(nil) }
+                }
+            }
+        } else if let i = CommandLine.arguments.firstIndex(of: "--diagtest"), i + 1 < CommandLine.arguments.count {
+            // --diagtest <文件夹或照片>：打开，等几秒，导出诊断信息，打印存到哪了
+            let path = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.windowController?.open(URL(fileURLWithPath: path))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                    guard let v = self?.activeViewer else { print("DIAGTEST FAIL no viewer"); NSApp.terminate(nil); return }
+                    v.exportDiagnostics { saved in
+                        print("DIAGTEST saved=\(saved?.path ?? "nil")"); fflush(stdout)
+                        NSApp.terminate(nil)
+                    }
                 }
             }
         } else if let i = CommandLine.arguments.firstIndex(of: "--thumbspeedtest"), i + 1 < CommandLine.arguments.count {
@@ -1558,7 +1572,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // 访达里多选同一个文件夹的几张一起打开：一个窗口，选中这几张，← → 只在它们之间翻
         let files = urls.filter { !$0.hasDirectoryPath && !((try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false) }
         if files.count > 1, files.count == urls.count,
-           Set(files.map { $0.deletingLastPathComponent().standardizedFileURL.path }).count == 1 {
+           Set(files.map { $0.deletingLastPathComponent().cleanFileURL.path }).count == 1 {
             let wc: ViewerWindowController
             if let a = activeController, a.window?.isVisible == true { wc = a } else { wc = newViewerWindow() }
             wc.showWindow(nil)
@@ -1763,6 +1777,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// 「关于」菜单和关于窗口里的「反馈建议…」，没有看图窗口时也能打开
     @objc func showFeedback(_ sender: Any?) {
         FeedbackWindowController.shared.show()
+    }
+
+    /// 帮助 › 导出诊断信息：遇到我们复现不了的问题时，用户导出一个文本文件发过来
+    @objc func exportDiagnostics(_ sender: Any?) {
+        activeViewer?.exportDiagnostics()
     }
 
     /// 帮助 › 找回删掉的照片：说明外置盘有自己的废纸篓，并给出直接打开的入口
@@ -2105,6 +2124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                  action: #selector(AppDelegate.showTrashHelp(_:)), keyEquivalent: "")
         recover.target = self
         helpMenu.addItem(recover)
+        let diag = NSMenuItem(title: L10n.t("menu.exportDiag", "导出诊断信息…"),
+                              action: #selector(AppDelegate.exportDiagnostics(_:)), keyEquivalent: "")
+        diag.target = self
+        helpMenu.addItem(diag)
         helpItem.submenu = helpMenu
 
         NSApp.mainMenu = main

@@ -1473,3 +1473,7 @@ Déposez un dossier ou une image pour ouvrir";
 "set.ocr.deleteInfo" = "« Copier tout le texte de l’image » n’utilisera plus que la reconnaissance du système. Vous pourrez le télécharger à nouveau quand vous voulez.";
 "set.ocr.licenseInfo" = "Le modèle de reconnaissance de texte est PP-OCRv6 de PaddlePaddle, utilisé sous licence Apache 2.0. Flipic l’a converti en Core ML sans autre modification.";
 "ocr.copiedTable" = "%d lignes de texte copiées. Le tableau se colle directement dans un tableur";
+"menu.exportDiag" = "Exporter le diagnostic…";
+"msg.diagCollecting" = "Collecte du diagnostic, environ dix secondes…";
+"msg.diagSaved" = "Diagnostic enregistré dans : %@";
+"msg.diagFailed" = "Impossible d’enregistrer le diagnostic";

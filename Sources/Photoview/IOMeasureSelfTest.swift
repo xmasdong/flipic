@@ -91,7 +91,7 @@ enum IOMeasure {
         let fm = FileManager.default
         try? fm.createDirectory(atPath: outDir, withIntermediateDirectories: true)
         logURL = URL(fileURLWithPath: outDir).appendingPathComponent("iomeasure-\(mode).log")
-        let dir = URL(fileURLWithPath: folder).standardizedFileURL
+        let dir = URL(fileURLWithPath: folder).cleanFileURL
         // 文件夹里所有文件（按路径），先 stat 好，量的时候不再列目录
         let names = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
         let paths = names.map { dir.appendingPathComponent($0).path }

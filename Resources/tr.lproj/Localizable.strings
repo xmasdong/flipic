@@ -1473,3 +1473,7 @@ Açmak için klasör veya resim sürükleyin";
 "set.ocr.deleteInfo" = "“Görüntüdeki Tüm Metni Kopyala” yalnızca sistem tanımasını kullanmaya geri döner. İstediğiniz zaman yeniden indirebilirsiniz.";
 "set.ocr.licenseInfo" = "Metin tanıma modeli PaddlePaddle’ın PP-OCRv6 modelidir ve Apache License 2.0 kapsamında kullanılır. Flipic onu yalnızca Core ML biçimine dönüştürdü, başka bir değişiklik yapmadı.";
 "ocr.copiedTable" = "%d satır metin kopyalandı. Tablo doğrudan elektronik tablo uygulamalarına yapıştırılabilir";
+"menu.exportDiag" = "Tanılama Bilgilerini Dışa Aktar…";
+"msg.diagCollecting" = "Tanılama bilgileri toplanıyor, yaklaşık on saniye sürer…";
+"msg.diagSaved" = "Tanılama bilgileri şuraya kaydedildi: %@";
+"msg.diagFailed" = "Tanılama bilgileri kaydedilemedi";

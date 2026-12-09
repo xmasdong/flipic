@@ -212,11 +212,11 @@ enum FormatMismatch {
     /// 生成同目录下不撞名的目标路径（保留原主文件名，碰撞时追加 -2、-3…）
     static func uniqueURL(in folder: URL, stem: String, ext: String, ignoring source: URL? = nil) -> URL {
         let fm = FileManager.default
-        let sourceKey = source?.standardizedFileURL.path.lowercased()
+        let sourceKey = source?.cleanFileURL.path.lowercased()
         var candidate = folder.appendingPathComponent("\(stem).\(ext)")
         var n = 2
         while fm.fileExists(atPath: candidate.path),
-              candidate.standardizedFileURL.path.lowercased() != sourceKey {
+              candidate.cleanFileURL.path.lowercased() != sourceKey {
             candidate = folder.appendingPathComponent("\(stem)-\(n).\(ext)")
             n += 1
         }
