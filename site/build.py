@@ -2078,6 +2078,7 @@ VOICES = {
         "note": "",
         "items": [
             ("也跟作者反馈了些功能想法，两三天就更新出来了，真的牛皮！……作为摄影师或者设计师，这可能是目前来说，能找到的最好用且免费的看图软件了。", "小红书用户的推荐笔记"),
+            ("我感觉这个软件已经很接近完美了，感觉没有什么特别需要太改进的地方", "摄影师"),
             ("你这个软件是我用过最牛逼的", "新闻工作者"),
             ("我17万张打开了 居然不卡 牛逼", "外接硬盘里存了 17 万张照片的用户"),
             ("就是功能强化版的win上的picasa那个配套的看图器", "小红书用户"),
@@ -2090,6 +2091,7 @@ VOICES = {
         "note": 'Translated from Chinese. The original wording is on the <a href="/#voices" hreflang="zh-CN">Chinese page</a>.',
         "items": [
             ("I sent the author a few feature ideas and they shipped two or three days later. Seriously impressive! … For a photographer or designer, this may be the best free photo viewer you can find right now.", "From a recommendation post on Xiaohongshu (RedNote)"),
+            ("I feel this app is already very close to perfect. I can’t think of anything that really needs improving.", "Photographer"),
             ("Your app is the most badass one I’ve ever used.", "Journalist"),
             ("I opened 170,000 photos and it didn’t even lag. Insane.", "A user with 170,000 photos on an external drive"),
             ("It’s basically a beefed-up version of the viewer that came with Picasa on Windows.", "Xiaohongshu (RedNote) user"),
