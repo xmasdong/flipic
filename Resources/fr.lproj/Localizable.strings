@@ -1477,3 +1477,4 @@ Déposez un dossier ou une image pour ouvrir";
 "msg.diagCollecting" = "Collecte du diagnostic, environ dix secondes…";
 "msg.diagSaved" = "Diagnostic enregistré dans : %@";
 "msg.diagFailed" = "Impossible d’enregistrer le diagnostic";
+"ui.unreadable" = "Impossible de lire cette photo";

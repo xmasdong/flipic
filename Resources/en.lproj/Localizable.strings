@@ -1560,3 +1560,4 @@ When off, nothing is sent and ratings stay on this Mac. You can turn it off or r
 "msg.diagCollecting" = "Collecting diagnostics, this takes about ten seconds…";
 "msg.diagSaved" = "Diagnostics saved to: %@";
 "msg.diagFailed" = "Could not save diagnostics";
+"ui.unreadable" = "This photo can’t be read";

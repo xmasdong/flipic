@@ -1477,3 +1477,4 @@ Arrastra una carpeta o imagen para abrir";
 "msg.diagCollecting" = "Recopilando el diagnóstico, tarda unos diez segundos…";
 "msg.diagSaved" = "Diagnóstico guardado en: %@";
 "msg.diagFailed" = "No se pudo guardar el diagnóstico";
+"ui.unreadable" = "No se puede leer esta foto";

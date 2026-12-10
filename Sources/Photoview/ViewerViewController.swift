@@ -1248,7 +1248,26 @@ final class ViewerViewController: NSViewController {
     /// 自测用：提示现在是否亮着、上面写的什么
     var debugListingStatus: String? { listingStatus.isHidden ? nil : listingLabel.stringValue }
 
+    /// 当前这张读不出来（文件损坏、内容是空的）时窗口中间的一行说明：以前什么都不显示，只是一片黑，看着像软件坏了
+    private let unreadableNote = NSTextField(labelWithString: "")
+    var debugUnreadableNote: String? { unreadableNote.isHidden ? nil : unreadableNote.stringValue }
+
+    private func buildUnreadableNote() {
+        unreadableNote.translatesAutoresizingMaskIntoConstraints = false
+        unreadableNote.font = .systemFont(ofSize: 13)
+        unreadableNote.textColor = NSColor.white.withAlphaComponent(0.6)
+        unreadableNote.alignment = .center
+        unreadableNote.isHidden = true
+        view.addSubview(unreadableNote)
+        NSLayoutConstraint.activate([
+            unreadableNote.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            unreadableNote.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            unreadableNote.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -60),
+        ])
+    }
+
     private func buildListingStatus() {
+        buildUnreadableNote()
         listingStatus.translatesAutoresizingMaskIntoConstraints = false
         listingStatus.wantsLayer = true
         listingStatus.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
@@ -1765,6 +1784,7 @@ final class ViewerViewController: NSViewController {
         let fast = fastStep
         fastStep = false
         scheduleLiveText(restart: true)
+        unreadableNote.isHidden = true
         guard let item = folder.current else { Diag.log("showImage: no current item (count=\(folder.count))"); return }
         let url = item.url
         Diag.log("showImage gen=\(gen) index=\(folder.index)/\(folder.count) \(Diag.tag(url)) fast=\(fast ? 1 : 0)")
@@ -1895,7 +1915,16 @@ final class ViewerViewController: NSViewController {
             Diag.log(String(format: "sharp gen=%d %@ in %.2fs%@ %@", gen, res == nil ? "NIL" : "ok", cost, stale ? " (stale: user moved on)" : "", Diag.tag(url)))
             Diag.count(res == nil ? (stale ? "sharp.cancelled" : "sharp.nil") : "sharp.ok")
             DispatchQueue.main.async {
-                guard let self, self.generation == gen, let (pv, info) = res else { return }
+                guard let self, self.generation == gen else { return }
+                guard let (pv, info) = res else {
+                    // 读完了但解不出来：把上一张留在屏幕上的图拿掉，说明原因
+                    guard !stale, !Video.isVideo(url), self.shown == .none else { return }
+                    self.imageView.set(image: nil, resetToFit: true, isNew: true)
+                    self.unreadableNote.stringValue = L10n.t("ui.unreadable", "这张照片读不出来，文件可能已损坏")
+                    self.unreadableNote.isHidden = false
+                    return
+                }
+                self.unreadableNote.isHidden = true
                 if !cached { self.sharpCost = self.sharpCost * 0.7 + cost * 0.3 }
                 self.showSharp(pv, info: info, url: url)
             }

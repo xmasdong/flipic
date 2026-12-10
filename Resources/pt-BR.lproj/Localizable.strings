@@ -1477,3 +1477,4 @@ Arraste uma pasta ou imagem para abrir";
 "msg.diagCollecting" = "Coletando o diagnóstico, leva cerca de dez segundos…";
 "msg.diagSaved" = "Diagnóstico salvo em: %@";
 "msg.diagFailed" = "Não foi possível salvar o diagnóstico";
+"ui.unreadable" = "Não foi possível ler esta foto";

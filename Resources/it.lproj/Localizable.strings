@@ -1477,3 +1477,4 @@ Trascina una cartella o un'immagine per aprire";
 "msg.diagCollecting" = "Raccolta della diagnostica, circa dieci secondi…";
 "msg.diagSaved" = "Diagnostica salvata in: %@";
 "msg.diagFailed" = "Impossibile salvare la diagnostica";
+"ui.unreadable" = "Impossibile leggere questa foto";

@@ -2634,6 +2634,12 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.80", "2026-12-10", [
+            "改进：个别外接硬盘上，系统读文件时会返回一片空白的数据（文件本身是好的），照片因此显示不出来。现在遇到这种情况会换一种读取方式再读一遍。",
+            "改进：照片读不出来时，窗口里会写明「这张照片读不出来」，不再只是一片黑。",
+            "修复：外接硬盘上的照片被别的软件改过以后，偶尔还显示改之前的画面。",
+            "改进：「导出诊断信息」多记录几种读取方式的对比结果，方便定位外接硬盘的读取问题。",
+        ]),
         ("1.0.79", "2026-12-10", [
             "修复：较新的 macOS 上，打开 exFAT、FAT、NTFS 外接硬盘或网络盘里照片很多的文件夹，列表读完后照片和缩略图一直不显示（黑屏）。原因是软件登记整个文件夹时，系统会为每张照片各查一次硬盘，十几万张要查几个小时，期间读图被堵住。现在不再这样查。",
             "新增：「帮助 › 导出诊断信息…」。遇到我们这边复现不了的问题时，点一下会在桌面生成一个文本文件，发给我们就能定位。里面不含照片、文件名和文件夹名，只在你点导出时才生成。",
@@ -2742,6 +2748,12 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.80", "2026-12-10", [
+            "Improved: on some external drives the system can return blank data when a file is read (the file itself is fine), so the photo cannot be shown. Flipic now reads the file again in a different way when that happens.",
+            "Improved: when a photo cannot be read, the window now says so instead of staying black.",
+            "Fixed: on external drives, a photo edited by another app could occasionally still show its old version.",
+            "Improved: Export Diagnostics now compares several ways of reading the file, which helps track down read problems on external drives.",
+        ]),
         ("1.0.79", "2026-12-10", [
             "Fixed: on recent versions of macOS, a folder with many photos on an exFAT, FAT or NTFS external drive or a network volume could finish reading and then never show the photo or any thumbnails (black window). While registering the folder, the system checked the disk once per photo, which takes hours for 100,000 photos and blocked all image reading meanwhile. Flipic no longer triggers that check.",
             "New: Help › Export Diagnostics…. When something goes wrong that we cannot reproduce, this saves a text file to your Desktop that you can send us. It contains no photos, file names or folder names, and is only created when you choose to export.",

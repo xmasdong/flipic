@@ -360,9 +360,11 @@ final class ExtDiskCache {
         lock.lock()
         if let hit = stamps[std] { lock.unlock(); return hit }
         lock.unlock()
-        guard let v = try? std.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-              let sz = v.fileSize else { return nil }
-        let s = FileStamp(size: Int64(sz), mtime: Int64((v.contentModificationDate?.timeIntervalSince1970 ?? 0).rounded()))
+        // 直接 stat：URL 对象会缓存 resourceValues，同一个 URL 实例在文件被改写后可能还拿到旧的大小和时间
+        var st = stat()
+        guard stat(std.path, &st) == 0 else { return nil }
+        let mt = Double(st.st_mtimespec.tv_sec) + Double(st.st_mtimespec.tv_nsec) / 1e9
+        let s = FileStamp(size: Int64(st.st_size), mtime: Int64(mt.rounded()))
         lock.lock(); stamps[std] = s; lock.unlock()
         return s
     }

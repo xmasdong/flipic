@@ -1477,3 +1477,4 @@ Kéo thư mục hoặc ảnh vào để mở";
 "msg.diagCollecting" = "Đang thu thập thông tin chẩn đoán, mất khoảng mười giây…";
 "msg.diagSaved" = "Đã lưu thông tin chẩn đoán vào: %@";
 "msg.diagFailed" = "Không lưu được thông tin chẩn đoán";
+"ui.unreadable" = "Không đọc được ảnh này";

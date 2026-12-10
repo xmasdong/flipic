@@ -138,6 +138,63 @@ enum Diag {
             let headHex = d.prefix(12).map { String(format: "%02x", $0) }.joined()
             return "size=\(st.st_size) read=\(got) errno=\(err) head=\(headHex)"
         })
+        out.append(timed("zero scan of that read") {
+            guard let data, !data.isEmpty else { return "no data" }
+            var zeros = 0, firstNonZero = -1, zeroPages = 0, pages = 0
+            data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+                var i = 0
+                while i < raw.count {
+                    let end = min(i + 4096, raw.count); var pageZero = true
+                    for j in i..<end { if raw[j] == 0 { zeros += 1 } else { pageZero = false; if firstNonZero < 0 { firstNonZero = j } } }
+                    pages += 1; if pageZero { zeroPages += 1 }
+                    i = end
+                }
+            }
+            return "bytes=\(data.count) zeroBytes=\(zeros) firstNonZero=\(firstNonZero) zeroPages=\(zeroPages)/\(pages)"
+        })
+        out.append(timed("small read (32 bytes, new fd)") {
+            let fd = open(url.path, O_RDONLY)
+            guard fd >= 0 else { return "open FAILED errno=\(errno)" }
+            defer { close(fd) }
+            var b = [UInt8](repeating: 0xAA, count: 32)
+            let n = read(fd, &b, 32)
+            return "n=\(n) head=\(b.prefix(12).map { String(format: "%02x", $0) }.joined())"
+        })
+        out.append(timed("pread 16 bytes at 4096 and at middle") {
+            let fd = open(url.path, O_RDONLY)
+            guard fd >= 0 else { return "open FAILED errno=\(errno)" }
+            defer { close(fd) }
+            var st = stat(); _ = fstat(fd, &st)
+            var r: [String] = []
+            for off in [off_t(4096), st.st_size / 2] {
+                var b = [UInt8](repeating: 0xAA, count: 16)
+                let n = pread(fd, &b, 16, off)
+                r.append("@\(off) n=\(n) \(b.map { String(format: "%02x", $0) }.joined())")
+            }
+            return r.joined(separator: "  ")
+        })
+        out.append(timed("uncached read (F_NOCACHE)", limit: 20) {
+            var st = stat()
+            guard stat(url.path, &st) == 0 else { return "stat FAILED" }
+            let want = Int(min(st.st_size, 64 << 20))
+            guard let r = DiskIO.readUncached(url.path, target: want) else { return "FAILED" }
+            defer { free(r.ptr) }
+            let b = r.ptr.assumingMemoryBound(to: UInt8.self)
+            let head = (0..<min(12, r.count)).map { String(format: "%02x", b[$0]) }.joined()
+            var zeroPages = 0, pages = 0, i = 0
+            while i < r.count { let n = min(4096, r.count - i); if DiskIO.isAllZero(r.ptr + i, n) { zeroPages += 1 }; pages += 1; i += n }
+            let d = Data(bytes: r.ptr, count: r.count)
+            var dec = "nil"
+            if let src = CGImageSourceCreateWithData(d as CFData, nil) {
+                let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 512, kCGImageSourceShouldCacheImmediately: true]
+                dec = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary).map { "\($0.width)x\($0.height)" } ?? "NIL"
+            }
+            return "read=\(r.count) head=\(head) zeroPages=\(zeroPages)/\(pages) decode=\(dec)"
+        })
+        out.append(timed("mmap head") {
+            guard let d = try? Data(contentsOf: url, options: .alwaysMapped) else { return "FAILED" }
+            return "count=\(d.count) head=\(d.prefix(12).map { String(format: "%02x", $0) }.joined())"
+        })
         out.append(timed("ImageIO decode from memory") {
             guard let data, !data.isEmpty else { return "no data" }
             guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return "CGImageSourceCreateWithData nil" }

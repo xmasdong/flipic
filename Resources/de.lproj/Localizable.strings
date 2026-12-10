@@ -1477,3 +1477,4 @@ Ordner oder Bild hineinziehen zum Öffnen";
 "msg.diagCollecting" = "Diagnosedaten werden gesammelt, das dauert etwa zehn Sekunden …";
 "msg.diagSaved" = "Diagnose gespeichert unter: %@";
 "msg.diagFailed" = "Diagnose konnte nicht gespeichert werden";
+"ui.unreadable" = "Dieses Foto kann nicht gelesen werden";

@@ -1557,3 +1557,4 @@ Esc  先关掉右上角的照片信息
 "msg.diagCollecting" = "正在收集诊断信息，大约需要十几秒…";
 "msg.diagSaved" = "诊断信息已存到：%@";
 "msg.diagFailed" = "诊断信息没存成";
+"ui.unreadable" = "这张照片读不出来";

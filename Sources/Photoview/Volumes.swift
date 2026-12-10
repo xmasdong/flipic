@@ -284,7 +284,7 @@ enum DiskIO {
             if let lease, lease.held, blob.count >= yieldAfterBytes { SlowVolumeScheduler.shared.yield(lease) }
             return blob.data
         }
-        guard let buf = malloc(target) else { return nil }
+        guard var buf = malloc(target) else { return nil }
         var offset = 0
         let readStart = CFAbsoluteTimeGetCurrent()
         defer {
@@ -305,12 +305,52 @@ enum DiskIO {
         Diag.count("read.files"); Diag.count("read.bytesKB", offset >> 10)
         if readCost > 0.5 { Diag.log(String(format: "read: %.1fMB took %.2fs %@", Double(offset) / 1_048_576, readCost, Diag.tag(url))) }
         guard offset > 0 else { free(buf); return nil }
+        // 有的系统在个别外接盘上，普通读取会成功返回、内容却全是 0（文件本身完好，绕过系统缓存再读就正常）。
+        // 开头一整段都是 0 的照片不存在，遇到就换不经缓存的方式重读一遍。
+        if offset >= 512, isAllZero(buf, min(offset, 4096)) {
+            Diag.count("read.zeroHead")
+            if let alt = readUncached(url.path, target: target), !isAllZero(alt.ptr, min(alt.count, 4096)) {
+                Diag.count("read.zeroHead.recovered")
+                Diag.log("read: zero head, uncached re-read ok \(Diag.tag(url))")
+                free(buf); buf = alt.ptr; offset = alt.count
+            } else {
+                Diag.log("read: zero head, uncached re-read did not help \(Diag.tag(url))")
+            }
+        }
         if ReadStats.trace, offset >= yieldAfterBytes { ReadStats.traceLong("whole-read " + url.lastPathComponent, 99, lease?.priority ?? .background) }
         // 预留的额度换成实际读进来的字节
         if let lease, lease.reserved > 0 { ReadBudget.shared.release(lease.reserved); lease.reserved = 0 }
         let blob = ReadBlob(ptr: buf, count: offset, shareKey: offset == fileSize ? shareKey : nil)
         if let lease, lease.held, offset >= yieldAfterBytes { SlowVolumeScheduler.shared.yield(lease) }
         return blob.data
+    }
+
+    static func isAllZero(_ p: UnsafeRawPointer, _ n: Int) -> Bool {
+        let b = p.assumingMemoryBound(to: UInt8.self)
+        for i in 0..<n where b[i] != 0 { return false }
+        return true
+    }
+
+    /// 不经系统缓存读文件开头 target 字节（F_NOCACHE，页对齐缓冲）。返回的指针用 free 释放。
+    static func readUncached(_ path: String, target: Int) -> (ptr: UnsafeMutableRawPointer, count: Int)? {
+        guard target > 0 else { return nil }
+        let fd = Darwin.open(path, O_RDONLY)
+        guard fd >= 0 else { return nil }
+        defer { Darwin.close(fd) }
+        _ = Darwin.fcntl(fd, F_NOCACHE, 1)
+        _ = Darwin.fcntl(fd, F_RDAHEAD, 0)
+        let cap = (target + 16383) & ~16383
+        var p: UnsafeMutableRawPointer?
+        guard posix_memalign(&p, 16384, cap) == 0, let buf = p else { return nil }
+        var got = 0
+        while got < target {
+            let n = Darwin.read(fd, buf + got, min(1 << 20, cap - got))
+            if n <= 0 { break }
+            got += n
+        }
+        got = min(got, target)
+        guard got > 0 else { free(buf); return nil }
+        return (buf, got)
     }
 
     /// 从指定偏移量起大块顺序读最多 maxBytes（RAW 内嵌 JPEG 在 4 MB 之后时使用）

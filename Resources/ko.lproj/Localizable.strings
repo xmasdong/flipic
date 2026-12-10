@@ -1477,3 +1477,4 @@ Return  현재 이미지 이름 변경
 "msg.diagCollecting" = "진단 정보를 수집하는 중입니다. 10초 정도 걸립니다…";
 "msg.diagSaved" = "진단 정보 저장 위치: %@";
 "msg.diagFailed" = "진단 정보를 저장하지 못했습니다";
+"ui.unreadable" = "이 사진을 읽을 수 없습니다";

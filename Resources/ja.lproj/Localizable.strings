@@ -1477,3 +1477,4 @@ Return  表示中の画像を名称変更
 "msg.diagCollecting" = "診断情報を収集中です。10 秒ほどかかります…";
 "msg.diagSaved" = "診断情報の保存先：%@";
 "msg.diagFailed" = "診断情報を保存できませんでした";
+"ui.unreadable" = "この写真を読み込めません";
