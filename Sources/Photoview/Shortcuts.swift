@@ -82,7 +82,7 @@ enum ShortcutAction: String, CaseIterable {
     case cleanup, batchConvert, batchRename, wallpaper
     case rate1, rate2, rate3, rate4, rate5, rate0
     case tagRed, tagYellow, tagGreen, tagBlue
-    case mark, markedOnly, compare, compare4, comparePane, compareSync
+    case mark, markedOnly, dateRange, compare, compare4, comparePane, compareSync
     case beforeAfter, splitByRating, switchPair
     case pinWindow, share, playLive, zoomEye, workbench
     case copyText
@@ -174,7 +174,7 @@ enum ShortcutAction: String, CaseIterable {
         case .pinWindow, .playLive, .filmPanel, .filmToggle, .filmPrev, .filmNext, .filmHold: return .view
         case .cleanup, .batchConvert, .batchRename, .wallpaper, .workbench, .copyText, .makeDefaultViewer: return .tools
         case .rate1, .rate2, .rate3, .rate4, .rate5, .rate0: return .rating
-        case .tagRed, .tagYellow, .tagGreen, .tagBlue, .mark, .markedOnly, .searchContent, .compare, .compare4, .comparePane, .compareSync, .beforeAfter, .splitByRating, .switchPair: return .pick
+        case .tagRed, .tagYellow, .tagGreen, .tagBlue, .mark, .markedOnly, .dateRange, .searchContent, .compare, .compare4, .comparePane, .compareSync, .beforeAfter, .splitByRating, .switchPair: return .pick
         }
     }
 
@@ -223,6 +223,7 @@ enum ShortcutAction: String, CaseIterable {
         case .tagRed, .tagYellow, .tagGreen, .tagBlue: return L10n.f("sc.a.tag", "颜色标签：%@", tagColor?.title ?? "")
         case .mark: return L10n.t("sc.a.mark", "标记 / 取消标记")
         case .markedOnly: return L10n.t("menu.markedOnly", "只看已标记")
+        case .dateRange: return plain(L10n.t("menu.dateRange", "日期范围…"))
         case .compare: return L10n.t("menu.compare2", "并排对比 2 张")
         case .compare4: return L10n.t("menu.compare4", "并排对比 4 张")
         case .comparePane: return L10n.t("sc.a.comparePane", "对比时切换当前格")
@@ -305,6 +306,7 @@ enum ShortcutAction: String, CaseIterable {
         case .tagBlue: return KeyCombo(keyCode: 25, chars: "9")
         case .mark: return KeyCombo(keyCode: 35, chars: "p")
         case .markedOnly: return KeyCombo(keyCode: 35, mods: .shift, chars: "p")
+        case .dateRange: return KeyCombo(keyCode: 2, mods: .shift, chars: "d")
         case .compare: return KeyCombo(keyCode: 8, chars: "c")
         case .compare4: return KeyCombo(keyCode: 8, mods: .shift, chars: "c")
         case .comparePane: return KeyCombo(keyCode: 48, chars: "\t")

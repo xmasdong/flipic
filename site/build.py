@@ -2634,6 +2634,9 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.81", "2026-12-10", [
+            "新增：按日期范围筛选。菜单「日期范围…」（快捷键 ⇧D）可以只看某段时间内的照片，按修改时间、创建时间或添加时间来算，带「今天、最近 7 天、最近 30 天、今年」几个快捷项。十几万张的文件夹里也是立刻出结果。快捷键可以在设置里改。",
+        ]),
         ("1.0.80", "2026-12-10", [
             "改进：个别外接硬盘上，系统读文件时会返回一片空白的数据（文件本身是好的），照片因此显示不出来。现在遇到这种情况会换一种读取方式再读一遍。",
             "改进：照片读不出来时，窗口里会写明「这张照片读不出来」，不再只是一片黑。",
@@ -2748,6 +2751,9 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.81", "2026-12-10", [
+            "New: filter by date range. Date Range… in the menu (Shift-D) shows only the photos from a period you choose, by date modified, created or added, with presets for today, the last 7 days, the last 30 days and this year. Results are instant even in folders with more than 100,000 photos. The shortcut can be changed in Settings.",
+        ]),
         ("1.0.80", "2026-12-10", [
             "Improved: on some external drives the system can return blank data when a file is read (the file itself is fine), so the photo cannot be shown. Flipic now reads the file again in a different way when that happens.",
             "Improved: when a photo cannot be read, the window now says so instead of staying black.",

@@ -25,6 +25,8 @@ enum PhotoFilter: Equatable {
     case minRating(Int)
     /// 带某种访达颜色标签
     case colorTag(TagColor)
+    /// 某种文件时间（修改 / 创建 / 添加）落在 [from, to) 里；to 是结束那天的后一天零点。只看列目录时已有的时间，不读文件
+    case dateRange(SortKey, Date, Date)
     #if FLIPIC_PRO
     /// Pro：按内容查找的结果，列表按分数从高到低排
     case content(ContentMatch)
@@ -37,6 +39,9 @@ enum PhotoFilter: Equatable {
         case .marked: return item.marked
         case .minRating(let n): return (item.rating ?? 0) >= n
         case .colorTag(let c): return item.tagColors.contains(c)
+        case .dateRange(let k, let from, let to):
+            guard let d = DateRangeFilter.date(of: item, basis: k) else { return false }
+            return d >= from && d < to
         #if FLIPIC_PRO
         case .content(let m): return m.scores[item.url] != nil
         case .nameList(let keys, _): return keys.contains(item.url.deletingPathExtension().path)

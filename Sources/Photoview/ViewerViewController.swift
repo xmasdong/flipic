@@ -3133,6 +3133,7 @@ final class ViewerViewController: NSViewController {
             if let c = action.tagColor { toggleTagColor(c) }
         case .mark: toggleMark(nil)
         case .markedOnly: toggleMarkedOnly(nil)
+        case .dateRange: showDateRange(nil)
         case .compare: toggleCompare(nil)
         case .compare4: toggleCompare4(nil)
         case .comparePane: compareCyclePane()
@@ -4015,6 +4016,7 @@ final class ViewerViewController: NSViewController {
         menu.addItem(tags)
         add(markMenuTitle, #selector(toggleMark(_:)))
         add(L10n.t("menu.markedOnly", "只看已标记"), #selector(toggleMarkedOnly(_:)))
+        add(L10n.t("menu.dateRange", "日期范围…"), #selector(showDateRange(_:)))
         let sortItem = NSMenuItem(title: L10n.t("menu.sort", "排序方式"), action: nil, keyEquivalent: "")
         sortItem.submenu = buildSortMenu()
         menu.addItem(sortItem)
@@ -4436,6 +4438,7 @@ final class ViewerViewController: NSViewController {
     }
 
     /// 「只看已标记」时顶部居中的计数，点一下回到显示全部
+    var dateRangeSheet: DateRangeSheet?
     private let markedOnlyPill = NSVisualEffectView()
     private let markedOnlyLabel = NSTextField(labelWithString: "")
     private let markedOnlyPillIcon = NSImageView()
@@ -4499,6 +4502,13 @@ final class ViewerViewController: NSViewController {
             markedOnlyPillIcon.isHidden = true
             markedOnlyLabel.stringValue = L10n.f("ui.ratingPill", "只看%1$@及以上 · %2$d / %3$d",
                                                  String(repeating: "★", count: n), folder.matchingCount, folder.totalCount)
+        case .dateRange(_, let from, let to):
+            markedOnlyPillIcon.isHidden = false
+            markedOnlyPillIcon.image = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+            markedOnlyPillIcon.contentTintColor = .controlAccentColor
+            markedOnlyLabel.stringValue = L10n.f("ui.dateRangePill", "只看 %1$@ 至 %2$@ · %3$d / %4$d",
+                                                 DateRangeFilter.dayString(from), DateRangeFilter.endDayString(to), folder.matchingCount, folder.totalCount)
         #if FLIPIC_PRO
         case .nameList:
             markedOnlyPillIcon.isHidden = false
@@ -4575,6 +4585,8 @@ final class ViewerViewController: NSViewController {
         case .marked: return L10n.f("exp.f.summaryMarked", "导出当前显示的 %d 张照片（已标记的）", count)
         case .colorTag(let c): return L10n.f("exp.f.summaryTag", "导出当前显示的 %1$d 张照片（「%2$@」标签）", count, c.title)
         case .minRating(let n): return L10n.f("exp.f.summaryRating", "导出当前显示的 %1$d 张照片（%2$@及以上）", count, String(repeating: "★", count: n))
+        case .dateRange(_, let from, let to):
+            return L10n.f("exp.f.summaryDate", "导出当前显示的 %1$d 张照片（%2$@ 至 %3$@）", count, DateRangeFilter.dayString(from), DateRangeFilter.endDayString(to))
         case nil: return L10n.f("exp.f.summaryAll", "导出当前显示的 %d 张照片（整个文件夹）", count)
         #if FLIPIC_PRO
         case .content(let m): return L10n.f("exp.f.summaryContent", "导出当前显示的 %1$d 张照片（按内容查找「%2$@」）", count, m.query)
@@ -9283,6 +9295,9 @@ extension ViewerViewController: NSMenuItemValidation {
             let current: Int = { if case .minRating(let n) = folder.filter { return n }; return folder.filter == nil ? 0 : -1 }()
             menuItem.state = menuItem.tag == current ? .on : .off
             return folder.totalCount > 0
+        } else if menuItem.action == #selector(showDateRange(_:)) {
+            if case .dateRange = folder.filter { menuItem.state = .on } else { menuItem.state = .off }
+            return folder.totalCount > 0 && cleanup == nil
         } else if menuItem.action == #selector(exportToFolder(_:)) {
             return folder.count > 0 && !isProcessing
         } else if menuItem.action == #selector(toggleCompareSync(_:)) {

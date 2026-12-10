@@ -1244,6 +1244,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
                 (self?.windowController?.contentViewController as? ViewerViewController)?.runSortAddedTest(outDir: outDir)
             }
+        } else if let i = CommandLine.arguments.firstIndex(of: "--daterangetest"), i + 1 < CommandLine.arguments.count {
+            let outDir = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                (self?.windowController?.contentViewController as? ViewerViewController)?.runDateRangeTest(outDir: outDir)
+            }
         } else if let i = CommandLine.arguments.firstIndex(of: "--defaultprompttest"), i + 1 < CommandLine.arguments.count {
             // --defaultprompttest <工作文件夹>：「设为默认」提示条的出现规则、菜单项和快捷键，不改系统默认。最后一行 DEFAULTPROMPT summary
             let outDir = CommandLine.arguments[i + 1]
@@ -2047,6 +2052,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             tagFilterItem.submenu = ViewerViewController.buildTagFilterMenu()
             m.addItem(tagFilterItem)
             item(m, L10n.t("menu.markedOnly", "只看已标记"), #selector(ViewerViewController.toggleMarkedOnly(_:)))
+            item(m, L10n.t("menu.dateRange", "日期范围…"), #selector(ViewerViewController.showDateRange(_:)))
             #if FLIPIC_PRO
             item(m, L10n.t("menu.searchContent", "按内容查找…"), #selector(ViewerViewController.searchContent(_:)))
             item(m, L10n.t("menu.nameMatch", "按文件名清单挑图…"), #selector(ViewerViewController.matchNameList(_:)))
