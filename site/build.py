@@ -2070,6 +2070,49 @@ HOME_PRO = {
 }
 
 
+# 用户原话：只放真实说过的话，可以截短，不改意思；署名用对方同意的称呼。
+# 没有某种语言的真实评价时这个语言的首页不出这一段，不把别的语言翻译过来充数。
+VOICES = {
+    "zh": {
+        "title": "用的人怎么说",
+        "note": "",
+        "items": [
+            ("也跟作者反馈了些功能想法，两三天就更新出来了，真的牛皮！……作为摄影师或者设计师，这可能是目前来说，能找到的最好用且免费的看图软件了。", "小红书用户的推荐笔记"),
+            ("你这个软件是我用过最牛逼的", "新闻工作者"),
+            ("我17万张打开了 居然不卡 牛逼", "外接硬盘里存了 17 万张照片的用户"),
+            ("就是功能强化版的win上的picasa那个配套的看图器", "小红书用户"),
+            ("非常精简好用，除了转向和裁切，滚轮可以缩放图片，软件装好才11.5兆。", "小红书用户的推荐笔记"),
+        ],
+    },
+    # 英文页是中文原话的译文，页面上写明是翻译，并链回中文原文
+    "en": {
+        "title": "What people using it say",
+        "note": 'Translated from Chinese. The original wording is on the <a href="/#voices" hreflang="zh-CN">Chinese page</a>.',
+        "items": [
+            ("I sent the author a few feature ideas and they shipped two or three days later. Seriously impressive! … For a photographer or designer, this may be the best free photo viewer you can find right now.", "From a recommendation post on Xiaohongshu (RedNote)"),
+            ("Your app is the most badass one I’ve ever used.", "Journalist"),
+            ("I opened 170,000 photos and it didn’t even lag. Insane.", "A user with 170,000 photos on an external drive"),
+            ("It’s basically a beefed-up version of the viewer that came with Picasa on Windows.", "Xiaohongshu (RedNote) user"),
+            ("Very lean and easy to use. Besides rotating and cropping, the scroll wheel zooms the photo, and the whole app is only 11.5 MB installed.", "From a recommendation post on Xiaohongshu (RedNote)"),
+        ],
+    },
+}
+
+
+def voices_block(lang):
+    v = VOICES.get(lang)
+    if not v or not v["items"]:
+        return ""
+    # 条数是单数时第一条横跨两列，免得最后一行空半边
+    lead = len(v["items"]) % 2 == 1 and len(v["items"]) > 1
+    cls = ' class="lead"'
+    items = "".join(f'<li{cls if lead and i == 0 else ""}><blockquote><p>{esc(q)}</p></blockquote><span>{esc(who)}</span></li>'
+                    for i, (q, who) in enumerate(v["items"]))
+    solo = " solo" if len(v["items"]) == 1 else ""
+    note = f'<p class="voices-note">{v["note"]}</p>' if v.get("note") else ""
+    return f'<section class="wrap voices{solo}" id="voices"><h2>{v["title"]}</h2><ul>{items}</ul>{note}</section>\n'
+
+
 def render_home(lang):
     h = HOME[lang]
     t = T[lang]
@@ -2139,6 +2182,7 @@ def render_home(lang):
 </section>
 """
     out += "</div>\n"
+    out += voices_block(lang)
     more = "".join(f"<li><b>{esc(a)}</b>{esc(b)}</li>" for a, b in h["more"])
     out += f'<section class="wrap more"><h2>{h["more_title"]}</h2><ul>{more}</ul></section>\n'
     vs_rows = "".join(f"<tr><td>{esc(a)}</td><td>{esc(b)}</td><td class=\"yes\">{esc(c)}</td></tr>" for a, b, c in h["vs"])
