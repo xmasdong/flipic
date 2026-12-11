@@ -1497,3 +1497,30 @@ Déposez un dossier ou une image pour ouvrir";
 "ui.dateRangePill" = "Uniquement du %1$@ au %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Exporter les %1$d photos affichées (du %2$@ au %3$@)";
 "msg.noDateMatch" = "Aucune photo sur cette période";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Pas encore vérifié. Cliquer pour lancer la vérification";
+"wb.check.partialTip" = "Seule une partie des photos a été vérifiée. Cliquer pour continuer";
+"wb.check.progress" = "Vérification %@ / %@";
+"wb.check.progressScoped" = "Vérification %@ / %@ (filtre actuel)";
+"wb.check.stop" = "Arrêter la vérification";
+"wb.check.stopped" = "Vérification arrêtée : %@ / %@ photos vérifiées";
+"wb.check.done" = "Vérification terminée : %@ photos, yeux fermés %@ · floues %@ · rafales %@ groupes";
+"wb.check.doneScoped" = "Vérification terminée (filtre actuel) : %@ photos, yeux fermés %@ · floues %@ · rafales %@ groupes";
+"wb.check.doneNone" = "Vérification terminée : %@ photos, aucune photo aux yeux fermés, floue ou en rafale";
+"wb.check.doneNoneScoped" = "Vérification terminée (filtre actuel) : %@ photos, aucune photo aux yeux fermés, floue ou en rafale";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Ce dossier contient %@ photos. Vérifier les yeux fermés, le flou et les rafales analyse chaque photo, la vérification complète est donc longue.";
+"wb.gate.checkFiltered" = "Vérifier les %@ du filtre actuel";
+"wb.gate.checkAll" = "Tout vérifier";
+"wb.gate.skip" = "Pas maintenant";
+"wb.gate.hint" = "Filtrez d’abord par note ou par marque pour ne vérifier que ce lot";
+"wb.gate.allTip" = "%@ pas encore vérifiées";
+"cs.gate.message" = "Ce dossier contient %@ photos. La reconnaissance du texte dans les photos analyse chaque photo.";
+"cs.gate.recognizeFiltered" = "Reconnaître seulement les %@ du filtre actuel";
+"cs.gate.recognizeAll" = "Tout reconnaître";
+"cs.gate.hint" = "Filtrez d’abord par date (⇧D) ou par note, puis appuyez sur ⌘F pour ne reconnaître que ce lot";
+"cs.gate.allTip" = "%@ pas encore reconnues";
+"cs.gate.progress" = "Reconnaissance %@ / %@";
+"cs.gate.done" = "Reconnaissance du texte terminée : %@ photos";

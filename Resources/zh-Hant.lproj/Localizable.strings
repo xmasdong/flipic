@@ -1565,3 +1565,30 @@ Return  重新命名目前圖片
 "ui.dateRangePill" = "只看 %1$@ 至 %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "匯出目前顯示的 %1$d 張照片（%2$@ 至 %3$@）";
 "msg.noDateMatch" = "這段時間內沒有照片";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "還沒檢查，點一下開始檢查";
+"wb.check.partialTip" = "只檢查了一部分照片，點一下繼續檢查";
+"wb.check.progress" = "檢查中 %@ / %@";
+"wb.check.progressScoped" = "檢查中 %@ / %@（目前篩選）";
+"wb.check.stop" = "停止檢查";
+"wb.check.stopped" = "已停止檢查：查了 %@ / %@ 張";
+"wb.check.done" = "檢查完成：%@ 張，閉眼 %@ · 模糊 %@ · 連拍 %@ 組";
+"wb.check.doneScoped" = "檢查完成（目前篩選）：%@ 張，閉眼 %@ · 模糊 %@ · 連拍 %@ 組";
+"wb.check.doneNone" = "檢查完成：%@ 張，沒有發現閉眼、模糊或連拍";
+"wb.check.doneNoneScoped" = "檢查完成（目前篩選）：%@ 張，沒有發現閉眼、模糊或連拍";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "這個資料夾有 %@ 張。檢查閉眼、模糊、連拍要逐張分析，全部檢查比較久。";
+"wb.gate.checkFiltered" = "檢查目前篩選的 %@ 張";
+"wb.gate.checkAll" = "全部檢查";
+"wb.gate.skip" = "先不查";
+"wb.gate.hint" = "可以先按星級或已標記篩出一批，再只查這一批";
+"wb.gate.allTip" = "還沒查過的 %@ 張";
+"cs.gate.message" = "這個資料夾有 %@ 張，辨識圖中文字要逐張分析。";
+"cs.gate.recognizeFiltered" = "只辨識目前篩選的 %@ 張";
+"cs.gate.recognizeAll" = "全部辨識";
+"cs.gate.hint" = "可以先按日期（⇧D）或星級篩出一批，再按 ⌘F 只辨識這一批";
+"cs.gate.allTip" = "還沒辨識的 %@ 張";
+"cs.gate.progress" = "正在辨識 %@ / %@ 張";
+"cs.gate.done" = "文字辨識完成：%@ 張";

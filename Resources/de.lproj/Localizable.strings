@@ -1497,3 +1497,30 @@ Ordner oder Bild hineinziehen zum Öffnen";
 "ui.dateRangePill" = "Nur %1$@ bis %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Die %1$d angezeigten Fotos exportieren (%2$@ bis %3$@)";
 "msg.noDateMatch" = "Keine Fotos in diesem Zeitraum";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Noch nicht geprüft. Klicken, um die Prüfung zu starten";
+"wb.check.partialTip" = "Nur ein Teil der Fotos wurde geprüft. Klicken, um fortzufahren";
+"wb.check.progress" = "Prüfe %@ / %@";
+"wb.check.progressScoped" = "Prüfe %@ / %@ (aktueller Filter)";
+"wb.check.stop" = "Prüfung stoppen";
+"wb.check.stopped" = "Prüfung gestoppt: %@ / %@ Fotos geprüft";
+"wb.check.done" = "Prüfung abgeschlossen: %@ Fotos, geschlossene Augen %@ · unscharf %@ · Serien %@ Gruppen";
+"wb.check.doneScoped" = "Prüfung abgeschlossen (aktueller Filter): %@ Fotos, geschlossene Augen %@ · unscharf %@ · Serien %@ Gruppen";
+"wb.check.doneNone" = "Prüfung abgeschlossen: %@ Fotos, keine geschlossenen Augen, unscharfen Fotos oder Serien gefunden";
+"wb.check.doneNoneScoped" = "Prüfung abgeschlossen (aktueller Filter): %@ Fotos, keine geschlossenen Augen, unscharfen Fotos oder Serien gefunden";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Dieser Ordner enthält %@ Fotos. Die Prüfung auf geschlossene Augen, Unschärfe und Serien analysiert jedes Foto einzeln; alle zu prüfen dauert daher eine Weile.";
+"wb.gate.checkFiltered" = "Die %@ im aktuellen Filter prüfen";
+"wb.gate.checkAll" = "Alle prüfen";
+"wb.gate.skip" = "Nicht jetzt";
+"wb.gate.hint" = "Filtere zuerst nach Bewertung oder Markierung, um nur diese Auswahl zu prüfen";
+"wb.gate.allTip" = "%@ noch nicht geprüft";
+"cs.gate.message" = "Dieser Ordner enthält %@ Fotos. Die Texterkennung analysiert jedes Foto einzeln.";
+"cs.gate.recognizeFiltered" = "Nur die %@ im aktuellen Filter erkennen";
+"cs.gate.recognizeAll" = "Alle erkennen";
+"cs.gate.hint" = "Filtere zuerst nach Datum (⇧D) oder Bewertung und drücke dann ⌘F, um nur diese Auswahl zu erkennen";
+"cs.gate.allTip" = "%@ noch nicht erkannt";
+"cs.gate.progress" = "Erkenne %@ / %@";
+"cs.gate.done" = "Texterkennung abgeschlossen: %@ Fotos";

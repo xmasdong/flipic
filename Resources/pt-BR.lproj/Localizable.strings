@@ -1497,3 +1497,30 @@ Arraste uma pasta ou imagem para abrir";
 "ui.dateRangePill" = "Somente de %1$@ a %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Exportar as %1$d fotos exibidas (de %2$@ a %3$@)";
 "msg.noDateMatch" = "Nenhuma foto neste período";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Ainda não verificado. Clique para iniciar a verificação";
+"wb.check.partialTip" = "Apenas parte das fotos foi verificada. Clique para continuar";
+"wb.check.progress" = "Verificando %@ / %@";
+"wb.check.progressScoped" = "Verificando %@ / %@ (filtro atual)";
+"wb.check.stop" = "Parar a verificação";
+"wb.check.stopped" = "Verificação interrompida: %@ / %@ fotos verificadas";
+"wb.check.done" = "Verificação concluída: %@ fotos, olhos fechados %@ · desfocadas %@ · sequências %@ grupos";
+"wb.check.doneScoped" = "Verificação concluída (filtro atual): %@ fotos, olhos fechados %@ · desfocadas %@ · sequências %@ grupos";
+"wb.check.doneNone" = "Verificação concluída: %@ fotos, nenhuma com olhos fechados, desfocada ou em sequência";
+"wb.check.doneNoneScoped" = "Verificação concluída (filtro atual): %@ fotos, nenhuma com olhos fechados, desfocada ou em sequência";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Esta pasta tem %@ fotos. Verificar olhos fechados, desfoque e sequências analisa cada foto, então verificar todas leva um tempo.";
+"wb.gate.checkFiltered" = "Verificar as %@ do filtro atual";
+"wb.gate.checkAll" = "Verificar todas";
+"wb.gate.skip" = "Agora não";
+"wb.gate.hint" = "Filtre antes por avaliação ou marcação para verificar só esse grupo";
+"wb.gate.allTip" = "%@ ainda não verificadas";
+"cs.gate.message" = "Esta pasta tem %@ fotos. Reconhecer o texto nas fotos analisa cada foto.";
+"cs.gate.recognizeFiltered" = "Reconhecer só as %@ do filtro atual";
+"cs.gate.recognizeAll" = "Reconhecer todas";
+"cs.gate.hint" = "Filtre antes por data (⇧D) ou avaliação e pressione ⌘F para reconhecer só esse grupo";
+"cs.gate.allTip" = "%@ ainda não reconhecidas";
+"cs.gate.progress" = "Reconhecendo %@ / %@";
+"cs.gate.done" = "Reconhecimento de texto concluído: %@ fotos";

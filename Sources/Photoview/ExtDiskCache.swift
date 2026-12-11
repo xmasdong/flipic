@@ -102,12 +102,25 @@ final class ExtDiskCache {
 
     func register(stamps list: [(URL, Int64, Date?)], prune: Bool = true) {
         guard !list.isEmpty else { return }
+        // 清理路径（cleanFileURL）每个要几微秒，十几万张串行要一秒多、还攥着锁：先在锁外并行算好
+        let n = list.count
+        let parts = n < 4_000 ? 1 : min(ProcessInfo.processInfo.activeProcessorCount, 16)
+        let chunk = (n + parts - 1) / parts
+        let prepared = [(URL, FileStamp)](unsafeUninitializedCapacity: n) { buf, count in
+            let p = buf.baseAddress!
+            DispatchQueue.concurrentPerform(iterations: parts) { k in
+                for i in (k * chunk)..<min(n, (k + 1) * chunk) {
+                    let (url, size, modified) = list[i]
+                    let mt = Int64((modified?.timeIntervalSince1970 ?? 0).rounded())
+                    (p + i).initialize(to: (url.cleanFileURL, FileStamp(size: size, mtime: mt)))
+                }
+            }
+            count = n
+        }
         lock.lock()
         if prune, stamps.count > 20_000 { stamps.removeAll(keepingCapacity: true) }
-        for (url, size, modified) in list {
-            let mt = Int64((modified?.timeIntervalSince1970 ?? 0).rounded())
-            stamps[url.cleanFileURL] = FileStamp(size: size, mtime: mt)
-        }
+        stamps.reserveCapacity(stamps.count + n)
+        for (url, stamp) in prepared { stamps[url] = stamp }
         lock.unlock()
     }
 

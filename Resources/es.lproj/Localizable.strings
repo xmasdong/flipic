@@ -1497,3 +1497,30 @@ Arrastra una carpeta o imagen para abrir";
 "ui.dateRangePill" = "Solo del %1$@ al %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Exportar las %1$d fotos mostradas (del %2$@ al %3$@)";
 "msg.noDateMatch" = "No hay fotos en este periodo";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Aún sin revisar. Haz clic para empezar a revisar";
+"wb.check.partialTip" = "Solo se revisó una parte de las fotos. Haz clic para continuar";
+"wb.check.progress" = "Revisando %@ / %@";
+"wb.check.progressScoped" = "Revisando %@ / %@ (filtro actual)";
+"wb.check.stop" = "Detener la revisión";
+"wb.check.stopped" = "Revisión detenida: %@ / %@ fotos revisadas";
+"wb.check.done" = "Revisión completa: %@ fotos, ojos cerrados %@ · borrosas %@ · ráfagas %@ grupos";
+"wb.check.doneScoped" = "Revisión completa (filtro actual): %@ fotos, ojos cerrados %@ · borrosas %@ · ráfagas %@ grupos";
+"wb.check.doneNone" = "Revisión completa: %@ fotos, no se encontraron ojos cerrados, borrosas ni ráfagas";
+"wb.check.doneNoneScoped" = "Revisión completa (filtro actual): %@ fotos, no se encontraron ojos cerrados, borrosas ni ráfagas";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Esta carpeta tiene %@ fotos. Revisar ojos cerrados, desenfoque y ráfagas analiza cada foto, así que revisarlas todas tarda un rato.";
+"wb.gate.checkFiltered" = "Revisar las %@ del filtro actual";
+"wb.gate.checkAll" = "Revisar todas";
+"wb.gate.skip" = "Ahora no";
+"wb.gate.hint" = "Filtra primero por valoración o marca para revisar solo ese grupo";
+"wb.gate.allTip" = "%@ sin revisar";
+"cs.gate.message" = "Esta carpeta tiene %@ fotos. Reconocer el texto de las fotos analiza cada foto.";
+"cs.gate.recognizeFiltered" = "Reconocer solo las %@ del filtro actual";
+"cs.gate.recognizeAll" = "Reconocer todas";
+"cs.gate.hint" = "Filtra primero por fecha (⇧D) o valoración y pulsa ⌘F para reconocer solo ese grupo";
+"cs.gate.allTip" = "%@ sin reconocer";
+"cs.gate.progress" = "Reconociendo %@ / %@";
+"cs.gate.done" = "Reconocimiento de texto completado: %@ fotos";

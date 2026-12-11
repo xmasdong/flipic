@@ -1497,3 +1497,30 @@ Trascina una cartella o un'immagine per aprire";
 "ui.dateRangePill" = "Solo dal %1$@ al %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Esporta le %1$d foto visualizzate (dal %2$@ al %3$@)";
 "msg.noDateMatch" = "Nessuna foto in questo periodo";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Non ancora controllato. Clicca per avviare il controllo";
+"wb.check.partialTip" = "Controllata solo una parte delle foto. Clicca per continuare";
+"wb.check.progress" = "Controllo %@ / %@";
+"wb.check.progressScoped" = "Controllo %@ / %@ (filtro attuale)";
+"wb.check.stop" = "Interrompi il controllo";
+"wb.check.stopped" = "Controllo interrotto: %@ / %@ foto controllate";
+"wb.check.done" = "Controllo completato: %@ foto, occhi chiusi %@ · sfocate %@ · raffiche %@ gruppi";
+"wb.check.doneScoped" = "Controllo completato (filtro attuale): %@ foto, occhi chiusi %@ · sfocate %@ · raffiche %@ gruppi";
+"wb.check.doneNone" = "Controllo completato: %@ foto, nessuna foto con occhi chiusi, sfocata o in raffica";
+"wb.check.doneNoneScoped" = "Controllo completato (filtro attuale): %@ foto, nessuna foto con occhi chiusi, sfocata o in raffica";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Questa cartella contiene %@ foto. Il controllo di occhi chiusi, sfocatura e raffiche analizza ogni foto, quindi controllarle tutte richiede tempo.";
+"wb.gate.checkFiltered" = "Controlla le %@ del filtro attuale";
+"wb.gate.checkAll" = "Controlla tutte";
+"wb.gate.skip" = "Non ora";
+"wb.gate.hint" = "Filtra prima per valutazione o contrassegno per controllare solo quel gruppo";
+"wb.gate.allTip" = "%@ non ancora controllate";
+"cs.gate.message" = "Questa cartella contiene %@ foto. Il riconoscimento del testo nelle foto analizza ogni foto.";
+"cs.gate.recognizeFiltered" = "Riconosci solo le %@ del filtro attuale";
+"cs.gate.recognizeAll" = "Riconosci tutte";
+"cs.gate.hint" = "Filtra prima per data (⇧D) o valutazione, poi premi ⌘F per riconoscere solo quel gruppo";
+"cs.gate.allTip" = "%@ non ancora riconosciute";
+"cs.gate.progress" = "Riconoscimento %@ / %@";
+"cs.gate.done" = "Riconoscimento del testo completato: %@ foto";

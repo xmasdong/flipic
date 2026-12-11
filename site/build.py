@@ -2680,6 +2680,11 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.82", "2026-12-11", [
+            "改进：照片很多的文件夹（本机硬盘上超过 1 万张，外接盘上超过 3000 张），进工作台不再一上来就检查闭眼、模糊、连拍，按 ⌘F 也不再一上来就识别所有照片里的文字。会先问一句，可以只查当前筛选出来的那一批，也可以全部检查。检查在后台进行，期间照常筛选、打星、翻看，查完会提示结果。",
+            "改进：工作台打开十几万张的文件夹快了很多，17 万张从 10 秒左右缩短到 2 秒左右出照片，打开时不再卡顿；左侧项目的张数和已标记数量也很快就能算出来。",
+            "改进：查过的文件夹再次进工作台更快。",
+        ]),
         ("1.0.81", "2026-12-10", [
             "新增：按日期范围筛选。菜单「日期范围…」（快捷键 ⇧D）可以只看某段时间内的照片，按修改时间、创建时间或添加时间来算，带「今天、最近 7 天、最近 30 天、今年」几个快捷项。十几万张的文件夹里也是立刻出结果。快捷键可以在设置里改。",
         ]),
@@ -2797,6 +2802,11 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.82", "2026-12-11", [
+            "Improved: in very large folders (over 10,000 photos on an internal drive, over 3,000 on an external one), the Workbench no longer starts checking for closed eyes, blur and bursts as soon as it opens, and ⌘F no longer starts reading the text in every photo right away. Flipic asks first: you can check just the photos you have filtered, or all of them. The check runs in the background while you keep filtering, rating and browsing, and tells you when it is done.",
+            "Improved: the Workbench opens folders with well over 100,000 photos much faster. 170,000 photos now appear in about 2 seconds instead of about 10, without freezing, and the photo and marked counts in the project list come up quickly.",
+            "Improved: reopening a folder in the Workbench that has already been checked is faster.",
+        ]),
         ("1.0.81", "2026-12-10", [
             "New: filter by date range. Date Range… in the menu (Shift-D) shows only the photos from a period you choose, by date modified, created or added, with presets for today, the last 7 days, the last 30 days and this year. Results are instant even in folders with more than 100,000 photos. The shortcut can be changed in Settings.",
         ]),

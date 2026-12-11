@@ -412,6 +412,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--voices-shots"), i + 2 < CommandLine.arguments.count {
+            let args = CommandLine.arguments
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                self?.windowController?.open(URL(fileURLWithPath: args[i + 2]))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                    (self?.windowController?.contentViewController as? ViewerViewController)?.runVoicesShots(outDir: args[i + 1])
+                }
+            }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--lens-shots"), i + 3 < CommandLine.arguments.count {
             let args = CommandLine.arguments
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
@@ -653,6 +663,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         #if FLIPIC_PRO
+        if let i = CommandLine.arguments.firstIndex(of: "--wbgatetest"), i + 2 < CommandLine.arguments.count {
+            // --wbgatetest <输出目录> <照片文件夹> [--gate-marked N]：照片多时不自动检查、点按钮才开始，最后一行 WBGATE end
+            let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { WorkbenchGateTest.run(outDir: outDir, folder: folder) }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--wbrestoretest"), i + 2 < CommandLine.arguments.count {
             // --wbrestoretest <输出目录> <照片文件夹副本> [--wbrestore-mode 0|1|2] [--wbrestore-delay 秒]：慢盘上删了再放回，量照片多久重新出现，最后一行 WBRESTORE summary
             let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2]

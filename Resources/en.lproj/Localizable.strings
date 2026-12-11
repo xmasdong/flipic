@@ -1580,3 +1580,30 @@ When off, nothing is sent and ratings stay on this Mac. You can turn it off or r
 "ui.dateRangePill" = "Showing %1$@ to %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Export the %1$d photos currently shown (%2$@ to %3$@)";
 "msg.noDateMatch" = "No photos in this period";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Not checked yet. Click to start checking";
+"wb.check.partialTip" = "Only part of the photos were checked. Click to continue";
+"wb.check.progress" = "Checking %@ / %@";
+"wb.check.progressScoped" = "Checking %@ / %@ (current filter)";
+"wb.check.stop" = "Stop checking";
+"wb.check.stopped" = "Check stopped: %@ / %@ photos checked";
+"wb.check.done" = "Check complete: %@ photos, %@ blinks · %@ blurry · %@ burst groups";
+"wb.check.doneScoped" = "Check complete (current filter): %@ photos, %@ blinks · %@ blurry · %@ burst groups";
+"wb.check.doneNone" = "Check complete: %@ photos, no blinks, blurry shots or bursts found";
+"wb.check.doneNoneScoped" = "Check complete (current filter): %@ photos, no blinks, blurry shots or bursts found";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "This folder has %@ photos. Checking blinks, blur and bursts analyzes every photo, so checking all of them takes a while.";
+"wb.gate.checkFiltered" = "Check the %@ in the current filter";
+"wb.gate.checkAll" = "Check all";
+"wb.gate.skip" = "Not now";
+"wb.gate.hint" = "Filter by rating or flagged first to check just that batch";
+"wb.gate.allTip" = "%@ not checked yet";
+"cs.gate.message" = "This folder has %@ photos. Recognizing text in photos analyzes every photo.";
+"cs.gate.recognizeFiltered" = "Recognize only the %@ in the current filter";
+"cs.gate.recognizeAll" = "Recognize all";
+"cs.gate.hint" = "Filter by date (⇧D) or rating first, then press ⌘F to recognize just that batch";
+"cs.gate.allTip" = "%@ not recognized yet";
+"cs.gate.progress" = "Recognizing %@ / %@";
+"cs.gate.done" = "Text recognition complete: %@ photos";

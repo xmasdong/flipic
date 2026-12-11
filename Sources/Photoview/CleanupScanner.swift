@@ -71,6 +71,42 @@ struct CleanupMetrics: Codable {
     var version: Int
 }
 
+extension CleanupMetrics {
+    /// 从 PropertyListSerialization 取出的字典直接还原（对应 PropertyListEncoder 写出的结构）；缺字段返回 nil
+    init?(plist d: [String: Any]) {
+        func num(_ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
+        func floats(_ k: String) -> [Float]? { (d[k] as? [Any])?.compactMap { ($0 as? NSNumber)?.floatValue } }
+        guard let fs = (d["fileSize"] as? NSNumber)?.intValue, let mod = num("modified"), let cap = num("captureDate"),
+              let sharp = num("sharpness"), let fc = (d["faceCount"] as? NSNumber)?.intValue,
+              let closedRaw = d["closedFaces"] as? [Any], let open = floats("eyeOpenness"), let dark = floats("eyeDarkness"),
+              let pr = (d["printRevision"] as? NSNumber)?.intValue, let ver = (d["version"] as? NSNumber)?.intValue else { return nil }
+        var closed: [CGRect] = []
+        for c in closedRaw { guard let r = Self.rect(c) else { return nil }; closed.append(r) }
+        var faceList: [FaceEyes]?
+        if let fr = d["faces"] as? [Any] {
+            var list: [FaceEyes] = []
+            for f in fr {
+                guard let fd = f as? [String: Any], let r = Self.rect(fd["rect"] as Any), let o = (fd["openness"] as? NSNumber)?.floatValue,
+                      let k = (fd["darkness"] as? NSNumber)?.floatValue else { return nil }
+                list.append(FaceEyes(rect: r, openness: o, darkness: k))
+            }
+            faceList = list
+        } else if d["faces"] != nil { return nil }
+        self.init(fileSize: fs, modified: mod, captureDate: cap, sharpness: Float(sharp),
+                  faceSharpness: (d["faceSharpness"] as? NSNumber)?.floatValue, faceCount: fc, closedFaces: closed,
+                  eyeOpenness: open, eyeDarkness: dark, faces: faceList, featurePrint: d["featurePrint"] as? Data,
+                  printRevision: pr, version: ver)
+    }
+
+    /// CGRect 的 Codable 写法：[[x, y], [宽, 高]]
+    private static func rect(_ v: Any) -> CGRect? {
+        guard let a = v as? [Any], a.count == 2, let o = a[0] as? [Any], let s = a[1] as? [Any], o.count == 2, s.count == 2,
+              let x = (o[0] as? NSNumber)?.doubleValue, let y = (o[1] as? NSNumber)?.doubleValue,
+              let w = (s[0] as? NSNumber)?.doubleValue, let h = (s[1] as? NSNumber)?.doubleValue else { return nil }
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+}
+
 struct FaceEyes: Codable {
     /// 人脸框（归一化，左上原点）
     var rect: CGRect
@@ -87,6 +123,12 @@ final class CleanupScanner {
     private(set) var done = 0
     private(set) var finished = false
     private(set) var elapsed: TimeInterval = 0
+    /// 读缓存并对出哪些要分析花了多久（测速用）
+    private(set) var cacheLoadSeconds: TimeInterval = 0
+    /// 有没有新分析出来、还没存盘的结果
+    private var dirty = false
+    /// 这次有没有真的分析过照片（全部读缓存时为 false）
+    private(set) var analyzedAny = false
 
     var onProgress: (() -> Void)?
     var onFinish: (() -> Void)?
@@ -123,7 +165,25 @@ final class CleanupScanner {
         queue.qualityOfService = .utility
     }
 
+    /// 只读副本：在后台线程上归组用（扫描器本身的数据还在主线程上不断增加，不能直接拿去后台读）。不读缓存、不开始分析
+    init(snapshotOf o: CleanupScanner) {
+        units = o.units
+        metrics = o.metrics
+        o.lock.lock(); hashes = o.hashes; o.lock.unlock()
+        prints = o.prints
+        done = o.done
+        finished = o.finished
+        cacheURL = nil
+        workerCount = 1
+        queue = OperationQueue()
+    }
+
     deinit { queue.cancelAllOperations() }
+
+    /// 后台归组时副本里解出来的特征，交回来，下次归组不用再解
+    func absorbPrints(from o: CleanupScanner) {
+        prints.merge(o.prints) { a, _ in a }
+    }
 
     func featurePrint(for url: URL) -> VNFeaturePrintObservation? {
         if let p = prints[url] { return p }
@@ -140,17 +200,27 @@ final class CleanupScanner {
         Self.saveQueue.sync {}
         #endif
         let cached = loadCache()
+        // 缓存里查得到的（文件名 + 大小 + 修改时间都对得上）直接用，不排进分析队列；先在后台凑齐，再一次交回主线程
+        var loaded: [URL: CleanupMetrics] = [:]
+        loaded.reserveCapacity(min(cached.count, units.count))
         var todo: [CleanupUnit] = []
+        let rev = Self.printRevision
         for u in units {
             if let m = cached[u.primary.lastPathComponent], m.fileSize == u.fileSize,
-               m.modified == (u.modified?.timeIntervalSince1970 ?? 0), m.printRevision == Self.printRevision, m.version == Self.metricsVersion {
-                metrics[u.primary] = m
+               m.modified == (u.modified?.timeIntervalSince1970 ?? 0), m.printRevision == rev, m.version == Self.metricsVersion {
+                loaded[u.primary] = m
             } else {
                 todo.append(u)
             }
         }
-        done = units.count - todo.count
-        DispatchQueue.main.async { self.onProgress?() }
+        let cachedCount = loaded.count
+        cacheLoadSeconds = Date().timeIntervalSince(started)
+        DispatchQueue.main.async {
+            guard !self.cancelled else { return }
+            self.metrics.merge(loaded) { a, _ in a }
+            self.done = cachedCount
+            self.onProgress?()
+        }
 
         // 只对大小相同的文件算哈希，绝大多数文件一次都不用读全；
         // 大小相同的先比头尾各 256KB（RAW 常常大小一样），头尾也一样的才读全文件算 SHA-256。
@@ -190,7 +260,7 @@ final class CleanupScanner {
                 }
                 DispatchQueue.main.async {
                     guard !self.cancelled else { return }
-                    if let m { self.metrics[u.primary] = m }
+                    if let m { self.metrics[u.primary] = m; self.dirty = true; self.analyzedAny = true }
                     self.done += 1
                     // 进度回调限流，避免几千张时主线程被刷新淹没
                     if Date().timeIntervalSince(lastPing) > 0.25 || self.done == self.units.count {
@@ -205,7 +275,7 @@ final class CleanupScanner {
                 guard let self, !self.cancelled else { return }
                 self.finished = true
                 self.elapsed = Date().timeIntervalSince(started)
-                self.saveCache()
+                if self.dirty { self.saveCache() }
                 self.onProgress?()
                 self.onFinish?()
             }
@@ -215,7 +285,7 @@ final class CleanupScanner {
     func cancel() {
         cancelled = true
         queue.cancelAllOperations()
-        saveCache()
+        if dirty { saveCache() }
     }
 
     func hash(of url: URL) -> String? {
@@ -360,7 +430,24 @@ final class CleanupScanner {
     }
 
     private func loadCache() -> [String: CleanupMetrics] {
-        guard let cacheURL, let data = try? Data(contentsOf: cacheURL) else { return [:] }
+        guard let cacheURL, let data = try? Data(contentsOf: cacheURL, options: .mappedIfSafe) else { return [:] }
+        return Self.decodeCache(data)
+    }
+
+    /// 缓存文件格式不变（还是 [文件名: CleanupMetrics] 的二进制 plist）。
+    /// 先用 PropertyListSerialization 直接取值：Codable 解几千条带特征向量的记录要几秒，这条路快一个数量级；
+    /// 任何一条对不上就整份退回 Codable 解码，结果一样
+    static func decodeCache(_ data: Data) -> [String: CleanupMetrics] {
+        if let raw = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: [String: Any]] {
+            var out: [String: CleanupMetrics] = [:]
+            out.reserveCapacity(raw.count)
+            var ok = true
+            for (name, d) in raw {
+                guard let m = CleanupMetrics(plist: d) else { ok = false; break }
+                out[name] = m
+            }
+            if ok { return out }
+        }
         return (try? PropertyListDecoder().decode([String: CleanupMetrics].self, from: data)) ?? [:]
     }
 
@@ -370,20 +457,25 @@ final class CleanupScanner {
     private static let saveQueue = DispatchQueue(label: "flipic.cleanup.save", qos: .utility)
     #endif
 
+    /// 只查了文件夹的一部分（工作台里按筛选检查）：存盘时并上缓存里原有的其他照片，不能把它们冲掉
+    var mergesExistingCache = false
+
     private func saveCache() {
         guard let cacheURL, !metrics.isEmpty else { return }
         #if FLIPIC_PRO
         if savesCacheInBackground {
             let snapshot = metrics
-            Self.saveQueue.async { Self.write(snapshot, to: cacheURL) }
+            let merge = mergesExistingCache
+            Self.saveQueue.async { Self.write(snapshot, to: cacheURL, merging: merge) }
             return
         }
         #endif
-        Self.write(metrics, to: cacheURL)
+        Self.write(metrics, to: cacheURL, merging: mergesExistingCache)
     }
 
-    private static func write(_ metrics: [URL: CleanupMetrics], to cacheURL: URL) {
+    private static func write(_ metrics: [URL: CleanupMetrics], to cacheURL: URL, merging: Bool) {
         var out: [String: CleanupMetrics] = [:]
+        if merging, let data = try? Data(contentsOf: cacheURL, options: .mappedIfSafe) { out = decodeCache(data) }
         for (u, m) in metrics { out[u.lastPathComponent] = m }
         let enc = PropertyListEncoder()
         enc.outputFormat = .binary
@@ -479,5 +571,36 @@ private struct GrayImage {
         }
         let top = tiles.sorted(by: >).prefix(4)
         return top.reduce(0, +) / Float(top.count)
+    }
+}
+
+extension CleanupScanner {
+    /// 这个文件夹的缓存里有哪些照片（文件名 → 大小、修改时间），只算现在的算法版本能直接用的。
+    /// 工作台照片很多时，提示条上「要检查多少张」不把已经查过的算进去
+    static func cachedIndex(folder: URL) -> [String: (fileSize: Int, modified: Double)] {
+        guard let f = cacheFile(for: folder), let data = try? Data(contentsOf: f, options: .mappedIfSafe) else { return [:] }
+        let rev = printRevision
+        var out: [String: (fileSize: Int, modified: Double)] = [:]
+        for (name, m) in decodeCache(data) where m.printRevision == rev && m.version == metricsVersion {
+            out[name] = (m.fileSize, m.modified)
+        }
+        return out
+    }
+
+    /// 测速 / 自测用：这个文件夹的缓存用快路径和 Codable 各解一遍，看条数、内容是否一样、各花多少毫秒
+    static func debugCacheCheck(folder: URL) -> (count: Int, same: Bool, fastMs: Double, codableMs: Double)? {
+        guard let f = cacheFile(for: folder), let data = try? Data(contentsOf: f) else { return nil }
+        var t = ProcessInfo.processInfo.systemUptime
+        let fast = decodeCache(data)
+        let fastMs = (ProcessInfo.processInfo.systemUptime - t) * 1000
+        t = ProcessInfo.processInfo.systemUptime
+        let slow = (try? PropertyListDecoder().decode([String: CleanupMetrics].self, from: data)) ?? [:]
+        let slowMs = (ProcessInfo.processInfo.systemUptime - t) * 1000
+        var same = fast.count == slow.count
+        let enc = PropertyListEncoder()
+        for (k, a) in slow where same {
+            guard let b = fast[k], let da = try? enc.encode(a), let db = try? enc.encode(b), da == db else { same = false; break }
+        }
+        return (fast.count, same, fastMs, slowMs)
     }
 }

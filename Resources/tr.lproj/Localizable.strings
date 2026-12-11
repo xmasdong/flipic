@@ -1497,3 +1497,30 @@ Açmak için klasör veya resim sürükleyin";
 "ui.dateRangePill" = "Yalnızca %1$@ – %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Görüntülenen %1$d fotoğrafı dışa aktar (%2$@ – %3$@)";
 "msg.noDateMatch" = "Bu dönemde fotoğraf yok";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Henüz kontrol edilmedi. Başlatmak için tıklayın";
+"wb.check.partialTip" = "Fotoğrafların yalnızca bir kısmı kontrol edildi. Devam etmek için tıklayın";
+"wb.check.progress" = "Kontrol ediliyor %@ / %@";
+"wb.check.progressScoped" = "Kontrol ediliyor %@ / %@ (geçerli filtre)";
+"wb.check.stop" = "Kontrolü durdur";
+"wb.check.stopped" = "Kontrol durduruldu: %@ / %@ fotoğraf kontrol edildi";
+"wb.check.done" = "Kontrol tamamlandı: %@ fotoğraf, kapalı gözler %@ · bulanık %@ · seri çekimler %@ grup";
+"wb.check.doneScoped" = "Kontrol tamamlandı (geçerli filtre): %@ fotoğraf, kapalı gözler %@ · bulanık %@ · seri çekimler %@ grup";
+"wb.check.doneNone" = "Kontrol tamamlandı: %@ fotoğraf, kapalı göz, bulanık veya seri çekim bulunmadı";
+"wb.check.doneNoneScoped" = "Kontrol tamamlandı (geçerli filtre): %@ fotoğraf, kapalı göz, bulanık veya seri çekim bulunmadı";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Bu klasörde %@ fotoğraf var. Kapalı göz, bulanıklık ve seri çekim kontrolü her fotoğrafı tek tek analiz eder; hepsini kontrol etmek biraz sürer.";
+"wb.gate.checkFiltered" = "Geçerli filtredeki %@ fotoğrafı kontrol et";
+"wb.gate.checkAll" = "Hepsini kontrol et";
+"wb.gate.skip" = "Şimdi değil";
+"wb.gate.hint" = "Yalnızca o grubu kontrol etmek için önce puana veya işarete göre filtreleyin";
+"wb.gate.allTip" = "%@ henüz kontrol edilmedi";
+"cs.gate.message" = "Bu klasörde %@ fotoğraf var. Fotoğraflardaki metni tanıma her fotoğrafı tek tek analiz eder.";
+"cs.gate.recognizeFiltered" = "Yalnızca geçerli filtredeki %@ fotoğrafı tanı";
+"cs.gate.recognizeAll" = "Hepsini tanı";
+"cs.gate.hint" = "Önce tarihe (⇧D) veya puana göre filtreleyin, sonra yalnızca o grubu tanımak için ⌘F'e basın";
+"cs.gate.allTip" = "%@ henüz tanınmadı";
+"cs.gate.progress" = "Tanınıyor %@ / %@";
+"cs.gate.done" = "Metin tanıma tamamlandı: %@ fotoğraf";

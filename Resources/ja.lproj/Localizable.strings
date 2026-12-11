@@ -1497,3 +1497,30 @@ Return  表示中の画像を名称変更
 "ui.dateRangePill" = "%1$@ ～ %2$@ のみ表示 · %3$d / %4$d";
 "exp.f.summaryDate" = "表示中の %1$d 枚を書き出す（%2$@ ～ %3$@）";
 "msg.noDateMatch" = "この期間の写真はありません";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "まだ確認していません。クリックで開始";
+"wb.check.partialTip" = "一部の写真だけ確認しました。クリックで続けます";
+"wb.check.progress" = "確認中 %@ / %@";
+"wb.check.progressScoped" = "確認中 %@ / %@（現在の絞り込み）";
+"wb.check.stop" = "確認を停止";
+"wb.check.stopped" = "確認を停止しました：%@ / %@ 枚を確認";
+"wb.check.done" = "確認完了：%@ 枚、目つぶり %@ · ブレ %@ · 連写 %@ グループ";
+"wb.check.doneScoped" = "確認完了（現在の絞り込み）：%@ 枚、目つぶり %@ · ブレ %@ · 連写 %@ グループ";
+"wb.check.doneNone" = "確認完了：%@ 枚、目つぶり・ブレ・連写は見つかりませんでした";
+"wb.check.doneNoneScoped" = "確認完了（現在の絞り込み）：%@ 枚、目つぶり・ブレ・連写は見つかりませんでした";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "このフォルダには %@ 枚あります。目つぶり・ブレ・連写の確認は 1 枚ずつ解析するため、すべて確認すると時間がかかります。";
+"wb.gate.checkFiltered" = "現在の絞り込みの %@ 枚を確認";
+"wb.gate.checkAll" = "すべて確認";
+"wb.gate.skip" = "今はしない";
+"wb.gate.hint" = "先に評価やフラグで絞り込むと、その分だけ確認できます";
+"wb.gate.allTip" = "未確認 %@ 枚";
+"cs.gate.message" = "このフォルダには %@ 枚あります。写真内の文字認識は 1 枚ずつ解析します。";
+"cs.gate.recognizeFiltered" = "現在の絞り込みの %@ 枚だけ認識";
+"cs.gate.recognizeAll" = "すべて認識";
+"cs.gate.hint" = "先に日付（⇧D）や評価で絞り込み、⌘F でその分だけ認識できます";
+"cs.gate.allTip" = "未認識 %@ 枚";
+"cs.gate.progress" = "認識中 %@ / %@ 枚";
+"cs.gate.done" = "文字認識が完了しました：%@ 枚";

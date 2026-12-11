@@ -1497,3 +1497,30 @@ Kéo thư mục hoặc ảnh vào để mở";
 "ui.dateRangePill" = "Chỉ xem từ %1$@ đến %2$@ · %3$d / %4$d";
 "exp.f.summaryDate" = "Xuất %1$d ảnh đang hiển thị (từ %2$@ đến %3$@)";
 "msg.noDateMatch" = "Không có ảnh nào trong khoảng thời gian này";
+
+/* Workbench: on-demand check (blinks / blurry / bursts) */
+"wb.check.tip" = "Chưa kiểm tra. Nhấp để bắt đầu kiểm tra";
+"wb.check.partialTip" = "Mới kiểm tra một phần ảnh. Nhấp để tiếp tục";
+"wb.check.progress" = "Đang kiểm tra %@ / %@";
+"wb.check.progressScoped" = "Đang kiểm tra %@ / %@ (bộ lọc hiện tại)";
+"wb.check.stop" = "Dừng kiểm tra";
+"wb.check.stopped" = "Đã dừng kiểm tra: đã kiểm tra %@ / %@ ảnh";
+"wb.check.done" = "Kiểm tra xong: %@ ảnh, nhắm mắt %@ · bị mờ %@ · chụp liên tiếp %@ nhóm";
+"wb.check.doneScoped" = "Kiểm tra xong (bộ lọc hiện tại): %@ ảnh, nhắm mắt %@ · bị mờ %@ · chụp liên tiếp %@ nhóm";
+"wb.check.doneNone" = "Kiểm tra xong: %@ ảnh, không có ảnh nhắm mắt, bị mờ hay chụp liên tiếp";
+"wb.check.doneNoneScoped" = "Kiểm tra xong (bộ lọc hiện tại): %@ ảnh, không có ảnh nhắm mắt, bị mờ hay chụp liên tiếp";
+
+/* Large folders: ask before analyzing (workbench check, viewer text recognition) */
+"wb.gate.message" = "Thư mục này có %@ ảnh. Kiểm tra nhắm mắt, mờ và chụp liên tiếp phải phân tích từng ảnh nên kiểm tra tất cả sẽ mất một lúc.";
+"wb.gate.checkFiltered" = "Kiểm tra %@ ảnh trong bộ lọc hiện tại";
+"wb.gate.checkAll" = "Kiểm tra tất cả";
+"wb.gate.skip" = "Chưa cần";
+"wb.gate.hint" = "Hãy lọc trước theo xếp hạng hoặc đánh dấu để chỉ kiểm tra nhóm đó";
+"wb.gate.allTip" = "%@ ảnh chưa kiểm tra";
+"cs.gate.message" = "Thư mục này có %@ ảnh. Nhận dạng chữ trong ảnh phải phân tích từng ảnh.";
+"cs.gate.recognizeFiltered" = "Chỉ nhận dạng %@ ảnh trong bộ lọc hiện tại";
+"cs.gate.recognizeAll" = "Nhận dạng tất cả";
+"cs.gate.hint" = "Hãy lọc trước theo ngày (⇧D) hoặc xếp hạng rồi nhấn ⌘F để chỉ nhận dạng nhóm đó";
+"cs.gate.allTip" = "%@ ảnh chưa nhận dạng";
+"cs.gate.progress" = "Đang nhận dạng %@ / %@";
+"cs.gate.done" = "Nhận dạng chữ xong: %@ ảnh";
