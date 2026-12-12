@@ -92,7 +92,19 @@ extension ViewerViewController {
     private func applyTagChange(_ targets: [URL], message: String, change: @escaping (TagColorSet) -> TagColorSet,
                                 write: @escaping (URL) -> Bool) {
         let old = folder.tagColors(for: targets)
-        for t in targets { folder.setTagColors(change(old[t] ?? TagColorSet()), url: t) }
+        var tagChanges: [ViewerUndoAction.TagChange] = []
+        for t in targets {
+            let prev = old[t] ?? TagColorSet()
+            let next = change(prev)
+            folder.setTagColors(next, url: t)
+            if prev != next {
+                tagChanges.append(ViewerUndoAction.TagChange(url: t, old: prev, new: next))
+            }
+        }
+        if !tagChanges.isEmpty {
+            let shown = actionURLs
+            pushUndo(.tag(items: tagChanges, count: shown.count, focus: shown.count == 1 ? shown.first : nil))
+        }
         refreshTags()
         flash(message, seconds: 1.2)
         ratingQueue.async { [weak self] in

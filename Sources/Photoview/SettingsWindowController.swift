@@ -896,6 +896,7 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
     private let extCacheSize = NSTextField(labelWithString: "")
     private lazy var clearExtCache = pillButton(L10n.t("set.extCacheClear", "清除缓存"), self, #selector(clearExtDiskCache))
     private let ratingBadge = NSButton(checkboxWithTitle: L10n.t("set.ratingBadge", "在照片底部显示星级"), target: nil, action: nil)
+    private let ratingToggleClears = WrapCheckbox(title: L10n.t("set.ratingToggleClears", "再按一次相同星级键时取消评分"))
     private let videosCheck = NSButton(checkboxWithTitle: L10n.t("set.videosCheck", "在文件夹里显示视频"), target: nil, action: nil)
     private let toolbarPopup: NSPopUpButton = {
         let p = NSPopUpButton()
@@ -951,6 +952,7 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
         wrap.target = self; wrap.action = #selector(wrapChanged)
         escCloses.target = self; escCloses.action = #selector(escChanged)
         ratingBadge.target = self; ratingBadge.action = #selector(ratingBadgeChanged)
+        ratingToggleClears.target = self; ratingToggleClears.action = #selector(ratingToggleClearsChanged)
         toolbarPopup.target = self; toolbarPopup.action = #selector(toolbarChanged)
         videosCheck.target = self; videosCheck.action = #selector(videosChanged)
         fileNameCheck.target = self; fileNameCheck.action = #selector(fileNameChanged)
@@ -985,6 +987,10 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
         pagingRow.orientation = .vertical
         pagingRow.alignment = .leading
         pagingRow.spacing = 6
+        let ratingRow = NSStackView(views: [ratingBadge, ratingToggleClears])
+        ratingRow.orientation = .vertical
+        ratingRow.alignment = .leading
+        ratingRow.spacing = 6
         for (t, title) in [(Straighten.Target.ask, L10n.t("set.rotSave.ask", "每次询问")),
                            (.overwrite, L10n.t("rot.overwrite", "覆盖原图")), (.copy, L10n.t("rot.copy", "另存一份"))] {
             rotSavePopup.addItem(withTitle: title)
@@ -1000,7 +1006,8 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
         slideFadeRow.spacing = 12
         var rows: [[NSView]] = [
             [label(L10n.t("set.paging", "翻页：")), pagingRow],
-            [label(L10n.t("set.rating", "评分：")), ratingBadge],
+            [label(L10n.t("set.rating", "评分：")), ratingRow],
+            spacerRow(note(L10n.t("set.ratingToggleClearsNote", "关闭后，再按一次当前星级键会保持原星级不变，避免误触清零；需要取消时按「0 星」快捷键（可在「快捷键」里自定义）或 ⌘Z 撤销。"))),
             [label(L10n.t("set.infoDockLabel", "照片信息：")), infoDockCheck],
             [label(L10n.t("set.fitFillLabel", "适应窗口：")), fitFillPopup],
             spacerRow(note(L10n.t("set.fitFillNote3", "铺满按照片的长边放大：横图左右铺满，比屏幕高的话上下裁掉一点；竖图上下铺满，两边留边，不裁。适合全屏翻看、放幻灯片；挑片时要看整张，就选不铺满。裁剪和拉直时照样显示整张。"))),
@@ -1071,6 +1078,7 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
         intervalPopup.selectItem(withTag: ViewerViewController.slideshowIntervals.contains(sec) ? sec : 3)
         escCloses.state = ViewerViewController.escCloses ? .on : .off
         ratingBadge.state = ViewerViewController.showRatingBadge ? .on : .off
+        ratingToggleClears.state = Rating.toggleSameStarClears ? .on : .off
         if let item = toolbarPopup.itemArray.first(where: { ($0.representedObject as? String) == ViewerViewController.toolbarMode.rawValue }) {
             toolbarPopup.select(item)
         }
@@ -1101,6 +1109,10 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
         infoMapCheck.state = LocationMap.autoShow ? .on : .off
         infoDockCheck.state = ViewerViewController.infoPanelDocked ? .on : .off
         fitFillPopup.selectItem(at: ZoomableImageView.fillMode)
+    }
+
+    @objc private func ratingToggleClearsChanged() {
+        Rating.toggleSameStarClears = ratingToggleClears.state == .on
     }
 
     @objc private func infoDockChanged() {

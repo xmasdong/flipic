@@ -775,6 +775,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--undoexporttest"), i + 1 < CommandLine.arguments.count {
+            let outDir = CommandLine.arguments[i + 1]
+            Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { _ in
+                UndoExportSelfTest.run(outDir: outDir)
+            }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--filmstriprottest"), i + 1 < CommandLine.arguments.count {
             let outDir = CommandLine.arguments[i + 1]
             let cr3 = (i + 2 < CommandLine.arguments.count && !CommandLine.arguments[i + 2].hasPrefix("--"))

@@ -7,6 +7,13 @@ import ImageIO
 enum Rating {
     private static let embeddable: Set<String> = ["jpg", "jpeg", "heic", "heif", "png", "tif", "tiff", "dng"]
 
+    /// 快捷键再按一次当前已有的星级时，是否取消评分变 0 星。
+    /// 默认 true（保留原有单手高效习惯）；关闭后重复按同一星级键保持原星级不变，需按「0 星」快捷键或 ⌘Z 撤销。
+    static var toggleSameStarClears: Bool {
+        get { !UserDefaults.standard.bool(forKey: "ratingKeepSameStar") }
+        set { UserDefaults.standard.set(!newValue, forKey: "ratingKeepSameStar") }
+    }
+
     /// 目录里已有 .xmp 旁车文件的无扩展名小写键集合：用于零 I/O 跳过不存在的 .xmp 探测
     static func sidecarStem(for url: URL) -> String {
         url.deletingPathExtension().lastPathComponent.lowercased()

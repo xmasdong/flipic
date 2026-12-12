@@ -22,7 +22,7 @@ final class ViewerViewController: NSViewController {
     /// 刚覆盖保存、还在重新载入的文件：视图里的旋转状态要等载入完才清掉，这期间别再存一次
     private var rotationJustSaved: URL?
     /// 正在后台写盘的保存对应的照片；非 nil 时翻页要等它写完，也不开始新的编辑
-    private var savingURL: URL?
+    var savingURL: URL?
     /// 加边框中（见 Border.swift）
     var border: BorderSession?
     /// 摄影质检层：直方图 / 过曝死黑 / 焦点峰值 / 对焦框（见 ViewerInspect.swift）
@@ -149,7 +149,11 @@ final class ViewerViewController: NSViewController {
         }
         return 0
     }
-    private var generation = 0
+    var generation = 0
+    /// 统一时间线撤销 / 重做栈（评分、标记、颜色标签、旋转、移到废纸篓）
+    var undoStack: [ViewerUndoAction] = []
+    var redoStack: [ViewerUndoAction] = []
+    private var undoFolderPath: String?
     private var slideshowTimer: Timer?
     var isProcessing = false
     private var flashItem: DispatchWorkItem?
@@ -1489,6 +1493,12 @@ final class ViewerViewController: NSViewController {
         hideListingStatus()
         var isDir: ObjCBool = false
         FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+        let targetDirPath = (isDir.boolValue ? url : url.deletingLastPathComponent()).cleanFileURL.path
+        if let prev = undoFolderPath, prev != targetDirPath {
+            undoStack.removeAll()
+            redoStack.removeAll()
+        }
+        undoFolderPath = targetDirPath
         showFirstAfterResort = isDir.boolValue
         openedFile = !isDir.boolValue
         peekOnFirstImage = !isDir.boolValue && Self.openInPeek && !CommandLine.arguments.contains(where: { $0.hasPrefix("--") && !["--peekopentest", "--press-esc", "--press-next"].contains($0) })
@@ -2901,7 +2911,11 @@ final class ViewerViewController: NSViewController {
         if Trash.usesLocalCopy(urls) { flash(L10n.t("trash.copying", "正在复制到本机废纸篓…"), seconds: 600) }
         Trash.trash(urls) { [weak self] out in
             // 记下来，⌘Z 或「放回刚才删掉的照片」能放回去
-            if !out.moved.isEmpty { Self.lastTrash = TrashRecord(moved: out.moved, photo: item.url) }
+            if !out.moved.isEmpty {
+                let rec = TrashRecord(moved: out.moved, photo: item.url)
+                Self.lastTrash = rec
+                self?.pushUndo(.trash(rec))
+            }
             guard let self, self.generation == gen else { return }
             let gone = Set(out.moved.keys)
             for u in gone { self.loader.evict(url: u) }
@@ -2936,7 +2950,11 @@ final class ViewerViewController: NSViewController {
         for u in urls { for f in Self.companions(of: u) where !urls.contains(f) { urls.append(f) } }
         if Trash.usesLocalCopy(urls) { flash(L10n.t("trash.copying", "正在复制到本机废纸篓…"), seconds: 600) }
         Trash.trash(urls) { [weak self] out in
-            if !out.moved.isEmpty { Self.lastTrash = TrashRecord(moved: out.moved, photo: nil) }
+            if !out.moved.isEmpty {
+                let rec = TrashRecord(moved: out.moved, photo: nil)
+                Self.lastTrash = rec
+                self?.pushUndo(.trash(rec))
+            }
             guard let self, self.generation == gen else { return }
             let gone = Set(out.moved.keys)
             for u in gone { self.loader.evict(url: u) }
@@ -2979,27 +2997,14 @@ final class ViewerViewController: NSViewController {
 
     /// 文件菜单「放回刚才删掉的照片」：文件挪回原处，重新打开那个文件夹
     @objc func restoreLastTrash(_ sender: Any?) {
-        guard let rec = Self.lastTrash, let dir = (rec.photo ?? rec.moved.keys.first)?.deletingLastPathComponent() else { return }
-        Self.lastTrash = nil
-        let fm = FileManager.default
-        var back: [URL] = []
-        for (orig, trashed) in rec.moved where !fm.fileExists(atPath: orig.path) {
-            if (try? fm.moveItem(at: trashed, to: orig)) != nil { back.append(orig) }
-        }
-        // 单张：显示放回来的那张；批量：留在原来看的那张，它也不在了就打开文件夹
-        let cur = folder.current?.url
-        let show = rec.photo.flatMap { back.contains($0) ? $0 : nil }
-            ?? cur.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil } ?? dir
-        open(url: show)
-        flash(Trash.appendingTypes(L10n.f("pro.restored", "已放回 %d 个文件", back.count),
-                                   files: back, photoCount: Trash.photoCount(in: back), includeFileCount: false),
-              seconds: 2.8)
+        guard let rec = Self.lastTrash else { return }
+        removeMatchingTrashFromUndo(rec)
+        restoreTrashRecord(rec)
     }
 
-    /// 编辑菜单的「撤销」（⌘Z）：在输入框里时照常撤销文字，否则放回刚才删掉的照片
+    /// 编辑菜单的「撤销」（⌘Z）：在输入框里时照常撤销文字，否则按时间线撤销上一步（评分/标记/标签/旋转/删除）
     @objc func undo(_ sender: Any?) {
-        if let w = view.window, w.firstResponder is NSText { w.undoManager?.undo(); return }
-        restoreLastTrash(sender)
+        performViewerUndo(sender)
     }
 
     /// 文件菜单「在 Finder 中显示刚才删掉的照片」：外置盘的照片进的是那块盘自己的废纸篓，
@@ -3125,9 +3130,9 @@ final class ViewerViewController: NSViewController {
         case .batchRename: batchRename(nil)
         case .wallpaper: setWallpaper(nil)
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5:
-            // 再按一次同样的星级就取消评分（选中的几张都是这个星级时）
+            // 开启「再按一次相同星级键时取消评分」时，再按一次相同星级变 0 星；关闭后保持原星级不变
             let stars = action.stars ?? 0
-            let same = stars > 0 && !actionURLs.isEmpty && actionURLs.allSatisfy { ratingCache[$0] == stars }
+            let same = Rating.toggleSameStarClears && stars > 0 && !actionURLs.isEmpty && actionURLs.allSatisfy { ratingCache[$0] == stars }
             setRating(same ? 0 : stars)
         case .tagRed, .tagYellow, .tagGreen, .tagBlue:
             if let c = action.tagColor { toggleTagColor(c) }
@@ -3571,11 +3576,13 @@ final class ViewerViewController: NSViewController {
     @objc func rotateCW(_ sender: Any?) {
         guard savingURL == nil else { return }
         imageView.rotate(clockwise: 1)
+        if let cur = folder.current?.url { pushUndo(.rotate(url: cur, delta: 1)) }
     }
 
     @objc func rotateCCW(_ sender: Any?) {
         guard savingURL == nil else { return }
         imageView.rotate(clockwise: -1)
+        if let cur = folder.current?.url { pushUndo(.rotate(url: cur, delta: -1)) }
     }
 
     // MARK: - 幻灯片放映
@@ -4082,12 +4089,27 @@ final class ViewerViewController: NSViewController {
 
     func setRating(_ stars: Int) {
         guard cleanup == nil, folder.current != nil else { return }
+        let shown = actionURLs
         var targets: [URL] = []
-        for u in actionURLs { for t in ratingTargets(for: u) where !targets.contains(t) { targets.append(t) } }
+        for u in shown { for t in ratingTargets(for: u) where !targets.contains(t) { targets.append(t) } }
+        let oldRatings: [URL: Int] = Dictionary(uniqueKeysWithValues: targets.map { t in
+            let prev = ratingCache[t] ?? folder.allItems.first(where: { $0.url == t })?.rating ?? 0
+            return (t, prev)
+        })
+        let changes = targets.compactMap { t -> ViewerUndoAction.RatingChange? in
+            let prev = oldRatings[t] ?? 0
+            return prev == stars ? nil : ViewerUndoAction.RatingChange(url: t, old: prev, new: stars)
+        }
+        guard !changes.isEmpty else {
+            // 已经全部是这个星级（例如关闭了重复按取消）：给轻量反馈，不重复写盘也不污染撤销栈
+            flash(stars == 0 ? L10n.t("rating.cleared", "已取消评分") : Rating.stars(stars), seconds: 1.0)
+            return
+        }
         for t in targets {
             ratingCache[t] = stars
             folder.setRating(stars, url: t)
         }
+        pushUndo(.rating(items: changes, count: shown.count, focus: shown.count == 1 ? shown.first : nil))
         updateRatingLabel()
         flash(stars == 0 ? L10n.t("rating.cleared", "已取消评分") : Rating.stars(stars), seconds: 1.2)
         if !exifPanel.isHidden { updateExifPanel() }
@@ -4309,9 +4331,20 @@ final class ViewerViewController: NSViewController {
         guard cleanup == nil, let item = folder.current else { return }
         let picked = stripPicked
         let on = picked.isEmpty ? !item.marked : !pickedAllMarked(picked)
+        let shown = actionURLs
         var targets: [URL] = []
-        for u in actionURLs { for t in ratingTargets(for: u) where !targets.contains(t) { targets.append(t) } }
+        for u in shown { for t in ratingTargets(for: u) where !targets.contains(t) { targets.append(t) } }
+        let oldMarked: [URL: Bool] = Dictionary(uniqueKeysWithValues: targets.map { t in
+            (t, folder.allItems.first(where: { $0.url == t })?.marked ?? false)
+        })
+        let markChanges = targets.compactMap { t -> ViewerUndoAction.MarkChange? in
+            let prev = oldMarked[t] ?? false
+            return prev == on ? nil : ViewerUndoAction.MarkChange(url: t, old: prev, new: on)
+        }
         for t in targets { folder.setMarked(on, url: t) }
+        if !markChanges.isEmpty {
+            pushUndo(.mark(items: markChanges, count: shown.count, focus: shown.count == 1 ? shown.first : nil))
+        }
         refreshMarks()
         let count = folder.markedCount
         // 在存储卡上标记：记在这台电脑里、不写卡。这次运行里第一次标时说一声，以后不再说
@@ -4635,9 +4668,25 @@ final class ViewerViewController: NSViewController {
         return renamed
     }
 
+    struct TransferResult {
+        let done: Set<URL>
+        let failed: Int
+        let files: [URL]
+        let outputs: [URL]
+        let cancelled: Bool
+    }
+
     static func transfer(_ urls: [URL], to target: URL, move: Bool,
                          progress: ((Int) -> Void)? = nil) -> (done: Set<URL>, failed: Int, files: [URL]) {
+        let r = transferBatch(urls, to: target, move: move, isCancelled: nil) { count, _ in progress?(count) }
+        return (r.done, r.failed, r.files)
+    }
+
+    static func transferBatch(_ urls: [URL], to target: URL, move: Bool,
+                              isCancelled: (() -> Bool)? = nil,
+                              progress: ((Int, String) -> Void)? = nil) -> TransferResult {
         let fm = FileManager.default
+        let urlSet = Set(urls)
         var groups: [(base: String, main: URL, files: [URL])] = []
         var groupIndex: [String: Int] = [:]
         for u in urls {
@@ -4658,9 +4707,12 @@ final class ViewerViewController: NSViewController {
         try? fm.createDirectory(at: target, withIntermediateDirectories: true)
         var done = Set<URL>()
         var movedAll: [URL] = []
+        var outputs: [URL] = []
         var failed = 0
         var processed = 0
+        var cancelled = false
         for g in groups {
+            if isCancelled?() == true { cancelled = true; break }
             // 找一个这组所有扩展名都不冲突的名字：base、base 2、base 3…
             var name = g.base
             var n = 1
@@ -4671,7 +4723,7 @@ final class ViewerViewController: NSViewController {
             for f in g.files {
                 let dest = target.appendingPathComponent(companionName(f, main: g.main, newStem: name))
                 // 存储卡上的标记记在这台电脑里、不在文件上：要在复制或移动之前看，之后给新位置的文件打上正常的标记
-                let cardMarked = urls.contains(f) && CardMarks.isStoreMarked(f)
+                let cardMarked = urlSet.contains(f) && CardMarks.isStoreMarked(f)
                 do {
                     if move { try fm.moveItem(at: f, to: dest) } else { try fm.copyItem(at: f, to: dest) }
                     if cardMarked {
@@ -4679,15 +4731,21 @@ final class ViewerViewController: NSViewController {
                         if move { CardMarks.set(false, for: f) }
                     }
                     movedAll.append(f)
-                    if urls.contains(f) { done.insert(f) }
+                    if urlSet.contains(f) {
+                        done.insert(f)
+                        outputs.append(dest)
+                    }
                 } catch {
-                    if urls.contains(f) { failed += 1 }
+                    if urlSet.contains(f) { failed += 1 }
                 }
             }
-            processed += g.files.filter { urls.contains($0) }.count
-            progress?(processed)
+            processed += g.files.filter { urlSet.contains($0) }.count
+            progress?(processed, g.main.lastPathComponent)
+            if TransferProgressUI.debugDelayPerItem > 0 {
+                Thread.sleep(forTimeInterval: TransferProgressUI.debugDelayPerItem)
+            }
         }
-        return (done, failed, movedAll)
+        return TransferResult(done: done, failed: failed, files: movedAll, outputs: outputs, cancelled: cancelled)
     }
 
     /// 移走的照片从列表里拿掉，显示剩下的；全移走了就回到全部照片或空状态
@@ -4717,26 +4775,34 @@ final class ViewerViewController: NSViewController {
             flash(L10n.t("msg.exportSameFolder", "目标就是当前文件夹，换一个文件夹"), seconds: 3)
             return
         }
-        isProcessing = true
-        let total = urls.count
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let (done, failed, movedAll) = Self.transfer(urls, to: target, move: move) { processed in
-                guard total > 30, processed % 20 == 0 else { return }
-                DispatchQueue.main.async { self?.flash(L10n.f("msg.batchProgress", "正在处理 %1$d / %2$d", processed, total), seconds: 5) }
-            }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.isProcessing = false
+        let isDebug = debugExportTarget != nil
+        TransferProgressUI.run(
+            total: urls.count,
+            initialFile: urls.first?.lastPathComponent,
+            kind: move ? .move : .copy,
+            in: view.window,
+            skipDoneAlert: isDebug,
+            setProcessing: { [weak self] in self?.isProcessing = $0 },
+            work: { isCancelled, report in
+                Self.transferBatch(urls, to: target, move: move, isCancelled: isCancelled, progress: report)
+            },
+            finish: { [weak self] r, sheetShown in
                 let folderName = target.lastPathComponent
-                let photoCount = Trash.photoCount(in: done)
+                let photoCount = Trash.photoCount(in: r.done)
                 var msg = move ? L10n.f("msg.exportedMove", "已移动 %1$d 张到「%2$@」", photoCount, folderName)
                                : L10n.f("msg.exportedCopy", "已复制 %1$d 张到「%2$@」", photoCount, folderName)
-                msg = Trash.appendingTypes(msg, files: movedAll, photoCount: photoCount)
-                if failed > 0 { msg += " · " + L10n.f("msg.batchFailed", "%d 个文件没能处理", failed) }
-                if move { self.removeTransferred(done) }
-                self.flash(msg, seconds: 3.5)
+                msg = Trash.appendingTypes(msg, files: r.files, photoCount: photoCount)
+                if r.failed > 0 { msg += " · " + L10n.f("msg.batchFailed", "%d 个文件没能处理", r.failed) }
+                if let self {
+                    if move { self.removeTransferred(r.done) }
+                    if !sheetShown || isDebug || BatchExportUI.debugSkipDoneAlert {
+                        self.flash(msg, seconds: 3.5)
+                    }
+                }
+                let title = r.cancelled ? L10n.t("exp.batch.cancelledTitle", "导出已取消") : L10n.t("exp.batch.doneTitle", "导出完成")
+                return (title, msg, r.outputs.first)
             }
-        }
+        )
     }
 
     // MARK: - 并排对比
@@ -9220,8 +9286,32 @@ extension ViewerViewController: NSMenuItemValidation {
             return Self.canRestoreTrash
         }
         if menuItem.action == #selector(undo(_:)) {
-            if let w = view.window, w.firstResponder is NSText { return w.undoManager?.canUndo ?? false }
-            return Self.canRestoreTrash && !isProcessing
+            if let w = view.window, w.firstResponder is NSText {
+                menuItem.title = L10n.t("menu.undo", "撤销")
+                return w.undoManager?.canUndo ?? false
+            }
+            if let top = undoStack.last {
+                menuItem.title = top.undoMenuTitle
+                return !isProcessing
+            }
+            if Self.canRestoreTrash {
+                menuItem.title = L10n.t("menu.undoTrash", "撤销删除")
+                return !isProcessing
+            }
+            menuItem.title = L10n.t("menu.undo", "撤销")
+            return false
+        }
+        if menuItem.action == #selector(redo(_:)) {
+            if let w = view.window, w.firstResponder is NSText {
+                menuItem.title = L10n.t("menu.redo", "重做")
+                return w.undoManager?.canRedo ?? false
+            }
+            if let top = redoStack.last {
+                menuItem.title = top.redoMenuTitle
+                return !isProcessing
+            }
+            menuItem.title = L10n.t("menu.redo", "重做")
+            return false
         }
         if menuItem.action == #selector(NSText.selectAll(_:)) {
             if let w = view.window, w.firstResponder is NSText { return true }

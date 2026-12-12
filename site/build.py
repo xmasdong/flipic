@@ -2680,6 +2680,11 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.83", "2026-12-12", [
+            "修复：⌘Z 撤销现在按操作顺序逐步回退，不再跳过刚做的评分、标记、标签或旋转而直接恢复之前删掉的照片。看图窗口和工作台都已统一支持按顺序 ⌘Z 撤销与 ⇧⌘Z 重做，「编辑」菜单会提示下一步撤销的操作。",
+            "新增：批量导出到文件夹、按星级分到子文件夹以及批量转换格式时显示实时进度条，展示当前进度、百分比与正在处理的文件名，并支持随时点「取消」或按 Esc 中途停止。",
+            "新增：「设置 › 看图 › 评分」中增加「再按一次相同星级键时取消评分」开关（默认开启，保留原有习惯）。关闭后，误多按一下当前星级键不会把星级清零，批量给混合星级的照片统一标星后也不会误清；需要取消时按「0 星」快捷键或 ⌘Z 撤销。",
+        ]),
         ("1.0.82", "2026-12-11", [
             "改进：照片很多的文件夹（本机硬盘上超过 1 万张，外接盘上超过 3000 张），进工作台不再一上来就检查闭眼、模糊、连拍，按 ⌘F 也不再一上来就识别所有照片里的文字。会先问一句，可以只查当前筛选出来的那一批，也可以全部检查。检查在后台进行，期间照常筛选、打星、翻看，查完会提示结果。",
             "改进：工作台打开十几万张的文件夹快了很多，17 万张从 10 秒左右缩短到 2 秒左右出照片，打开时不再卡顿；左侧项目的张数和已标记数量也很快就能算出来。",
@@ -2802,6 +2807,11 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.83", "2026-12-12", [
+            "Fixed: ⌘Z Undo now steps back through your recent actions in order instead of skipping rating, mark, tag or rotation changes to restore an earlier deleted photo. Both the viewer and the Workbench support chronological ⌘Z Undo and ⇧⌘Z Redo, with the Edit menu showing the exact action that will be undone.",
+            "New: exporting to a folder, splitting by star rating and batch converting now show a live progress sheet with count, percentage, current file name and a Cancel button (or Esc) to stop mid-export.",
+            "New: added a \"Pressing the same star key again clears the rating\" toggle under Settings › Viewing › Rating (on by default to keep existing behavior). Turn it off so repeating a star key keeps the rating instead of clearing it by mistake; use the 0-star shortcut or ⌘Z to clear.",
+        ]),
         ("1.0.82", "2026-12-11", [
             "Improved: in very large folders (over 10,000 photos on an internal drive, over 3,000 on an external one), the Workbench no longer starts checking for closed eyes, blur and bursts as soon as it opens, and ⌘F no longer starts reading the text in every photo right away. Flipic asks first: you can check just the photos you have filtered, or all of them. The check runs in the background while you keep filtering, rating and browsing, and tells you when it is done.",
             "Improved: the Workbench opens folders with well over 100,000 photos much faster. 170,000 photos now appear in about 2 seconds instead of about 10, without freezing, and the photo and marked counts in the project list come up quickly.",

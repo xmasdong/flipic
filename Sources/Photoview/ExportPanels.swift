@@ -555,46 +555,44 @@ enum BatchExportUI {
                          exported: Bool = false, summaryNote: String? = nil,
                          setProcessing: @escaping (Bool) -> Void, onComplete: ((BatchConvert.Summary) -> Void)? = nil) {
         setProcessing(true)
-        let progress = NSAlert()
-        let progressKey = exported ? "exp.batch.progress" : "bc.progress"
-        let progressFallback = exported ? "正在导出 %1$d / %2$d" : "正在转换 %1$d / %2$d"
-        progress.messageText = L10n.f(progressKey, progressFallback, 0, urls.count)
-        progress.informativeText = " "
-        let bar = NSProgressIndicator(frame: NSRect(x: 0, y: 0, width: 300, height: 14))
-        bar.isIndeterminate = false
-        bar.minValue = 0
-        bar.maxValue = Double(urls.count)
-        progress.accessoryView = bar
-        progress.addButton(withTitle: L10n.t("alert.cancel", "取消"))
+        let progressKey = exported ? "exp.batch.progressPct" : "bc.progressPct"
+        let progressFallback = exported ? "正在导出 %1$d / %2$d (%3$d%%)" : "正在转换 %1$d / %2$d (%3$d%%)"
+        let total = max(1, urls.count)
         let cancelled = AtomicFlag()
         var finished = false
         var sheetShown = false
-        // 极短的批量导出（几张小图 < 0.15s）不闪一下进度条，也避免 macOS beginSheetModal 进场动画未结束时 endSheet 失效导致 sheet 卡住窗口
+        let sheet = ExportProgressSheet(
+            title: L10n.f(progressKey, progressFallback, 0, urls.count, 0),
+            file: urls.first?.lastPathComponent ?? "",
+            total: total,
+            onCancel: {
+                if !finished { cancelled.set() }
+            }
+        )
+        // 极短的批量导出（几张小图 < 0.15s）不闪一下进度条，也避免 macOS sheet 进场动画未结束时 endSheet 失效导致 sheet 卡住窗口
         let showSheet = DispatchWorkItem {
             guard !finished else { return }
             sheetShown = true
-            progress.beginSheetModal(for: window) { _ in
-                if !finished { cancelled.set() }
+            sheet.panel.layoutIfNeeded()
+            window.beginSheet(sheet.panel) { _ in
                 if finished && debugSkipDoneAlert { window.makeKey() }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: showSheet)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (TransferProgressUI.debugForceShowSheet ? 0 : 0.15), execute: showSheet)
         DispatchQueue.global(qos: .userInitiated).async {
             let sum = BatchConvert.run(urls, settings: settings, isCancelled: { cancelled.isSet }) { done in
+                let pct = Int((Double(done) / Double(total) * 100).rounded())
+                let nextName = done < urls.count ? urls[done].lastPathComponent : (urls.last?.lastPathComponent ?? "")
+                let title = L10n.f(progressKey, progressFallback, done, urls.count, min(100, pct))
                 DispatchQueue.main.async {
-                    bar.doubleValue = Double(done)
-                    progress.messageText = L10n.f(progressKey, progressFallback, done, urls.count)
+                    sheet.update(done: done, title: title, file: nextName)
                 }
             }
             DispatchQueue.main.async {
                 finished = true
                 showSheet.cancel()
                 if sheetShown {
-                    if let sheet = window.attachedSheet {
-                        window.endSheet(sheet, returnCode: .OK)
-                    } else if let parent = progress.window.sheetParent {
-                        parent.endSheet(progress.window, returnCode: .OK)
-                    }
+                    sheet.dismiss(from: window)
                     window.makeKey()
                 }
                 setProcessing(false)
@@ -613,6 +611,290 @@ enum BatchExportUI {
                 done.beginSheetModal(for: window) { resp in
                     if resp == .alertSecondButtonReturn, let first = sum.outputs.first {
                         NSWorkspace.shared.activateFileViewerSelecting([first])
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 实时跟手的胶囊进度条（纯公开 AppKit API，不受 macOS 26 NSProgressIndicator 0.5s 动画节流影响，支持深浅色与 RTL）
+private final class ExportProgressBarView: NSView {
+    private let trackLayer = CALayer()
+    private let fillLayer = CALayer()
+    var maxValue: Double = 1 {
+        didSet {
+            setAccessibilityMaxValue(NSNumber(value: maxValue))
+            needsLayout = true
+        }
+    }
+    var doubleValue: Double = 0 {
+        didSet {
+            setAccessibilityValue(NSNumber(value: doubleValue))
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+        }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        setAccessibilityRole(.progressIndicator)
+        setAccessibilityMinValue(NSNumber(value: 0))
+        layer?.addSublayer(trackLayer)
+        layer?.addSublayer(fillLayer)
+        updateColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 6) }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    private func updateColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            trackLayer.backgroundColor = NSColor.labelColor.withAlphaComponent(0.14).cgColor
+            fillLayer.backgroundColor = NSColor.controlAccentColor.cgColor
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        updateColors()
+        let h: CGFloat = 6
+        let y = floor((bounds.height - h) / 2)
+        let frac = CGFloat(min(1, max(0, doubleValue / max(0.0001, maxValue))))
+        let fillW = frac > 0 ? max(h, round(bounds.width * frac)) : 0
+        let isRTL = userInterfaceLayoutDirection == .rightToLeft
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        trackLayer.frame = NSRect(x: 0, y: y, width: bounds.width, height: h)
+        trackLayer.cornerRadius = h / 2
+        fillLayer.frame = NSRect(x: isRTL ? bounds.width - fillW : 0, y: y, width: fillW, height: h)
+        fillLayer.cornerRadius = h / 2
+        CATransaction.commit()
+    }
+}
+
+/// 批量导出 / 转换 / 文件复制移动共用的原生进度条 Sheet：固定宽、不跳行、14 种语言对齐一致、点「取消」后保持显示「正在取消…」直到当前文件收尾
+final class ExportProgressSheet {
+    let panel: NSPanel
+    private let titleLabel: NSTextField
+    private let fileLabel: NSTextField
+    private let bar: ExportProgressBarView
+    /// 保留隐藏的系统 NSProgressIndicator 以兼容既有自测对 attachedSheet 内进度条控件的检测
+    private let compatBar: NSProgressIndicator
+    private let cancelButton: NSButton
+    private let onCancel: () -> Void
+    private var cancelled = false
+
+    init(title: String, file: String, total: Int, onCancel: @escaping () -> Void) {
+        self.onCancel = onCancel
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 396, height: 126),
+                        styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+
+        titleLabel = NSTextField(labelWithString: title)
+        titleLabel.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = .labelColor
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+
+        fileLabel = NSTextField(labelWithString: file.isEmpty ? " " : file)
+        fileLabel.font = .systemFont(ofSize: 12)
+        fileLabel.textColor = .secondaryLabelColor
+        fileLabel.lineBreakMode = .byTruncatingMiddle
+        fileLabel.maximumNumberOfLines = 1
+
+        bar = ExportProgressBarView()
+        bar.maxValue = Double(max(1, total))
+        bar.doubleValue = 0
+
+        compatBar = NSProgressIndicator()
+        compatBar.style = .bar
+        compatBar.isIndeterminate = false
+        compatBar.minValue = 0
+        compatBar.maxValue = Double(max(1, total))
+        compatBar.doubleValue = 0
+        compatBar.isHidden = true
+
+        cancelButton = NSButton(title: L10n.t("alert.cancel", "取消"), target: nil, action: nil)
+        cancelButton.bezelStyle = .rounded
+        cancelButton.keyEquivalent = "\u{1b}"
+
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 396, height: 126))
+        panel.contentView = content
+        content.addSubview(compatBar)
+        for v in [titleLabel, fileLabel, bar, cancelButton] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalToConstant: 396),
+
+            titleLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
+            titleLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            titleLabel.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+
+            fileLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
+            fileLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            fileLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+
+            bar.topAnchor.constraint(equalTo: fileLabel.bottomAnchor, constant: 12),
+            bar.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 6),
+
+            cancelButton.topAnchor.constraint(equalTo: bar.bottomAnchor, constant: 16),
+            cancelButton.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            cancelButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            cancelButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 72),
+        ])
+        content.layoutSubtreeIfNeeded()
+        panel.setContentSize(NSSize(width: 396, height: max(124, ceil(content.fittingSize.height))))
+        cancelButton.target = self
+        cancelButton.action = #selector(cancelTapped(_:))
+    }
+
+    @objc private func cancelTapped(_ sender: Any?) {
+        markCancelling()
+        onCancel()
+    }
+
+    func markCancelling() {
+        guard !cancelled else { return }
+        cancelled = true
+        cancelButton.isEnabled = false
+        fileLabel.stringValue = L10n.t("exp.batch.cancelling", "正在取消…")
+    }
+
+    func update(done: Int, title: String, file: String?) {
+        bar.doubleValue = Double(done)
+        compatBar.doubleValue = Double(done)
+        titleLabel.stringValue = title
+        if !cancelled, let file, !file.isEmpty {
+            fileLabel.stringValue = file
+        }
+    }
+
+    func dismiss(from window: NSWindow) {
+        if let parent = panel.sheetParent {
+            parent.endSheet(panel)
+        } else if window.attachedSheet === panel {
+            window.endSheet(panel)
+        }
+    }
+}
+
+/// 文件批量复制 / 移动 / 按星级分文件夹共用的进度条 Sheet（与 BatchExportUI 样式统一，极短操作不闪窗，支持中途取消）
+enum TransferProgressUI {
+    enum Kind {
+        case copy, move, split
+
+        var titleKey: String {
+            switch self {
+            case .copy: return "exp.transfer.copyPct"
+            case .move: return "exp.transfer.movePct"
+            case .split: return "exp.transfer.splitPct"
+            }
+        }
+
+        var titleFallback: String {
+            switch self {
+            case .copy: return "正在复制 %1$d / %2$d (%3$d%%)"
+            case .move: return "正在移动 %1$d / %2$d (%3$d%%)"
+            case .split: return "正在按星级分类 %1$d / %2$d (%3$d%%)"
+            }
+        }
+    }
+
+    /// 测试用：强制立刻显示进度条 Sheet（跳过 0.15s 延迟）
+    static var debugForceShowSheet = false
+    /// 测试用：每组文件后暂停秒数，方便自动化自测截图进度条或中途点取消
+    static var debugDelayPerItem: TimeInterval = 0
+    /// 测试用：弹出进度条后通知钩子（参数：sheet 窗口与取消触发闭包）
+    static var debugOnSheetShown: ((_ sheet: NSWindow, _ cancel: @escaping () -> Void) -> Void)?
+
+    /// 通用后台任务 + 进度条 Sheet 执行器
+    static func run<Result>(
+        total: Int,
+        initialFile: String?,
+        kind: Kind,
+        in window: NSWindow?,
+        skipDoneAlert: Bool = false,
+        setProcessing: @escaping (Bool) -> Void,
+        work: @escaping (_ isCancelled: @escaping () -> Bool, _ report: @escaping (_ done: Int, _ fileName: String) -> Void) -> Result,
+        finish: @escaping (_ result: Result, _ sheetShown: Bool) -> (doneTitle: String, summary: String, revealURL: URL?)
+    ) {
+        setProcessing(true)
+        let safeTotal = max(1, total)
+        let cancelled = AtomicFlag()
+        var finished = false
+        var sheetShown = false
+
+        var sheet: ExportProgressSheet?
+        let triggerCancel: () -> Void = {
+            if !finished {
+                cancelled.set()
+                sheet?.markCancelling()
+            }
+        }
+        sheet = ExportProgressSheet(
+            title: L10n.f(kind.titleKey, kind.titleFallback, 0, total, 0),
+            file: initialFile ?? "",
+            total: safeTotal,
+            onCancel: triggerCancel
+        )
+
+        let showSheet = DispatchWorkItem {
+            guard !finished, let window, let sheet else { return }
+            sheetShown = true
+            sheet.panel.layoutIfNeeded()
+            window.beginSheet(sheet.panel) { _ in
+                if finished && (skipDoneAlert || BatchExportUI.debugSkipDoneAlert) { window.makeKey() }
+            }
+            if let hook = debugOnSheetShown {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    if !finished { hook(sheet.panel, triggerCancel) }
+                }
+            }
+        }
+        if window != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (debugForceShowSheet ? 0 : 0.15), execute: showSheet)
+        }
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = work({ cancelled.isSet }) { done, name in
+                let clamped = min(done, total)
+                let pct = Int((Double(clamped) / Double(safeTotal) * 100).rounded())
+                let title = L10n.f(kind.titleKey, kind.titleFallback, clamped, total, min(100, pct))
+                DispatchQueue.main.async {
+                    sheet?.update(done: clamped, title: title, file: name)
+                }
+            }
+            DispatchQueue.main.async {
+                finished = true
+                showSheet.cancel()
+                if sheetShown, let window {
+                    sheet?.dismiss(from: window)
+                    window.makeKey()
+                }
+                sheet = nil
+                setProcessing(false)
+                let info = finish(result, sheetShown)
+                guard sheetShown, let window, !skipDoneAlert, !BatchExportUI.debugSkipDoneAlert else { return }
+                let done = NSAlert()
+                done.messageText = info.doneTitle
+                done.informativeText = info.summary
+                done.addButton(withTitle: L10n.t("bc.ok", "好"))
+                if info.revealURL != nil { done.addButton(withTitle: L10n.t("bc.reveal", "在访达中显示")) }
+                done.beginSheetModal(for: window) { resp in
+                    if resp == .alertSecondButtonReturn, let u = info.revealURL {
+                        NSWorkspace.shared.activateFileViewerSelecting([u])
                     }
                 }
             }
