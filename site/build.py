@@ -2680,6 +2680,11 @@ def render_changelog(lang):
     desc = ("Flipic Lens 各版本更新记录：摄影质检、EXIF 参数相框、外接盘 SSD 缓存、跟随访达排序、胶片滤镜与水印导出。" if is_zh
             else "Flipic Lens release history: photographer inspection tools, EXIF photo frame, external drive SSD cache, Same as Finder sort, film looks and watermarks.")
     entries_zh = [
+        ("1.0.84", "2026-12-13", [
+            "修复：工作台打开外接硬盘（exFAT、NTFS 等格式）上照片很多的文件夹时，长时间停在「正在读取」。5 万张从两分多钟缩短到不到 1 秒出照片。",
+            "改进：工作台会记住读过的星级，再次打开同一个文件夹时，一星、二星等数量马上就能显示，不用再等几分钟。在 Lightroom、Bridge 里改过星级的照片会重新读取，不会显示旧星级。",
+            "修复：在工作台里点「帮助 › 导出诊断信息」没有反应。",
+        ]),
         ("1.0.83", "2026-12-12", [
             "修复：⌘Z 撤销现在按操作顺序逐步回退，不再跳过刚做的评分、标记、标签或旋转而直接恢复之前删掉的照片。看图窗口和工作台都已统一支持按顺序 ⌘Z 撤销与 ⇧⌘Z 重做，「编辑」菜单会提示下一步撤销的操作。",
             "新增：批量导出到文件夹、按星级分到子文件夹以及批量转换格式时显示实时进度条，展示当前进度、百分比与正在处理的文件名，并支持随时点「取消」或按 Esc 中途停止。",
@@ -2807,6 +2812,11 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.0.84", "2026-12-13", [
+            "Fixed: the Workbench could sit on \"Loading\" for a long time when opening a large folder on an external drive formatted as exFAT, NTFS and similar. A 50,000-photo folder now shows its photos in under a second instead of over two minutes.",
+            "Improved: the Workbench remembers star ratings it has read, so reopening a folder shows the 1-star, 2-star and other counts right away instead of after several minutes. Photos re-rated in Lightroom or Bridge are read again, so old ratings never show.",
+            "Fixed: Help › Export Diagnostics did nothing when the Workbench window was in front.",
+        ]),
         ("1.0.83", "2026-12-12", [
             "Fixed: ⌘Z Undo now steps back through your recent actions in order instead of skipping rating, mark, tag or rotation changes to restore an earlier deleted photo. Both the viewer and the Workbench support chronological ⌘Z Undo and ⇧⌘Z Redo, with the Edit menu showing the exact action that will be undone.",
             "New: exporting to a folder, splitting by star rating and batch converting now show a live progress sheet with count, percentage, current file name and a Cancel button (or Esc) to stop mid-export.",

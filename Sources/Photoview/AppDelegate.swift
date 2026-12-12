@@ -669,6 +669,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { WorkbenchGateTest.run(outDir: outDir, folder: folder) }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--wbratingtest"), i + 3 < CommandLine.arguments.count {
+            // --wbratingtest <输出目录> <照片文件夹> <gen|open|rate|mutate> [--fresh] [--count N]：星级缓存自测，最后一行 WBRATING summary
+            let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2], phase = CommandLine.arguments[i + 3]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { WorkbenchRatingCacheTest.run(outDir: outDir, folder: folder, phase: phase) }
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--wbrestoretest"), i + 2 < CommandLine.arguments.count {
             // --wbrestoretest <输出目录> <照片文件夹副本> [--wbrestore-mode 0|1|2] [--wbrestore-delay 秒]：慢盘上删了再放回，量照片多久重新出现，最后一行 WBRESTORE summary
             let outDir = CommandLine.arguments[i + 1], folder = CommandLine.arguments[i + 2]
@@ -1809,7 +1815,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// 帮助 › 导出诊断信息：遇到我们复现不了的问题时，用户导出一个文本文件发过来
     @objc func exportDiagnostics(_ sender: Any?) {
-        activeViewer?.exportDiagnostics()
+        #if FLIPIC_PRO
+        // 工作台在前面时导出工作台的现状（以前只认看图窗口，工作台里点了没有任何反应）
+        // 没有 key / main 窗口时（刚激活、窗口被压到最底层）退而求其次：最前面那个看得见的工作台或看图窗口
+        let front = NSApp.keyWindow?.windowController ?? NSApp.mainWindow?.windowController
+            ?? NSApp.orderedWindows.first { $0.isVisible && ($0.windowController is WorkbenchWindowController || $0.windowController is ViewerWindowController) }?.windowController
+        if let wc = front as? WorkbenchWindowController, let vc = wc.workbench {
+            vc.exportDiagnostics()
+            return
+        }
+        #endif
+        if let v = activeViewer {
+            v.exportDiagnostics()
+            return
+        }
+        // 既没有看图窗口也没有工作台：照样导出（只有设备信息和最近的事件），并且明确告诉用户结果
+        Diag.export(state: ["window: none open"], current: nil, neighbours: [], maxPixel: 1024) { saved in
+            guard !QuietTest.on else { return }
+            let alert = NSAlert()
+            if let saved {
+                alert.messageText = L10n.f("msg.diagSaved", "诊断信息已存到：%@", saved.lastPathComponent)
+                NSWorkspace.shared.activateFileViewerSelecting([saved])
+            } else {
+                alert.messageText = L10n.t("msg.diagFailed", "诊断信息没存成")
+            }
+            alert.runModal()
+        }
     }
 
     /// 帮助 › 找回删掉的照片：说明外置盘有自己的废纸篓，并给出直接打开的入口
