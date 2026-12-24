@@ -7,6 +7,8 @@ from pathlib import Path
 
 from release_history import COPY as HISTORY_COPY, add_translated_notes, load_releases, render_history
 from features_page import home_features_cta, load_all_feature_locales, render_features_page
+from pro_studio import render_pro_studio_blocks
+from locales.compare_guides import load_compare_guides
 from locales.studio import EXPORT_PNG, PNG_SCOPES, STUDIO
 
 ROOT = Path(__file__).resolve().parent
@@ -95,6 +97,10 @@ LITE_EN_PATHS = {
     "/en/guides/batch-convert-heic-to-jpg-mac/",
     "/en/guides/view-raw-files-mac/",
     "/en/guides/fix-wrong-image-extension-mac/",
+    "/en/guides/turbocollage-collageit-alternative-mac/",
+    "/en/guides/canva-vs-local-collage-maker-mac/",
+    "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
+    "/en/guides/honeyview-bandiview-alternative-mac/",
 }
 MULTI_LOCALE_EN_PATHS = {
     "/en/",
@@ -137,6 +143,10 @@ MULTI_LOCALE_EN_PATHS = {
     "/en/guides/batch-resize-compress-images-mac/",
     "/en/guides/copy-text-from-image-mac-offline/",
     "/en/guides/mac-photo-viewer-like-windows/",
+    "/en/guides/turbocollage-collageit-alternative-mac/",
+    "/en/guides/canva-vs-local-collage-maker-mac/",
+    "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
+    "/en/guides/honeyview-bandiview-alternative-mac/",
 }
 GLOBE_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -179,6 +189,10 @@ PAIRS = {
     "/guides/mac-merge-combine-photos-long-strip/": "/en/guides/combine-photos-side-by-side-vertical-mac/",
     "/guides/mac-batch-resize-compress-images/": "/en/guides/batch-resize-compress-images-mac/",
     "/guides/mac-copy-text-from-image-ocr/": "/en/guides/copy-text-from-image-mac-offline/",
+    "/guides/mac-collage-software-compare/": "/en/guides/turbocollage-collageit-alternative-mac/",
+    "/guides/canva-meitu-collage-mac-alternative/": "/en/guides/canva-vs-local-collage-maker-mac/",
+    "/guides/ps-indesign-wedding-album-collage-mac/": "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
+    "/guides/honeyview-mac-alternative/": "/en/guides/honeyview-bandiview-alternative-mac/",
     "/guides/": "/en/guides/",
     "/changelog/": "/en/changelog/",
 }
@@ -3397,7 +3411,7 @@ GUIDES_HUB = {
         "lede": "面向 Mac 摄影师的实测指南、软件横评与提速方法：从「预览」不能方向键翻图，到外接 exFAT 硬盘十几万张照片挑片与多机位 RAW 交付。",
         "categories": [
             ("看图提速、全格式与外接硬盘", ["mac-next-image", "mac-view-exif-photo-info", "mac-view-raw", "mac-view-psd-ico-icns-webp-avif-finder-icons", "external-drive-slow-photos-mac", "mac-large-photo-folder-exfat-compare", "mac-photo-viewer-benchmark", "windows-image-viewer-for-mac"]),
-            ("Mac 看图与挑片软件横评", ["compare", "photo-mechanic-mac", "fastrawviewer-mac", "adobe-bridge-mac", "xnview-mp-mac", "flowvision-mac", "mac-image-viewer-recommend"]),
+            ("Mac 看图与挑片软件横评", ["compare", "photo-mechanic-mac", "fastrawviewer-mac", "adobe-bridge-mac", "xnview-mp-mac", "flowvision-mac", "honeyview-mac-alternative", "mac-image-viewer-recommend", "mac-collage-software-compare", "canva-meitu-collage-mac-alternative", "ps-indesign-wedding-album-collage-mac"]),
             ("RAW 挑片、拼图、举证与导出", ["cull-event-photos", "mac-raw-jpg-culling-export-compare", "star-rating-lightroom", "burst-closed-eyes-cleanup", "check-focus-histogram-zebra-mac", "mac-photo-collage-grid-freeform", "mac-merge-combine-photos-long-strip", "mac-batch-resize-compress-images", "mac-copy-text-from-image-ocr", "mac-check-shutter-count-exif-copyright-proof", "mac-batch-print-photos-contact-sheet-pdf", "heic-to-jpg-mac", "exif-photo-frame-mac", "exif-batch-rename-photos-mac", "cube-lut-preview-photos-mac", "match-client-photo-list-mac", "read-iptc-caption-mac", "fix-wrong-image-extension-mac"]),
         ],
     },
@@ -3408,7 +3422,7 @@ GUIDES_HUB = {
         "lede": "Practical workflows, reproducible benchmarks, and honest comparisons for photographers moving between Finder, Preview, Lightroom Classic, Photo Mechanic, FastRawViewer, and Adobe Bridge.",
         "categories": [
             ("Fast Browsing, All Formats & External Drives", ["mac-preview-next-image", "view-exif-data-photo-info-mac", "view-raw-files-mac", "mac-image-viewer-psd-ico-icns-webp-avif-finder-icons", "fast-photo-viewer-external-hard-drive-mac", "cull-large-photo-folders-exfat-mac", "mac-photo-viewer-benchmark", "irfanview-for-mac", "mac-photo-viewer-like-windows"]),
-            ("Mac Photo Viewer Comparisons", ["compare", "photo-mechanic-alternative-mac", "fastrawviewer-alternative-mac", "adobe-bridge-alternative-mac", "xnview-mp-alternative-mac", "apolloone-alternative", "flowvision-alternative", "open-source-image-viewers-mac"]),
+            ("Mac Photo Viewer Comparisons", ["compare", "photo-mechanic-alternative-mac", "fastrawviewer-alternative-mac", "adobe-bridge-alternative-mac", "xnview-mp-alternative-mac", "apolloone-alternative", "flowvision-alternative", "honeyview-bandiview-alternative-mac", "open-source-image-viewers-mac", "turbocollage-collageit-alternative-mac", "canva-vs-local-collage-maker-mac", "photoshop-indesign-photo-collage-alternative-mac"]),
             ("RAW Culling, Collage, EXIF & Print", ["cull-photos-on-mac", "cull-before-lightroom", "multi-camera-raw-jpg-culling-export-mac", "check-focus-histogram-zebra-mac", "compare-photos-side-by-side-mac", "mac-photo-collage-maker-grid-freeform", "combine-photos-side-by-side-vertical-mac", "batch-resize-compress-images-mac", "copy-text-from-image-mac-offline", "check-shutter-count-serial-copyright-proof-mac", "print-multiple-photos-one-page-contact-sheet-mac", "batch-convert-heic-to-jpg-mac", "exif-photo-frame-mac", "exif-batch-rename-photos-mac", "cube-lut-preview-photos-mac", "match-client-photo-list-mac", "read-iptc-caption-mac", "fix-wrong-image-extension-mac"]),
         ],
     },
@@ -3475,10 +3489,10 @@ PRO = {
     "zh": {
         "path": "/pro/",
         "title": "Flipic Lens Pro：Mac 挑片批量工具",
-        "desc": "Flipic Lens 免费版已经够大多数人用。Pro 加了管拍摄的工作台、放大到眼睛、按内容和照片里的字找照片、修图前后对比这些功能，一次买断，下载就有 7 天试用。",
-        "eyebrow": "给经常挑片的摄影师",
+        "desc": "Flipic Lens 免费版已经够大多数人用。Pro 加了工作台、放大到眼睛、语义/OCR 搜图、底图自由拼图与形状模板、⌘I 专业 EXIF 和离线原创版权证明，一次买断，下载就有 7 天试用。",
+        "eyebrow": "给经常挑片、拼图与交付的摄影师",
         "h1": "Flipic Lens Pro",
-        "lede": "给一次要挑几百上千张照片的人多准备的几样东西。一次买断，下载 Flipic Lens 就能先试用 7 天。",
+        "lede": "给一次要挑几百上千张照片、做底图拼图模板，或者需要查机身序列号与导出版权证明的人多准备的几样东西。一次买断，下载 Flipic Lens 就能先试用 7 天。",
         "try": "下载，先试用 7 天",
         "hero_alt": "Flipic Lens Pro 工作台：左侧可折叠拍摄项目列表，中间胶片条视图配实时星级计数与 ⇅ 快捷排序，右侧一屏照片信息卡片显示 RGB 直方图、相机镜头、曝光参数与地点地图",
         "honest_title": "先说一句：大多数人用免费版就够了",
@@ -3578,10 +3592,10 @@ PRO = {
     "en": {
         "path": "/en/pro/",
         "title": "Flipic Lens Pro: batch tools for heavy culling",
-        "desc": "The free Flipic Lens is enough for most people. Pro adds a Workbench for your shoots, zoom to the eyes, search by what’s in a photo or the text on it, and before & after. One-time purchase, 7-day trial in every download.",
-        "eyebrow": "For photographers who cull a lot",
+        "desc": "The free Flipic Lens is enough for most people. Pro adds the Shoot Workbench, zoom to the eyes, local photo/OCR search, Freeform Collage shapes & reusable templates, ⌘I Pro EXIF and offline copyright proof PDFs. One-time purchase, 7-day trial.",
+        "eyebrow": "For photographers who cull, lay out & deliver",
         "h1": "Flipic Lens Pro",
-        "lede": "A few extra tools for people who go through hundreds or thousands of photos at a time. One-time purchase, and every download includes a 7-day trial.",
+        "lede": "Extra tools for people who cull hundreds or thousands of photos, build freeform collage templates, or need serial-number EXIF and offline copyright proof. One-time purchase, 7-day trial in every download.",
         "try": "Download and try it for 7 days",
         "hero_alt": "Flipic Lens Pro Workbench: collapsible shoot project sidebar on the left, Filmstrip view with live star counts and ⇅ quick sort in the middle, and a one-screen Photo Info card on the right with RGB histogram, camera/lens EXIF and map",
         "honest_title": "First, most people will be fine with the free version",
@@ -3776,7 +3790,7 @@ def render_pro(lang):
   <div class="copytext"><h2>{fl['h']}</h2>{paras(fl['body'])}</div>
   {pro_shot(fl['img'], fl['alt'])}
 </section>
-</div>
+{render_pro_studio_blocks(lang, pro_shot)}</div>
 <section class="wrap pro-small"><h2>{p['small_title']}</h2><ul>{small}</ul></section>
 <section class="wrap pro-buy-row">
   <div><h2>{p['free_title']}</h2><table><thead><tr><th>{hd[0]}</th><th>{hd[1]}</th><th>{hd[2]}</th></tr></thead><tbody>{rows}</tbody></table></div>
@@ -4498,7 +4512,8 @@ def main():
     shutil.copy(ROOT / "src/site.css", OUT / "site.css")
     shutil.copy(ROOT / "src/site.js", OUT / "site.js")
 
-    # 加载小语种内容包（ja / zh-hant / ko / de / fr / es）
+    # 加载新增对比指南（全 14 语种）及小语种内容包（ja / zh-hant / ko / de / fr / es）
+    compare_guides_map = load_compare_guides(SHOTS)
     from locales import load_extra_locales
     extra_packs = load_extra_locales(SIZE, UPDATED, SHOTS, STORE_NAME)
     for pack in extra_packs:
@@ -4509,12 +4524,14 @@ def main():
         WAITLIST[code] = pack["WAITLIST"]
         VOICES[code] = pack["VOICES"]
         PRO[code] = pack["PRO"]
-        GUIDES[code] = pack["GUIDES"]
+        GUIDES[code] = list(pack["GUIDES"]) + list(compare_guides_map.get(code, []))
         if pack.get("GUIDES_HUB"):
             GUIDES_HUB[code] = pack["GUIDES_HUB"]
         if pack.get("CHANGELOG"):
             CHANGELOG[code] = pack["CHANGELOG"]
 
+    for lang in ("zh", "en"):
+        GUIDES[lang] = list(GUIDES[lang]) + list(compare_guides_map.get(lang, []))
     for lang, guides in GUIDES.items():
         for article in guides:
             if article["path"] == ALT_MAP[COLLAGE_GUIDES][lang]:
@@ -4580,7 +4597,7 @@ def main():
         WAITLIST[code] = pack["WAITLIST"]
         VOICES[code] = pack.get("VOICES", {"title": "", "note": "", "items": []})
         PRO[code] = pack["PRO"]
-        GUIDES[code] = pack["GUIDES"]
+        GUIDES[code] = list(pack["GUIDES"]) + list(compare_guides_map.get(code, []))
         if pack.get("GUIDES_HUB"):
             GUIDES_HUB[code] = pack["GUIDES_HUB"]
         write(T[code]["home"], render_home(code))
