@@ -2542,3 +2542,17 @@ Return  表示中の画像を名称変更
 "exp.move.warning" = "写真は元のフォルダから「%@」に移動します。";
 "exp.move.action" = "写真を移動";
 "exp.files.unavailable" = "この種類のファイルはありません。種類または書き出す範囲を変更してください。";
+"set.thumbPosBottom" = "下部";
+"set.thumbPosLeft" = "左側";
+"set.thumbPosRight" = "右側";
+"collage.param.frameScale" = "枠の拡大率";
+"collage.tray.dockToggle" = "写真ボックスの位置を切替（下部 / 左側）";
+"collage.tray.dockBottomShort" = "下部へ";
+"collage.tray.dockLeftShort" = "左縦並び";
+"collage.tray.dockBottom" = "下部に横並び表示";
+"collage.tray.dockLeft" = "左側に縦並び表示";
+"collage.tray.photosShort" = "写真";
+"collage.tray.outputsShort" = "作品";
+"collage.tray.emptyPhotosShort" = "写真をドロップ";
+"collage.tray.emptyOutputsShort" = "作品なし";
+"collage.precise.linkShort" = "連動";

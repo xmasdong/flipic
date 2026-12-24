@@ -2557,3 +2557,17 @@ Esc  先关掉右上角的照片信息
 "exp.move.warning" = "照片将从原文件夹移至「%@」。";
 "exp.move.action" = "确认移动";
 "exp.files.unavailable" = "当前范围内没有这种文件，请更改文件类型或导出范围。";
+"set.thumbPosBottom" = "底部";
+"set.thumbPosLeft" = "左侧";
+"set.thumbPosRight" = "右侧";
+"collage.param.frameScale" = "框外缩放";
+"collage.tray.dockToggle" = "切换照片盒位置（底部 / 左侧）";
+"collage.tray.dockBottomShort" = "放到底部";
+"collage.tray.dockLeftShort" = "左侧竖排";
+"collage.tray.dockBottom" = "放到底部横向显示";
+"collage.tray.dockLeft" = "放到左侧竖向显示";
+"collage.tray.photosShort" = "图";
+"collage.tray.outputsShort" = "品";
+"collage.tray.emptyPhotosShort" = "拖入照片";
+"collage.tray.emptyOutputsShort" = "暂无成品";
+"collage.precise.linkShort" = "联动";

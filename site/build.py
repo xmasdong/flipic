@@ -3918,6 +3918,11 @@ def render_changelog(lang):
     desc = ("查看 Flipic Lens 更新记录，了解拼图工作台、专业 EXIF、打印等新功能，下载 Mac 最新版或历史版本安装包。" if is_zh
             else "Read about Collage Studio, Pro EXIF, printing and other changes to Flipic Lens. Download current and previous Mac versions.")
     entries_zh = [
+        ("1.1.5", "2026-12-24", [
+            "拼图工作台照片盒的停靠切换按钮加上明确文字标签（「左侧竖排」/「放到底部」），切到左侧后支持拖动右边缘自由加宽（108–360pt），缩略图同步高清放大，拉宽后自动展开完整「照片盒 / 成品盒」计数标签，并支持 ↑ / ↓ 翻选与空格预览。",
+            "修复拼图工作台左侧照片盒与预览/工作台侧边缩略图栏的竖向滚动问题：滚轮/触控板滚动、自定义细滚动条拖动方向及卡片正序排列均已修正。",
+            "优化拼图工作台顶栏蓝色「导出整页…」按钮对称内边距，以及右侧「联动调整」外边距/内间距/全部按钮排版；补齐 14 种语言最新界面文案。",
+        ]),
         ("1.1.4", "2026-12-24", [
             "修复专业 EXIF（⌘I）取消钉选字段后，照片信息侧栏「全部」视图仍显示该字段的问题。自定义侧栏后，「常用」与「全部」会同步隐藏已取消的字段（如机身序列号、镜头序列号等）。",
             "拼图工作台右侧「裁剪与填充」新增「框外缩放」滑杆（10%–150%），直接拖动即可围绕相框中心等比缩放照片框。",
@@ -4167,6 +4172,11 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.1.5", "2026-12-24", [
+            "Added clear text labels (“Dock Left” / “Bottom”) to Collage Studio’s Photo Box toggle, plus a draggable right edge in vertical mode (108–360 pt) that scales thumbnails crisply, restores full Photo/Output Box labels when widened, and supports ↑/↓ navigation and Space preview.",
+            "Fixed vertical scrolling in both the left-docked Collage Photo Box and vertical side filmstrips (wheel/trackpad scrolling, scrollbar drag direction, and top-to-bottom card order).",
+            "Polished padding on the primary Export button, decluttered the template spacing link buttons, and completed translations across all 14 languages.",
+        ]),
         ("1.1.4", "2026-12-24", [
             "Fixed an issue where unpinning a field in Pro EXIF (⌘I) only hid it from Essentials. Customized sidebar selections now hide unpinned fields (such as Body Serial or Lens Serial) in both Essentials and All.",
             "Added a Frame Zoom slider (10%–150%) directly under Crop & Fill in Collage Studio’s inspector to scale the selected photo frame around its center.",

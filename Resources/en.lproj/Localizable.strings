@@ -2560,3 +2560,17 @@ When off, nothing is sent and ratings stay on this Mac. You can turn it off or r
 "exp.move.warning" = "These photos will be removed from their original folder and moved to “%@”.";
 "exp.move.action" = "Move Photos";
 "exp.files.unavailable" = "No files of this type. Choose a different file type or export scope.";
+"set.thumbPosBottom" = "Bottom";
+"set.thumbPosLeft" = "Left";
+"set.thumbPosRight" = "Right";
+"collage.param.frameScale" = "Frame Zoom";
+"collage.tray.dockToggle" = "Switch Photo Box Position (Bottom / Left)";
+"collage.tray.dockBottomShort" = "Bottom";
+"collage.tray.dockLeftShort" = "Dock Left";
+"collage.tray.dockBottom" = "Dock at Bottom Horizontally";
+"collage.tray.dockLeft" = "Dock on Left Vertically";
+"collage.tray.photosShort" = "Photos";
+"collage.tray.outputsShort" = "Outputs";
+"collage.tray.emptyPhotosShort" = "Drop photos";
+"collage.tray.emptyOutputsShort" = "No outputs";
+"collage.precise.linkShort" = "Link";

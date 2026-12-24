@@ -2542,3 +2542,17 @@ Return  إعادة تسمية الصورة الحالية
 "exp.move.warning" = "سيتم نقل الصور من المجلد الأصلي إلى «%@».";
 "exp.move.action" = "نقل الصور";
 "exp.files.unavailable" = "لا توجد ملفات من هذا النوع. غيّر نوع الملف أو نطاق التصدير.";
+"set.thumbPosBottom" = "الأسفل";
+"set.thumbPosLeft" = "اليسار";
+"set.thumbPosRight" = "اليمين";
+"collage.param.frameScale" = "تكبير الإطار";
+"collage.tray.dockToggle" = "تبديل موضع صندوق الصور (الأسفل / اليسار)";
+"collage.tray.dockBottomShort" = "للأسفل";
+"collage.tray.dockLeftShort" = "عمودي يسارًا";
+"collage.tray.dockBottom" = "تثبيت أفقيًا في الأسفل";
+"collage.tray.dockLeft" = "تثبيت عموديًا في اليسار";
+"collage.tray.photosShort" = "صور";
+"collage.tray.outputsShort" = "نتائج";
+"collage.tray.emptyPhotosShort" = "أفلت الصور";
+"collage.tray.emptyOutputsShort" = "لا نتائج";
+"collage.precise.linkShort" = "ربط";

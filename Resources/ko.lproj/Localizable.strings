@@ -2542,3 +2542,17 @@ Return  현재 이미지 이름 변경
 "exp.move.warning" = "사진이 원래 폴더에서 ‘%@’ 폴더로 이동합니다.";
 "exp.move.action" = "사진 이동";
 "exp.files.unavailable" = "해당 유형의 파일이 없습니다. 파일 유형이나 내보내기 범위를 변경하세요.";
+"set.thumbPosBottom" = "하단";
+"set.thumbPosLeft" = "왼쪽";
+"set.thumbPosRight" = "오른쪽";
+"collage.param.frameScale" = "프레임 확대";
+"collage.tray.dockToggle" = "사진함 위치 전환 (하단 / 왼쪽)";
+"collage.tray.dockBottomShort" = "하단으로";
+"collage.tray.dockLeftShort" = "왼쪽 세로";
+"collage.tray.dockBottom" = "하단에 가로로 표시";
+"collage.tray.dockLeft" = "왼쪽에 세로로 표시";
+"collage.tray.photosShort" = "사진";
+"collage.tray.outputsShort" = "결과";
+"collage.tray.emptyPhotosShort" = "사진 드롭";
+"collage.tray.emptyOutputsShort" = "결과 없음";
+"collage.precise.linkShort" = "연동";

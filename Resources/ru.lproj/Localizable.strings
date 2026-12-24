@@ -2542,3 +2542,17 @@ Return  Переименовать текущее изображение
 "exp.move.warning" = "Фотографии будут перемещены из исходной папки в папку «%@».";
 "exp.move.action" = "Переместить";
 "exp.files.unavailable" = "Таких файлов нет. Измените тип файлов или область экспорта.";
+"set.thumbPosBottom" = "Снизу";
+"set.thumbPosLeft" = "Слева";
+"set.thumbPosRight" = "Справа";
+"collage.param.frameScale" = "Масштаб рамки";
+"collage.tray.dockToggle" = "Положение лотка фото (Снизу / Слева)";
+"collage.tray.dockBottomShort" = "Снизу";
+"collage.tray.dockLeftShort" = "Слева";
+"collage.tray.dockBottom" = "Закрепить снизу горизонтально";
+"collage.tray.dockLeft" = "Закрепить слева вертикально";
+"collage.tray.photosShort" = "Фото";
+"collage.tray.outputsShort" = "Итоги";
+"collage.tray.emptyPhotosShort" = "Перетащите фото";
+"collage.tray.emptyOutputsShort" = "Нет итогов";
+"collage.precise.linkShort" = "Связь";

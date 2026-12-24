@@ -2545,3 +2545,17 @@ Return  重新命名目前圖片
 "exp.move.warning" = "照片將從原檔案夾移至「%@」。";
 "exp.move.action" = "確認移動";
 "exp.files.unavailable" = "目前範圍內沒有這種檔案，請變更檔案類型或輸出範圍。";
+"set.thumbPosBottom" = "底部";
+"set.thumbPosLeft" = "左側";
+"set.thumbPosRight" = "右側";
+"collage.param.frameScale" = "框外縮放";
+"collage.tray.dockToggle" = "切換照片盒位置（底部 / 左側）";
+"collage.tray.dockBottomShort" = "放回底部";
+"collage.tray.dockLeftShort" = "左側直排";
+"collage.tray.dockBottom" = "放到底部橫向顯示";
+"collage.tray.dockLeft" = "放到左側直向顯示";
+"collage.tray.photosShort" = "圖";
+"collage.tray.outputsShort" = "品";
+"collage.tray.emptyPhotosShort" = "拖入照片";
+"collage.tray.emptyOutputsShort" = "暫無成品";
+"collage.precise.linkShort" = "聯動";

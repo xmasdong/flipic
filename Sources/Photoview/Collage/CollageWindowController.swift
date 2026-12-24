@@ -2,6 +2,25 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+/// 顶栏蓝色主按钮：无边框自绘圆角底色，左右对称内边距 10pt，避免图标贴边。
+private final class CollagePrimaryButtonCell: NSButtonCell {
+    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+        super.drawInterior(withFrame: cellFrame.insetBy(dx: 10, dy: 0), in: controlView)
+    }
+}
+
+private final class CollagePrimaryButton: NSButton {
+    override class var cellClass: AnyClass? {
+        get { CollagePrimaryButtonCell.self }
+        set {}
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let s = super.intrinsicContentSize
+        return NSSize(width: max(74, ceil(s.width) + 20), height: 24)
+    }
+}
+
 /// 拼图工作台主窗口（三模式：模板网格 / 底图自由拼 / 长图拼接 + 底部共享照片盒与成品盒）
 final class CollageWindowController: NSWindowController, CollageCanvasViewDelegate, NSWindowDelegate {
     static let shared = CollageWindowController()
@@ -87,7 +106,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
     private let previewBtn = NSButton()
     private let copyBtn = NSButton()
     private let toOutputBoxBtn = NSButton()
-    let exportBtn = NSButton()
+    let exportBtn: NSButton = CollagePrimaryButton()
     private var toolbarTitleWidths = [NSButton: CGFloat]()
     private var expandedDirectionWidth: CGFloat = 0
 
@@ -906,6 +925,8 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
 
         let trayHeight = trayDock.heightAnchor.constraint(equalToConstant: CollageTrayDockView.minHeight)
         trayDock.heightConstraint = trayHeight
+        let trayWidth = trayDock.widthAnchor.constraint(equalToConstant: trayDock.widthPreference)
+        trayDock.widthConstraint = trayWidth
         var trayDockConstraints: [NSLayoutConstraint] = []
         let applyTrayDockPlacement: (Bool) -> Void = { [weak self] vertical in
             guard let self else { return }
@@ -915,7 +936,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
                     self.trayDock.topAnchor.constraint(equalTo: self.topBar.bottomAnchor),
                     self.trayDock.leadingAnchor.constraint(equalTo: pageStripSeparator.trailingAnchor),
                     self.trayDock.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-                    self.trayDock.widthAnchor.constraint(equalToConstant: 108),
+                    trayWidth,
 
                     leftPane.bottomAnchor.constraint(equalTo: content.bottomAnchor),
                     leftSep.bottomAnchor.constraint(equalTo: content.bottomAnchor),
@@ -947,6 +968,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
         trayDock.onToggleVertical = applyTrayDockPlacement
         applyTrayDockPlacement(trayDock.isVertical)
         trayDock.applyHeightPreference()
+        trayDock.applyWidthPreference()
         NSLayoutConstraint.activate([
             topBar.topAnchor.constraint(equalTo: content.topAnchor),
             topBar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -1155,13 +1177,11 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
             btn.layer?.cornerRadius = 6
             btn.layer?.backgroundColor = NSColor(srgbRed: 0.04, green: 0.518, blue: 1.0, alpha: 1.0).cgColor
             btn.contentTintColor = .white
-            let attr = NSAttributedString(string: " \(title) ", attributes: [
+            let attr = NSAttributedString(string: title, attributes: [
                 .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
                 .foregroundColor: NSColor.white,
             ])
             btn.attributedTitle = attr
-            btn.heightAnchor.constraint(equalToConstant: 24).isActive = true
-            btn.widthAnchor.constraint(greaterThanOrEqualToConstant: 74).isActive = true
         } else {
             btn.bezelStyle = .rounded
         }
@@ -1224,7 +1244,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
         update(toOutputBoxBtn, selected ? L10n.t("collage.flow.saveSel", "存为组合") : L10n.t("collage.btn.saveToBox", "存入成品盒"),
                selected ? L10n.t("collage.btn.saveSelBox", "存入成品盒（可复用组合）") : L10n.t("collage.flow.savePage", "存整页到成品盒"))
         let title = selected ? L10n.t("collage.flow.exportSel", "导出选区…") : L10n.t("collage.flow.exportPage", "导出整页…")
-        exportBtn.attributedTitle = NSAttributedString(string: " \(title) ", attributes: [
+        exportBtn.attributedTitle = NSAttributedString(string: title, attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white
         ])
         exportBtn.setAccessibilityLabel(title)
@@ -2659,10 +2679,22 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
 
     private func buildTemplateSpacing(width: CGFloat) {
         let link = state.templateLink
+        let linkIcon = NSImageView()
+        linkIcon.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
+        linkIcon.contentTintColor = link != nil ? .controlAccentColor : .secondaryLabelColor
+        linkIcon.translatesAutoresizingMaskIntoConstraints = false
+        linkIcon.widthAnchor.constraint(equalToConstant: 12).isActive = true
+        linkIcon.heightAnchor.constraint(equalToConstant: 12).isActive = true
+
+        let linkLabel = NSTextField(labelWithString: L10n.t("collage.precise.linkShort", "联动"))
+        linkLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        linkLabel.textColor = link != nil ? .labelColor : .secondaryLabelColor
+        linkLabel.setContentHuggingPriority(.required, for: .horizontal)
+        linkLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+
         let controls = NSStackView()
         controls.spacing = 4
         controls.distribution = .fillEqually
-        controls.widthAnchor.constraint(equalToConstant: width).isActive = true
         for mode in CollageSpacingLink.allCases {
             let b = makeMiniActionButton(mode.label, active: link == mode) { [weak self] in
                 guard let self else { return }
@@ -2672,14 +2704,16 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
                 self.commitState(next, actionName: L10n.t("collage.precise.sync", "联动调整边距"))
             }
             b.identifier = NSUserInterfaceItemIdentifier("collage.link." + mode.rawValue)
-            b.image = NSImage(systemSymbolName: link == mode ? "checkmark.circle.fill" : "link", accessibilityDescription: nil)
             b.setAccessibilityValue(link == mode)
-            b.imagePosition = .imageLeading
-            b.imageScaling = .scaleProportionallyDown
             b.toolTip = L10n.t("collage.precise.sync", "联动调整边距") + " · " + mode.label
             controls.addArrangedSubview(b)
         }
-        rightStack.addArrangedSubview(controls)
+        let row = NSStackView(views: [linkIcon, linkLabel, controls])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.widthAnchor.constraint(equalToConstant: width).isActive = true
+        rightStack.addArrangedSubview(row)
         func slider(_ title: String, _ key: WritableKeyPath<CollageDocumentState, CGFloat>, _ limit: CGFloat) {
             rightStack.addArrangedSubview(makeSliderRow(title: title, value: state[keyPath: key], range: 0...limit, unit: "px", width: width) { [weak self] v, done in
                 self?.updateTemplateParam(key, value: v.rounded(), commit: done)

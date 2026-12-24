@@ -8,13 +8,20 @@ extension NSScrollView {
         let dy = event.scrollingDeltaY
         let precise = event.hasPreciseScrollingDeltas
         if vertical {
-            // 竖向缩略图栏：上下滚轮和双指上下滑直接走原生垂直滚动 + 惯性
-            if !precise || abs(dy) >= abs(dx) { return false }
+            // 有原生竖向滚动条时，上下滚轮和双指上下滑直接走原生垂直滚动 + 惯性
+            if hasVerticalScroller, (!precise || abs(dy) >= abs(dx)) { return false }
             let maxY = (documentView?.bounds.height ?? 0) - contentView.bounds.height
             guard maxY > 0.5 else { return true }
-            let step = -dx
-            guard abs(step) > 0.01 else { return true }
-            let ny = min(max(contentView.bounds.origin.y + step, 0), maxY)
+            let delta = abs(dy) >= abs(dx) ? dy : dx
+            let rawStep: CGFloat
+            if precise {
+                rawStep = contentView.isFlipped ? -delta : delta
+            } else {
+                guard delta != 0 else { return true }
+                rawStep = (contentView.isFlipped ? -delta : delta) * max(pitch * 0.9, 64)
+            }
+            guard abs(rawStep) > 0.01 else { return true }
+            let ny = min(max(contentView.bounds.origin.y + rawStep, 0), maxY)
             if abs(ny - contentView.bounds.origin.y) > 0.01 {
                 contentView.scroll(to: NSPoint(x: contentView.bounds.origin.x, y: ny))
                 reflectScrolledClipView(contentView)
@@ -224,8 +231,8 @@ final class FilmstripView: NSScrollView {
                 collectionView.setFrameSize(NSSize(width: w, height: collectionView.frame.height))
                 collectionView.collectionViewLayout?.invalidateLayout()
             }
-            let barX: CGFloat = position == .left ? max(bounds.width - 6, 0) : 0
-            scrollBar.frame = NSRect(x: barX, y: 10, width: 6, height: max(bounds.height - 20, 0))
+            let barX: CGFloat = position == .left ? max(bounds.width - 8, 0) : 0
+            scrollBar.frame = NSRect(x: barX, y: 10, width: 8, height: max(bounds.height - 20, 0))
         } else {
             // 从小图切到大图或按 T 展开时，流式布局可能还记着上一档的可用高度。
             let h = contentView.bounds.height
@@ -236,6 +243,7 @@ final class FilmstripView: NSScrollView {
             }
             scrollBar.frame = NSRect(x: 10, y: isFlipped ? bounds.height - 6 : 0, width: max(bounds.width - 20, 0), height: 6)
         }
+        if subviews.last !== scrollBar { addSubview(scrollBar) }
         scrollBar.needsDisplay = true
     }
 
@@ -629,6 +637,7 @@ final class FilmstripScrollBar: NSView {
     var isVertical = false { didSet { needsDisplay = true } }
     private var dragStart: (mouse: CGFloat, offset: CGFloat)?
     private var hovering = false
+    override var isFlipped: Bool { true }
 
     private struct Metrics {
         let knob: NSRect

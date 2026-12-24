@@ -367,6 +367,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CollageSelfTest.run(outDir: CommandLine.arguments[i + 1], folder: CommandLine.arguments[i + 2])
             return
         }
+        #if DEBUG
+        if let i = CommandLine.arguments.firstIndex(of: "--tray-dock-shot"), i + 2 < CommandLine.arguments.count {
+            let outDir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+            let folder = URL(fileURLWithPath: CommandLine.arguments[i + 2])
+            buildMenu()
+            #if FLIPIC_PRO
+            License.install()
+            if !License.isUnlocked { License.debugSetTrialStart(daysAgo: 1) }
+            #endif
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            let urls = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.pathExtension.lowercased() == "jpg" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            let savedVert = CollageTrayDockView.isVerticalPref
+            let savedW = UserDefaults.standard.double(forKey: CollageTrayDockView.widthKey)
+            CollageTrayDockView.isVerticalPref = false
+            let wc = CollageWindowController.shared
+            wc.present(photoURLs: urls, initialCanvasURLs: Array(urls.prefix(2)))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                guard let win = wc.window else { NSApp.terminate(nil); return }
+                win.setContentSize(NSSize(width: 1380, height: 860))
+                if let first = wc.state.freeformItems.first { wc.selectFreeformItems(ids: [first.id]) }
+                win.layoutIfNeeded()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("01-bottom-tray.png"))
+                    // 切到左侧竖排（默认宽度 108pt）
+                    wc.trayDock.setTrayWidth(CollageTrayDockView.minWidth)
+                    wc.trayDock.applyDockOrientation(true)
+                    wc.trayDock.onToggleVertical?(true)
+                    win.layoutIfNeeded()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        let maxY1 = wc.trayDock.debugMaxScrollY
+                        CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("02-left-tray-default.png"))
+                        // 拉宽到 224pt 并验证竖向滚动
+                        wc.trayDock.setTrayWidth(224)
+                        win.layoutIfNeeded()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                            let maxY2 = wc.trayDock.debugMaxScrollY
+                            wc.trayDock.debugScrollVertical(toY: min(260, maxY2))
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                let curY = wc.trayDock.debugScrollY
+                                NSLog("TRAYSHOT maxY1=%.1f maxY2=%.1f scrolledY=%.1f", maxY1, maxY2, curY)
+                                CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("03-left-tray-wide.png"))
+                                CollageTrayDockView.isVerticalPref = savedVert
+                                if savedW > 0 { UserDefaults.standard.set(savedW, forKey: CollageTrayDockView.widthKey) }
+                                else { UserDefaults.standard.removeObject(forKey: CollageTrayDockView.widthKey) }
+                                NSApp.terminate(nil)
+                                exit(0)
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+        #endif
         if let i = CommandLine.arguments.firstIndex(of: "--settingstabtest"), i + 1 < CommandLine.arguments.count {
             buildMenu()
             #if FLIPIC_PRO

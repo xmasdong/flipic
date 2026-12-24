@@ -298,11 +298,16 @@ private final class CollageTrayScrollView: NSScrollView {
     static let baseCardWidth: CGFloat = 78
     static let baseCardHeight: CGFloat = 74
     let spacing: CGFloat = 8
+    var isVertical = false
     var pitch: CGFloat { cardWidth + spacing }
 
     override func scrollWheel(with event: NSEvent) {
-        if !scrollThumbnailStrip(with: event, pitch: pitch) { super.scrollWheel(with: event) }
+        if !scrollThumbnailStrip(with: event, pitch: pitch, vertical: isVertical) { super.scrollWheel(with: event) }
     }
+}
+
+private final class CollageTrayContentView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 /// 底部共享双标签素材坞：左侧「照片盒 / 成品盒」切换，右侧支持拖拽进画布与访达直接拖入
@@ -367,9 +372,10 @@ final class CollageTrayDockView: NSView {
     private var dockLayoutConstraints: [NSLayoutConstraint] = []
     private let topLine = NSView()
     private let sideLine = NSBox()
+    private let sideDivider = CollageTrayVerticalDivider()
 
     private let scrollView = CollageTrayScrollView()
-    private let content = NSView()
+    private let content = CollageTrayContentView()
     private let counts = NSTextField(labelWithString: "")
     private let sourceBtn = NSPopUpButton(frame: .zero, pullsDown: true)
     private let sortPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -378,14 +384,25 @@ final class CollageTrayDockView: NSView {
     private(set) var previewView: CollageTrayPreviewView?
     /// 由窗口控制器设置，拖动分隔条时修改。
     var heightConstraint: NSLayoutConstraint?
+    var widthConstraint: NSLayoutConstraint?
     static let minHeight: CGFloat = 118
     static let maxHeight: CGFloat = 300
     static let minCanvasHeight: CGFloat = 280
+    static let minWidth: CGFloat = 108
+    static let maxWidth: CGFloat = 360
+    static let minCanvasWidth: CGFloat = 320
+    static let widthKey = "collageTrayWidth"
     static let toolbarInset: CGFloat = 48
     private(set) var heightPreference: CGFloat = {
         let saved = CGFloat(UserDefaults.standard.double(forKey: CollageTraySort.heightKey))
         return saved >= CollageTrayDockView.minHeight ? min(saved, CollageTrayDockView.maxHeight) : CollageTrayDockView.minHeight
     }()
+    private(set) var widthPreference: CGFloat = {
+        let saved = CGFloat(UserDefaults.standard.double(forKey: CollageTrayDockView.widthKey))
+        return saved >= CollageTrayDockView.minWidth ? min(saved, CollageTrayDockView.maxWidth) : CollageTrayDockView.minWidth
+    }()
+    private var verticalCardWidth: CGFloat = CollageTrayScrollView.baseCardWidth
+    private var lastVerticalWideLabels: Bool = false
     private var source: CollageTraySource?
     private var sourceRequest = UUID()
     private(set) var selectedIndices = IndexSet()
@@ -506,7 +523,8 @@ final class CollageTrayDockView: NSView {
 
         dockToggleBtn.bezelStyle = .rounded
         dockToggleBtn.controlSize = .small
-        dockToggleBtn.imagePosition = .imageOnly
+        dockToggleBtn.font = .systemFont(ofSize: 11.5, weight: .medium)
+        dockToggleBtn.imagePosition = .imageLeading
         dockToggleBtn.target = self
         dockToggleBtn.action = #selector(clickedToggleVertical)
         dockToggleBtn.toolTip = L10n.t("collage.tray.dockToggle", "切换照片盒位置（底部 / 左侧）")
@@ -532,6 +550,11 @@ final class CollageTrayDockView: NSView {
             NotificationCenter.default.addObserver(self, selector: #selector(updateVisibleCards), name: name, object: clip)
         }
 
+        sideDivider.onDrag = { [weak self] delta, ended in self?.dragWidth(delta: delta, ended: ended) }
+        sideDivider.isHidden = true
+        sideDivider.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(sideDivider)
+
         emptyLabel.font = .systemFont(ofSize: 12)
         emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.alignment = .center
@@ -554,6 +577,11 @@ final class CollageTrayDockView: NSView {
             divider.trailingAnchor.constraint(equalTo: trailingAnchor),
             divider.heightAnchor.constraint(equalToConstant: 7),
 
+            sideDivider.topAnchor.constraint(equalTo: topAnchor),
+            sideDivider.trailingAnchor.constraint(equalTo: trailingAnchor),
+            sideDivider.bottomAnchor.constraint(equalTo: bottomAnchor),
+            sideDivider.widthAnchor.constraint(equalToConstant: 6),
+
             emptyLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
         ])
@@ -571,8 +599,12 @@ final class CollageTrayDockView: NSView {
 
     func applyDockOrientation(_ vertical: Bool) {
         isVertical = vertical
+        scrollView.isVertical = vertical
         let sym = vertical ? "rectangle.bottomthird.inset.filled" : "rectangle.leftthird.inset.filled"
         dockToggleBtn.image = NSImage(systemSymbolName: sym, accessibilityDescription: dockToggleBtn.toolTip)
+        dockToggleBtn.title = vertical
+            ? L10n.t("collage.tray.dockBottomShort", "放到底部")
+            : L10n.t("collage.tray.dockLeftShort", "左侧竖排")
         dockToggleBtn.toolTip = vertical
             ? L10n.t("collage.tray.dockBottom", "放到底部横向显示")
             : L10n.t("collage.tray.dockLeft", "放到左侧竖向显示")
@@ -580,6 +612,7 @@ final class CollageTrayDockView: NSView {
         topLine.isHidden = vertical
         sideLine.isHidden = !vertical
         divider.isHidden = vertical
+        sideDivider.isHidden = !vertical
         sourceBtn.isHidden = vertical
         sortPopup.isHidden = vertical
         sortDirBtn.isHidden = vertical
@@ -596,19 +629,18 @@ final class CollageTrayDockView: NSView {
         NSLayoutConstraint.deactivate(dockLayoutConstraints)
         if vertical {
             tabSeg.segmentCount = 2
-            tabSeg.setLabel(L10n.t("collage.tray.photosShort", "图"), forSegment: 0)
-            tabSeg.setLabel(L10n.t("collage.tray.outputsShort", "品"), forSegment: 1)
             dockLayoutConstraints = [
                 dockToggleBtn.topAnchor.constraint(equalTo: topAnchor, constant: 8),
                 dockToggleBtn.centerXAnchor.constraint(equalTo: centerXAnchor),
-                dockToggleBtn.widthAnchor.constraint(equalToConstant: 32),
+                dockToggleBtn.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -10),
 
                 tabSeg.topAnchor.constraint(equalTo: dockToggleBtn.bottomAnchor, constant: 6),
                 tabSeg.centerXAnchor.constraint(equalTo: centerXAnchor),
+                tabSeg.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -10),
 
                 scrollView.topAnchor.constraint(equalTo: tabSeg.bottomAnchor, constant: 6),
                 scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
-                scrollView.trailingAnchor.constraint(equalTo: sideLine.leadingAnchor),
+                scrollView.trailingAnchor.constraint(equalTo: sideDivider.leadingAnchor),
                 scrollView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
             ]
         } else {
@@ -619,7 +651,6 @@ final class CollageTrayDockView: NSView {
 
                 dockToggleBtn.centerYAnchor.constraint(equalTo: tabSeg.centerYAnchor),
                 dockToggleBtn.leadingAnchor.constraint(equalTo: tabSeg.trailingAnchor, constant: 8),
-                dockToggleBtn.widthAnchor.constraint(equalToConstant: 28),
 
                 clearBtn.centerYAnchor.constraint(equalTo: tabSeg.centerYAnchor),
                 clearBtn.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
@@ -653,8 +684,10 @@ final class CollageTrayDockView: NSView {
             ]
         }
         NSLayoutConstraint.activate(dockLayoutConstraints)
+        if vertical { applyWidthPreference() }
         visibleCards.values.forEach { $0.removeFromSuperview() }
         visibleCards.removeAll()
+        scrollView.contentView.scroll(to: .zero)
         refreshUI()
         layoutSubtreeIfNeeded()
         updateVisibleCards()
@@ -804,14 +837,20 @@ final class CollageTrayDockView: NSView {
         refreshUI(reset: changed)
     }
 
-    private func refreshUI(reset: Bool = false) {
-        if isVertical {
+    private func updateTabSegLabels() {
+        let wide = !isVertical || max(bounds.width, widthConstraint?.constant ?? widthPreference) >= 196
+        lastVerticalWideLabels = wide
+        if isVertical && !wide {
             tabSeg.setLabel(L10n.t("collage.tray.photosShort", "图"), forSegment: 0)
             tabSeg.setLabel(L10n.t("collage.tray.outputsShort", "品"), forSegment: 1)
         } else {
             tabSeg.setLabel(L10n.f("collage.tray.photoBoxCount", "照片盒 (%d)", photoURLs.count), forSegment: 0)
             tabSeg.setLabel(L10n.f("collage.tray.outputBoxCount", "成品盒 (%d)", outputs.count), forSegment: 1)
         }
+    }
+
+    private func refreshUI(reset: Bool = false) {
+        updateTabSegLabels()
         sourceBtn.isHidden = isVertical || activeTab != .photoBox || source == nil
         importBtn.isHidden = isVertical || activeTab != .photoBox
         addAllBtn.isHidden = isVertical || activeTab != .photoBox
@@ -856,6 +895,10 @@ final class CollageTrayDockView: NSView {
 
     override func layout() {
         super.layout()
+        if isVertical {
+            let wide = bounds.width >= 196
+            if wide != lastVerticalWideLabels { updateTabSegLabels() }
+        }
         updateVisibleCards()
     }
 
@@ -868,12 +911,29 @@ final class CollageTrayDockView: NSView {
         let n = activeTab == .photoBox ? photoURLs.count : outputs.count
         if isVertical {
             let edge: CGFloat = 8
-            let cardW: CGFloat = max(68, min(92, clip.bounds.width - 14))
+            let spacing: CGFloat = 8
+            let cardW: CGFloat = max(68, min(340, floor(clip.bounds.width - 16)))
             let cardH: CGFloat = (cardW * CollageTrayScrollView.baseCardHeight / CollageTrayScrollView.baseCardWidth).rounded()
-            let strideY: CGFloat = cardH + 8
-            let totalH = max(clip.bounds.height, CGFloat(n) * strideY - 8 + edge * 2)
+            let strideY: CGFloat = cardH + spacing
+            var scrollRatio: CGFloat?
+            if abs(cardW - verticalCardWidth) > 0.5 {
+                let oldH = (verticalCardWidth * CollageTrayScrollView.baseCardHeight / CollageTrayScrollView.baseCardWidth).rounded()
+                let oldStride = max(1, oldH + spacing)
+                scrollRatio = strideY / oldStride
+                verticalCardWidth = cardW
+            }
+            let thumbPixel = cardW * 2 > 420 ? 640 : (cardW * 2 > 200 ? 400 : 200)
+            let totalH = max(clip.bounds.height, CGFloat(n) * strideY - spacing + edge * 2)
             let size = NSSize(width: clip.bounds.width, height: totalH)
-            if content.frame.size != size { content.setFrameSize(size) }
+            if content.frame.size != size {
+                content.setFrameSize(size)
+                scrollView.reflectScrolledClipView(clip)
+            }
+            if let scrollRatio {
+                let maxY = max(0, totalH - clip.bounds.height)
+                clip.scroll(to: NSPoint(x: 0, y: min(maxY, max(0, clip.bounds.minY * scrollRatio))))
+                scrollView.reflectScrolledClipView(clip)
+            }
             let lo = max(0, min(n, Int((clip.bounds.minY - edge) / strideY) - 2))
             let hi = max(lo, min(n, Int(clip.bounds.maxY / strideY) + 3))
             let range = lo..<hi
@@ -891,7 +951,7 @@ final class CollageTrayDockView: NSView {
                 let frame = NSRect(x: floor((size.width - cardW) / 2), y: edge + CGFloat(i) * strideY,
                                    width: cardW, height: cardH)
                 if card.frame != frame { card.frame = frame }
-                card.raiseThumbPixel(200)
+                card.raiseThumbPixel(thumbPixel)
                 card.setState(selected: activeTab == .photoBox && selectedIndices.contains(i),
                               used: activeTab == .photoBox && usedURLs.contains(card.url))
             }
@@ -1015,6 +1075,13 @@ final class CollageTrayDockView: NSView {
 
     private func scrollIndexIntoView(_ target: Int) {
         // 目标可能在虚拟化范围外，用文档坐标滚动并给选中框留出间距。
+        if isVertical {
+            let cardH = (verticalCardWidth * CollageTrayScrollView.baseCardHeight / CollageTrayScrollView.baseCardWidth).rounded()
+            let strideY = cardH + 8
+            let y = 8 + CGFloat(target) * strideY - 4
+            content.scrollToVisible(NSRect(x: 0, y: y, width: content.bounds.width, height: strideY))
+            return
+        }
         let x = scrollView.inset + CGFloat(target) * strideWidth - scrollView.spacing / 2
         content.scrollToVisible(NSRect(x: x, y: 0,
                                        width: strideWidth, height: content.bounds.height))
@@ -1043,12 +1110,21 @@ final class CollageTrayDockView: NSView {
         view.onClose = { [weak self] in self?.closePreview() }
         view.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(view, positioned: .above, relativeTo: nil)
-        NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: host.topAnchor, constant: Self.toolbarInset),
-            view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            view.bottomAnchor.constraint(equalTo: topAnchor),
-        ])
+        if isVertical {
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: host.topAnchor, constant: Self.toolbarInset),
+                view.leadingAnchor.constraint(equalTo: trailingAnchor),
+                view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+                view.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: host.topAnchor, constant: Self.toolbarInset),
+                view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+                view.bottomAnchor.constraint(equalTo: topAnchor),
+            ])
+        }
         previewView = view
         refreshPreview()
     }
@@ -1094,6 +1170,18 @@ final class CollageTrayDockView: NSView {
     }
     var debugContentWidth: CGFloat { (scrollView.documentView?.frame.width ?? 0) - scrollView.contentView.bounds.width }
 
+    #if DEBUG
+    var debugScrollY: CGFloat { scrollView.contentView.bounds.origin.y }
+    var debugMaxScrollY: CGFloat { max(0, (scrollView.documentView?.frame.height ?? 0) - scrollView.contentView.bounds.height) }
+    func debugScrollVertical(toY y: CGFloat) {
+        let clip = scrollView.contentView
+        let clamped = min(max(0, y), debugMaxScrollY)
+        clip.scroll(to: NSPoint(x: 0, y: clamped))
+        scrollView.reflectScrolledClipView(clip)
+        updateVisibleCards()
+    }
+    #endif
+
     func setTrayHeight(_ height: CGFloat) {
         heightPreference = min(max(Self.minHeight, height), Self.maxHeight)
         UserDefaults.standard.set(Double(heightPreference), forKey: CollageTraySort.heightKey)
@@ -1106,6 +1194,33 @@ final class CollageTrayDockView: NSView {
         setTrayHeight(min(dragStartHeight + delta, maxAllowedHeight))
     }
 
+    // MARK: - 拖动竖向分隔条调整托盘宽度
+
+    /// 当前窗口允许的最大宽度，保证画布区至少还剩 minCanvasWidth。
+    var maxAllowedWidth: CGFloat {
+        let contentW = window?.contentView?.bounds.width ?? 1280
+        let leftOffset = max(frame.minX, 243)
+        let rightInspector: CGFloat = 269
+        return max(Self.minWidth, min(Self.maxWidth, contentW - leftOffset - rightInspector - Self.minCanvasWidth))
+    }
+
+    func applyWidthPreference() {
+        let w = min(max(Self.minWidth, widthPreference), maxAllowedWidth)
+        if let c = widthConstraint, abs(c.constant - w) > 0.5 { c.constant = w }
+    }
+
+    func setTrayWidth(_ width: CGFloat) {
+        widthPreference = min(max(Self.minWidth, width), Self.maxWidth)
+        UserDefaults.standard.set(Double(widthPreference), forKey: Self.widthKey)
+        applyWidthPreference()
+    }
+
+    private var dragStartWidth: CGFloat = 0
+    private func dragWidth(delta: CGFloat, ended: Bool) {
+        if delta == 0, !ended { dragStartWidth = widthConstraint?.constant ?? bounds.width; return }
+        setTrayWidth(min(dragStartWidth + delta, maxAllowedWidth))
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResizeNotification, object: nil)
@@ -1113,9 +1228,13 @@ final class CollageTrayDockView: NSView {
         NotificationCenter.default.addObserver(self, selector: #selector(windowResized),
                                                name: NSWindow.didResizeNotification, object: window)
         applyHeightPreference()
+        applyWidthPreference()
     }
 
-    @objc private func windowResized() { applyHeightPreference() }
+    @objc private func windowResized() {
+        applyHeightPreference()
+        applyWidthPreference()
+    }
 
     override func keyDown(with event: NSEvent) {
         let plain = event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty
@@ -1123,9 +1242,10 @@ final class CollageTrayDockView: NSView {
             togglePreview()
         } else if event.keyCode == 53, previewView != nil {
             closePreview()
-        } else if hasPhotoFocus, event.keyCode == 123 || event.keyCode == 124,
-           event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty {
-            movePhotoSelection(right: event.keyCode == 124)
+        } else if hasPhotoFocus, plain,
+                  event.keyCode == 123 || event.keyCode == 124 || (isVertical && (event.keyCode == 125 || event.keyCode == 126)) {
+            let next = event.keyCode == 124 || event.keyCode == 125
+            movePhotoSelection(right: next)
         } else if event.keyCode == 53 {
             selectedIndices.removeAll()
             anchor = nil
@@ -1225,5 +1345,60 @@ final class CollageTrayDivider: NSView {
 
     override func mouseUp(with event: NSEvent) {
         onDrag?(event.locationInWindow.y - startY, true)
+    }
+}
+
+/// 竖向照片盒与画布之间的分隔条，左右拖动调整宽度并缩放缩略图。
+final class CollageTrayVerticalDivider: NSView {
+    /// (相对按下位置向右的位移, 是否结束)。按下时回调 (0, false)。
+    var onDrag: ((CGFloat, Bool) -> Void)?
+    private var startX: CGFloat = 0
+    private var hovered = false { didSet { needsDisplay = true } }
+    private var dragging = false { didSet { needsDisplay = true } }
+    private var trackingArea: NSTrackingArea?
+
+    override var acceptsFirstResponder: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let ta = trackingArea { removeTrackingArea(ta) }
+        let ta = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self, userInfo: nil)
+        addTrackingArea(ta)
+        trackingArea = ta
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if hovered || dragging {
+            let bar = NSRect(x: bounds.maxX - 2, y: 0, width: 2, height: bounds.height)
+            NSColor.controlAccentColor.withAlphaComponent(dragging ? 0.9 : 0.65).setFill()
+            bar.fill()
+        }
+        let pillH: CGFloat = 28
+        let pill = NSRect(x: bounds.maxX - 3.5, y: (bounds.height - pillH) / 2, width: 2.5, height: pillH)
+        let color = (hovered || dragging)
+            ? NSColor.controlAccentColor.withAlphaComponent(0.95)
+            : NSColor(white: 1, alpha: 0.24)
+        color.setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 1.25, yRadius: 1.25).fill()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        startX = event.locationInWindow.x
+        dragging = true
+        onDrag?(0, false)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onDrag?(event.locationInWindow.x - startX, false)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragging = false
+        onDrag?(event.locationInWindow.x - startX, true)
     }
 }
