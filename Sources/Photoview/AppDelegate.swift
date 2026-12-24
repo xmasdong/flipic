@@ -422,6 +422,123 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--poster-shot"), i + 2 < CommandLine.arguments.count {
+            let outDir = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+            let folder = URL(fileURLWithPath: CommandLine.arguments[i + 2])
+            buildMenu()
+            #if FLIPIC_PRO
+            License.install()
+            if !License.isUnlocked { License.debugSetTrialStart(daysAgo: 1) }
+            #endif
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            let urls = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.pathExtension.lowercased() == "jpg" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            let savedVert = CollageTrayDockView.isVerticalPref
+            CollageTrayDockView.isVerticalPref = false
+            let wc = CollageWindowController.shared
+            wc.present(photoURLs: urls, initialCanvasURLs: [])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                guard let win = wc.window else { NSApp.terminate(nil); return }
+                win.setContentSize(NSSize(width: 1420, height: 880))
+                wc.switchMode(to: .freeform)
+                wc.chooseSolid("#F6F1E7")
+
+                // 1. 半透明暖色矩形底块
+                wc.addShapeToCanvas(kind: .rectangle, hollow: false)
+                let rectIdx = wc.state.freeformItems.count - 1
+                var s = wc.state
+                s.freeformItems[rectIdx].frame = CGRect(x: 0.08, y: 0.28, width: 0.56, height: 0.52)
+                s.freeformItems[rectIdx].shapeLayer?.fillHex = "#D9B99B"
+                s.freeformItems[rectIdx].opacity = 0.28
+                s.freeformItems[rectIdx].cornerRadius = 18
+                wc.commitState(s, actionName: "test rect")
+
+                // 2. 拱门形状 -> 直接拖入第一张照片成为拱门相框！
+                wc.addShapeToCanvas(kind: .arch, hollow: false)
+                let archIdx = wc.state.freeformItems.count - 1
+                s = wc.state
+                s.freeformItems[archIdx].frame = CGRect(x: 0.12, y: 0.26, width: 0.48, height: 0.50)
+                s.freeformItems[archIdx].shadowEnabled = true
+                wc.commitState(s, actionName: "test arch")
+                if let u0 = urls.first { wc.placePhotosOnCanvas([u0], replaceIndex: archIdx, insertIndex: nil) }
+
+                // 3. 椭圆形状 -> 拖入第二张照片成为圆形相框 + 白色描边
+                wc.addShapeToCanvas(kind: .ellipse, hollow: false)
+                let ovalIdx = wc.state.freeformItems.count - 1
+                s = wc.state
+                s.freeformItems[ovalIdx].frame = CGRect(x: 0.54, y: 0.44, width: 0.34, height: 0.255)
+                s.freeformItems[ovalIdx].shapeLayer?.strokeWidth = 6
+                s.freeformItems[ovalIdx].shapeLayer?.strokeHex = "#FFFFFF"
+                s.freeformItems[ovalIdx].shadowEnabled = true
+                wc.commitState(s, actionName: "test oval")
+                if urls.count > 1 { wc.placePhotosOnCanvas([urls[1]], replaceIndex: ovalIdx, insertIndex: nil) }
+
+                // 4. 装饰空心细线框（无填充）+ 装饰虚线
+                wc.addShapeToCanvas(kind: .rectangle, hollow: true)
+                let hollowIdx = wc.state.freeformItems.count - 1
+                s = wc.state
+                s.freeformItems[hollowIdx].frame = CGRect(x: 0.05, y: 0.04, width: 0.90, height: 0.92)
+                s.freeformItems[hollowIdx].shapeLayer?.strokeWidth = 3
+                s.freeformItems[hollowIdx].shapeLayer?.strokeHex = "#8C7A6B"
+                s.freeformItems[hollowIdx].opacity = 0.65
+                wc.commitState(s, actionName: "test hollow")
+
+                // 5. 杂志标题预设 + 相机 EXIF 参数条预设
+                wc.addPosterPreset(.magazineTitle)
+                wc.addPosterPreset(.cameraExifBar)
+
+                // 选中装饰空心框拍第 1 张（展示右侧形状检查器 + 左侧形状/海报字组栏）
+                let hollowID = wc.state.freeformItems[hollowIdx].id
+                let archID = wc.state.freeformItems[archIdx].id
+                let exifID = wc.state.freeformItems.last!.id
+
+                wc.selectFreeformItems(ids: [hollowID])
+                win.layoutIfNeeded()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("01-shape-inspector.png"))
+                    // 选中拱门照片拍第 2 张（展示右侧相框形状切换 + 移除照片还原形状）
+                    wc.selectFreeformItems(ids: [archID])
+                    win.layoutIfNeeded()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("02-photo-mask-inspector.png"))
+                        // 选中 EXIF 参数条文字拍第 3 张（展示右侧海报文字升级编辑器）
+                        wc.selectFreeformItems(ids: [exifID])
+                        win.layoutIfNeeded()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            CollageSelfTest.snapshotWindow(win, to: outDir.appendingPathComponent("03-text-poster-inspector.png"))
+                            // 导出高清成图检验 1:1 渲染
+                            if let cg = CollageRenderer.renderFinalCGImage(state: wc.state, highResScale: 0.5, allowMissingFallback: true) {
+                                let rep = NSBitmapImageRep(cgImage: cg)
+                                if let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.92]) {
+                                    try? jpg.write(to: outDir.appendingPathComponent("04-exported-poster.jpg"))
+                                }
+                            }
+                            // 检验「存为模板 / 导出 .flipiclayout」：纯装饰形状与文字原样保留，异形照片变异形虚线占位框（拱门 1 + 椭圆 2）
+                            let build = CollageTemplateMaker.make(from: wc.pages.project)
+                            let tplFile = CollageTemplateFile(name: "PosterTest", created: Date(), project: build.project, assets: [:], thumbnail: nil)
+                            let roundTripOK: Bool = (try? CollageTemplateFile.decode(tplFile.encoded())) != nil
+                            let tplState = build.preview.pages[0].state
+                            if let cg = CollageRenderer.renderFinalCGImage(state: tplState, highResScale: 0.5, allowMissingFallback: true, showPlaceholders: true) {
+                                let rep = NSBitmapImageRep(cgImage: cg)
+                                if let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.92]) {
+                                    try? jpg.write(to: outDir.appendingPathComponent("05-template-placeholders.jpg"))
+                                }
+                            }
+                            let shapeOnlyCount = tplState.freeformItems.filter(\.isShapeOnly).count
+                            let placeholderCount = tplState.freeformItems.filter(\.isPlaceholder).count
+                            let textCount = tplState.freeformItems.filter { $0.textLayer != nil }.count
+                            NSLog("POSTERTPL roundTripOK=%@ frames=%d placeholders=%d shapes=%d texts=%d",
+                                  roundTripOK ? "YES" : "NO", build.frameCount, placeholderCount, shapeOnlyCount, textCount)
+                            CollageTrayDockView.isVerticalPref = savedVert
+                            NSApp.terminate(nil)
+                            exit(0)
+                        }
+                    }
+                }
+            }
+            return
+        }
         #endif
         if let i = CommandLine.arguments.firstIndex(of: "--settingstabtest"), i + 1 < CommandLine.arguments.count {
             buildMenu()

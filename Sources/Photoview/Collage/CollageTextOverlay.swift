@@ -19,6 +19,7 @@ enum CollageRichText {
         paragraph.alignment = layer.alignment == 1 ? .center : (layer.alignment == 2 ? .right : .left)
         paragraph.paragraphSpacing = layer.paragraphSpacing * scale
         paragraph.firstLineHeadIndent = layer.firstLineIndent * scale
+        if layer.lineHeightMultiple > 0.01 { paragraph.lineHeightMultiple = layer.lineHeightMultiple }
         if clipLines { paragraph.lineBreakMode = .byClipping }
         let whole = layer.text as NSString
         let result = NSMutableAttributedString()
@@ -33,6 +34,7 @@ enum CollageRichText {
                 fontKey: style.fontName, sizeKey: NSNumber(value: Double(style.fontSize)),
                 colorKey: style.colorHex.uppercased(), trackingKey: NSNumber(value: Double(style.tracking))
             ]
+            if layer.underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
             if vertical { attrs[.verticalGlyphForm] = 1 }
             result.append(NSAttributedString(string: whole.substring(with: NSRange(location: cursor, length: length)),
                                              attributes: attrs))

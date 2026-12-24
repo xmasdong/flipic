@@ -197,14 +197,8 @@ extension CollageTextLayer {
         return (CGSize(width: width, height: height), pieces)
     }
 
-    func drawVertical(in ctx: CGContext, rect: CGRect) {
+    func drawVerticalContent(in ctx: CGContext) {
         let layout = verticalLayout()
-        let natural = layout.size
-        let scale = min(rect.width / natural.width, rect.height / natural.height)
-        guard scale > 0 else { return }
-        ctx.saveGState()
-        ctx.translateBy(x: rect.midX - natural.width * scale / 2, y: rect.midY - natural.height * scale / 2)
-        ctx.scaleBy(x: scale, y: scale)
         let oldMatrix = ctx.textMatrix
         ctx.textMatrix = .identity
         for piece in layout.pieces {
@@ -242,6 +236,17 @@ extension CollageTextLayer {
             ctx.restoreGState()
         }
         ctx.textMatrix = oldMatrix
+    }
+
+    func drawVertical(in ctx: CGContext, rect: CGRect) {
+        let layout = verticalLayout()
+        let natural = layout.size
+        let scale = min(rect.width / natural.width, rect.height / natural.height)
+        guard scale > 0 else { return }
+        ctx.saveGState()
+        ctx.translateBy(x: rect.midX - natural.width * scale / 2, y: rect.midY - natural.height * scale / 2)
+        ctx.scaleBy(x: scale, y: scale)
+        drawVerticalContent(in: ctx)
         ctx.restoreGState()
     }
 
@@ -356,14 +361,8 @@ extension CollageTextLayer {
         return (glyphs, CGSize(width: ceil(maxX - minX + 2 * margin), height: ceil(maxY - minY + 2 * margin)))
     }
 
-    func drawArc(in ctx: CGContext, rect: CGRect) {
+    func drawArcContent(in ctx: CGContext) {
         let layout = arcLayout()
-        let natural = layout.size
-        let scale = min(rect.width / natural.width, rect.height / natural.height)
-        guard scale > 0 else { return }
-        ctx.saveGState()
-        ctx.translateBy(x: rect.midX - natural.width * scale / 2, y: rect.midY - natural.height * scale / 2)
-        ctx.scaleBy(x: scale, y: scale)
         let oldMatrix = ctx.textMatrix
         ctx.textMatrix = .identity
         for g in layout.glyphs {
@@ -376,6 +375,17 @@ extension CollageTextLayer {
             ctx.restoreGState()
         }
         ctx.textMatrix = oldMatrix
+    }
+
+    func drawArc(in ctx: CGContext, rect: CGRect) {
+        let layout = arcLayout()
+        let natural = layout.size
+        let scale = min(rect.width / natural.width, rect.height / natural.height)
+        guard scale > 0 else { return }
+        ctx.saveGState()
+        ctx.translateBy(x: rect.midX - natural.width * scale / 2, y: rect.midY - natural.height * scale / 2)
+        ctx.scaleBy(x: scale, y: scale)
+        drawArcContent(in: ctx)
         ctx.restoreGState()
     }
 }
@@ -394,7 +404,7 @@ extension CollageTextReflow {
         let height = max(minHeight, fromTop ? startFrame.height - dy : startFrame.height + dy)
         var next = layer
         next.autoWidth = false
-        next.columnHeight = max(layer.maxFontSize * 0.8, height * canvasPx.height / scale)
+        next.columnHeight = max(layer.maxFontSize * 0.8, height * canvasPx.height / scale - layer.effectiveBackdropPadY * 2)
         let nat = next.naturalSize
         let width = scale * nat.width / canvasPx.width
         let y = fromTop ? startFrame.maxY - height : startFrame.minY

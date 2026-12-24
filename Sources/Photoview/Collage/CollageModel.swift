@@ -372,6 +372,7 @@ struct CollageItem: Equatable, Codable, Identifiable {
     var opacity: CGFloat?
     var monochrome: Bool?
     var textLayer: CollageTextLayer?
+    var shapeLayer: CollageShapeLayer?
     var strokePreset: CollageStrokePreset = .none
     var strokeColorHex: String = CollageStrokeColor.black.rawValue
     /// 真实 1× 导出画布圆角像素（0...120 px，界面显示与实际导出 1:1 一致！）
@@ -1206,7 +1207,7 @@ struct CollageOutputEntry: Equatable, Identifiable, Codable {
     // 外接盘未挂载时仍能拖回完整的成品图，不以缺失的组员覆盖成品。
     var availableGroup: CollageReusableGroupPayload? {
         guard let reusableGroup, reusableGroup.items.allSatisfy({
-            $0.textLayer != nil || FileManager.default.isReadableFile(atPath: $0.url.path)
+            $0.textLayer != nil || $0.isShapeOnly || FileManager.default.isReadableFile(atPath: $0.url.path)
         }) else { return nil }
         return reusableGroup
     }

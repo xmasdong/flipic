@@ -27,6 +27,26 @@ struct CollageTextLayer: Equatable, Codable {
     var columnHeight: CGFloat = 1600
     /// 弧形弯曲度 -100...100（百分比）。0 = 直排；正值向上拱，负值向下弯；100 = 绕满一圈。竖排时无效。
     var arc: CGFloat = 0
+    /// 行距倍率（0 表示默认 1.0×；设置后范围 0.8...2.5）。
+    var lineHeightMultiple: CGFloat = 0
+    /// 全部大写显示（不改动原始文字，关闭可还原大小写）。
+    var uppercase: Bool = false
+    /// 下划线。
+    var underline: Bool = false
+    /// 字形柔光投影（让浅色文字在亮部照片上依然清晰）。
+    var textShadow: Bool = false
+    /// 字形描边粗细（0 = 无描边，范围 0...12）。
+    var textStrokeWidth: CGFloat = 0
+    /// 字形描边颜色（#RRGGBB）。
+    var textStrokeHex: String = "#000000"
+    /// 文字底框 / 色块背景颜色（nil 表示无底框）。
+    var backdropHex: String? = nil
+    /// 文字底框不透明度（0.05...1.0）。
+    var backdropOpacity: CGFloat = 0.72
+    /// 文字底框内边距（输出像素）。
+    var backdropPadding: CGFloat = 28
+    /// 文字底框圆角（输出像素）。
+    var backdropCornerRadius: CGFloat = 16
 
     /// 相对基础样式的覆盖。nil = 沿用基础样式。
     struct Run: Equatable, Codable {
@@ -56,6 +76,8 @@ struct CollageTextLayer: Equatable, Codable {
     enum CodingKeys: String, CodingKey {
         case text, fontName, fontSize, colorHex, paragraphSpacing, firstLineIndent, alignment, lineWidth
         case tracking, autoWidth, runs, vertical, columnHeight, arc
+        case lineHeightMultiple, uppercase, underline, textShadow, textStrokeWidth, textStrokeHex
+        case backdropHex, backdropOpacity, backdropPadding, backdropCornerRadius
     }
 
     // MARK: 样式查询与修改
@@ -187,6 +209,9 @@ struct CollageTextLayer: Equatable, Codable {
         paragraph.alignment = align == 1 ? .center : (align == 2 ? .right : .left)
         paragraph.paragraphSpacing = paragraphSpacing
         paragraph.firstLineHeadIndent = firstLineIndent
+        if lineHeightMultiple > 0.01 {
+            paragraph.lineHeightMultiple = lineHeightMultiple
+        }
         let whole = text as NSString
         let result = NSMutableAttributedString()
         var cursor = 0
@@ -198,13 +223,23 @@ struct CollageTextLayer: Equatable, Codable {
                 .font: font, .foregroundColor: CollageColorHex.color(style.colorHex), .paragraphStyle: paragraph
             ]
             if style.tracking != 0 { attrs[.kern] = style.tracking }
-            result.append(NSAttributedString(string: whole.substring(with: NSRange(location: cursor, length: length)), attributes: attrs))
+            if underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+            if textStrokeWidth > 0.05 {
+                attrs[.strokeWidth] = -textStrokeWidth
+                attrs[.strokeColor] = CollageColorHex.color(textStrokeHex)
+            }
+            let raw = whole.substring(with: NSRange(location: cursor, length: length))
+            let rendered = uppercase ? raw.uppercased() : raw
+            result.append(NSAttributedString(string: rendered, attributes: attrs))
             cursor += length
         }
         for (length, style) in resolvedRuns { append(length, style) }
         if cursor < whole.length { append(whole.length - cursor, baseStyle) }
         return result
     }
+
+    var effectiveBackdropPadX: CGFloat { backdropHex != nil ? max(0, backdropPadding) : 0 }
+    var effectiveBackdropPadY: CGFloat { backdropHex != nil ? max(0, backdropPadding * 0.62) : 0 }
 
     private func typesetter(alignmentOverride: Int? = nil) -> CTFramesetter {
         CTFramesetterCreateWithAttributedString(attributedString(alignmentOverride: alignmentOverride))
@@ -228,26 +263,65 @@ struct CollageTextLayer: Equatable, Codable {
     }
 
     var naturalSize: CGSize {
-        if isArc { return arcLayout().size }
-        if vertical { return verticalLayout().size }
-        return size(typesetter())
+        let core: CGSize
+        if isArc { core = arcLayout().size }
+        else if vertical { core = verticalLayout().size }
+        else { core = size(typesetter()) }
+        return CGSize(width: core.width + effectiveBackdropPadX * 2,
+                      height: core.height + effectiveBackdropPadY * 2)
     }
 
     func draw(in ctx: CGContext, rect: CGRect) {
-        if isArc { drawArc(in: ctx, rect: rect); return }
-        if vertical { drawVertical(in: ctx, rect: rect); return }
-        let setter = typesetter()
-        let natural = size(setter)
-        let scale = min(rect.width / natural.width, rect.height / natural.height)
+        let padX = effectiveBackdropPadX
+        let padY = effectiveBackdropPadY
+        let setter: CTFramesetter? = (!isArc && !vertical) ? typesetter() : nil
+        let coreSize: CGSize = {
+            if isArc { return arcLayout().size }
+            if vertical { return verticalLayout().size }
+            return size(setter!)
+        }()
+        let natural = CGSize(width: coreSize.width + padX * 2, height: coreSize.height + padY * 2)
+        let scale = min(rect.width / max(1, natural.width), rect.height / max(1, natural.height))
         guard scale > 0 else { return }
+
         ctx.saveGState()
         ctx.translateBy(x: rect.midX - natural.width * scale / 2, y: rect.midY - natural.height * scale / 2)
         ctx.scaleBy(x: scale, y: scale)
-        let oldMatrix = ctx.textMatrix
-        ctx.textMatrix = .identity
-        let path = CGPath(rect: CGRect(origin: .zero, size: natural), transform: nil)
-        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), path, nil), ctx)
-        ctx.textMatrix = oldMatrix
+
+        if let bgHex = backdropHex {
+            let bgRect = CGRect(origin: .zero, size: natural)
+            let cr = max(0, min(min(natural.width, natural.height) * 0.5, backdropCornerRadius))
+            let bgPath = CGPath(roundedRect: bgRect, cornerWidth: cr, cornerHeight: cr, transform: nil)
+            let bgColor = CollageColorHex.color(bgHex).withAlphaComponent(max(0.05, min(1, backdropOpacity)))
+            ctx.saveGState()
+            ctx.addPath(bgPath)
+            ctx.setFillColor(bgColor.cgColor)
+            ctx.fillPath()
+            ctx.restoreGState()
+        }
+
+        ctx.saveGState()
+        ctx.translateBy(x: padX, y: padY)
+        if textShadow {
+            let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+            let blur = max(4, maxFontSize * 0.16)
+            let offsetY = -max(2, maxFontSize * 0.06)
+            ctx.setShadow(offset: CGSize(width: 0, height: offsetY),
+                          blur: blur,
+                          color: CGColor(colorSpace: cs, components: [0, 0, 0, 0.45])!)
+        }
+        if isArc {
+            drawArcContent(in: ctx)
+        } else if vertical {
+            drawVerticalContent(in: ctx)
+        } else if let setter {
+            let oldMatrix = ctx.textMatrix
+            ctx.textMatrix = .identity
+            let path = CGPath(rect: CGRect(origin: .zero, size: coreSize), transform: nil)
+            CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), path, nil), ctx)
+            ctx.textMatrix = oldMatrix
+        }
+        ctx.restoreGState()
         ctx.restoreGState()
     }
 
@@ -278,6 +352,16 @@ extension CollageTextLayer {
         vertical = try c.decodeIfPresent(Bool.self, forKey: .vertical) ?? false
         columnHeight = try c.decodeIfPresent(CGFloat.self, forKey: .columnHeight) ?? defaults.columnHeight
         arc = try c.decodeIfPresent(CGFloat.self, forKey: .arc) ?? 0
+        lineHeightMultiple = try c.decodeIfPresent(CGFloat.self, forKey: .lineHeightMultiple) ?? 0
+        uppercase = try c.decodeIfPresent(Bool.self, forKey: .uppercase) ?? false
+        underline = try c.decodeIfPresent(Bool.self, forKey: .underline) ?? false
+        textShadow = try c.decodeIfPresent(Bool.self, forKey: .textShadow) ?? false
+        textStrokeWidth = try c.decodeIfPresent(CGFloat.self, forKey: .textStrokeWidth) ?? 0
+        textStrokeHex = try c.decodeIfPresent(String.self, forKey: .textStrokeHex) ?? defaults.textStrokeHex
+        backdropHex = try c.decodeIfPresent(String.self, forKey: .backdropHex)
+        backdropOpacity = try c.decodeIfPresent(CGFloat.self, forKey: .backdropOpacity) ?? defaults.backdropOpacity
+        backdropPadding = try c.decodeIfPresent(CGFloat.self, forKey: .backdropPadding) ?? defaults.backdropPadding
+        backdropCornerRadius = try c.decodeIfPresent(CGFloat.self, forKey: .backdropCornerRadius) ?? defaults.backdropCornerRadius
     }
 
     func encode(to encoder: Encoder) throws {
@@ -295,6 +379,20 @@ extension CollageTextLayer {
         try c.encodeIfPresent(runs, forKey: .runs)
         if vertical { try c.encode(vertical, forKey: .vertical); try c.encode(columnHeight, forKey: .columnHeight) }
         if arc != 0 { try c.encode(arc, forKey: .arc) }
+        if lineHeightMultiple > 0.01 { try c.encode(lineHeightMultiple, forKey: .lineHeightMultiple) }
+        if uppercase { try c.encode(uppercase, forKey: .uppercase) }
+        if underline { try c.encode(underline, forKey: .underline) }
+        if textShadow { try c.encode(textShadow, forKey: .textShadow) }
+        if textStrokeWidth > 0.05 {
+            try c.encode(textStrokeWidth, forKey: .textStrokeWidth)
+            try c.encode(textStrokeHex, forKey: .textStrokeHex)
+        }
+        if let backdropHex {
+            try c.encode(backdropHex, forKey: .backdropHex)
+            try c.encode(backdropOpacity, forKey: .backdropOpacity)
+            try c.encode(backdropPadding, forKey: .backdropPadding)
+            try c.encode(backdropCornerRadius, forKey: .backdropCornerRadius)
+        }
     }
 }
 
@@ -312,7 +410,7 @@ enum CollageTextReflow {
         let width = max(minWidth, fromLeft ? startFrame.width - dx : startFrame.width + dx)
         var next = layer
         next.autoWidth = false
-        next.lineWidth = max(layer.maxFontSize * 0.8, width * canvasPx.width / scale)
+        next.lineWidth = max(layer.maxFontSize * 0.8, width * canvasPx.width / scale - layer.effectiveBackdropPadX * 2)
         let nat = next.naturalSize
         let height = scale * nat.height / canvasPx.height
         let x = fromLeft ? startFrame.maxX - width : startFrame.minX

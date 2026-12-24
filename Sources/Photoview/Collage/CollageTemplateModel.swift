@@ -108,7 +108,10 @@ enum CollageTemplateMaker {
             state.stripItems = []
         case .freeform:
             state.freeformItems = state.freeformItems.map { item in
-                if item.textLayer != nil || item.masterSourceID != nil { kept.insert(item.sourceSlotID); return item }
+                if item.textLayer != nil || item.isShapeOnly || item.masterSourceID != nil {
+                    if item.isPhotoItem { kept.insert(item.sourceSlotID) }
+                    return item
+                }
                 return placeholder(from: item)
             }
             let frames = state.freeformItems.map(\.frame)
@@ -172,7 +175,7 @@ enum CollageTemplateMaker {
     static func mapAssets(in state: inout CollageDocumentState, _ transform: (URL) -> URL) {
         if case .image(let url) = state.background { state.background = .image(transform(url)) }
         func fix(_ item: inout CollageItem) {
-            guard item.textLayer == nil, !item.isPlaceholder else { return }
+            guard item.isPhotoItem else { return }
             item.url = transform(item.url)
         }
         for i in state.templateItems.indices where state.templateItems[i] != nil { fix(&state.templateItems[i]!) }
@@ -187,7 +190,7 @@ enum CollageTemplateMaker {
         for s in project.allStates {
             if case .image(let url) = s.background { paths.insert(url.path) }
             let items = s.templateItems.compactMap { $0 } + s.freeformItems + s.stripItems
-            for item in items where item.textLayer == nil && item.url.isFileURL && !item.isPlaceholder { paths.insert(item.url.path) }
+            for item in items where item.isPhotoItem && item.url.isFileURL { paths.insert(item.url.path) }
             for slot in s.photoSlots { paths.insert(slot.url.path) }
         }
         return paths

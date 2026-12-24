@@ -461,9 +461,31 @@ final class CollageCanvasView: NSView {
     }
 
     /// 点是否落在第 i 项真实（旋转后）的相框里。
-    private func itemContains(_ i: Int, rect r: CGRect, point pt: CGPoint) -> Bool {
+    private func itemContains(_ i: Int, rect r: CGRect, point pt: CGPoint, allowHollowInterior: Bool = false) -> Bool {
         guard state.mode == .freeform, i < state.freeformItems.count else { return r.contains(pt) }
-        return r.contains(CollageItem.unrotated(pt, aroundCenterOf: r, degrees: state.freeformItems[i].rotationDegrees))
+        let item = state.freeformItems[i]
+        let local = CollageItem.unrotated(pt, aroundCenterOf: r, degrees: item.rotationDegrees)
+        if let shape = item.shapeLayer, item.isShapeOnly {
+            let canvasW = max(1, canvasRectInView.width)
+            let exportW = max(1, CollageRenderer.canvasPixelSize(for: state).width)
+            let pxScale = canvasW / exportW
+            let strokePx = shape.strokeWidth * pxScale
+            if shape.kind == .line {
+                let tol = max(10, strokePx * 0.5 + 8)
+                return local.x >= r.minX - 6 && local.x <= r.maxX + 6 && abs(local.y - r.midY) <= tol
+            }
+            if shape.fillHex == nil && !allowHollowInterior {
+                // 空心框只在边框附近命中，内部空白穿透到下层照片（避免大外框挡住里面的照片）
+                let bandW = max(18, strokePx + 12)
+                guard r.insetBy(dx: -bandW, dy: -bandW).contains(local) else { return false }
+                let cornerR = max(0, min(min(r.width, r.height) * 0.48, item.cornerRadius * pxScale))
+                let path = shape.kind.cgPath(in: r, cornerRadius: cornerR)
+                let band = path.copy(strokingWithWidth: bandW, lineCap: .round, lineJoin: .round, miterLimit: 4)
+                let cgPt = CGPoint(x: local.x, y: r.minY + r.maxY - local.y)
+                return band.contains(cgPt)
+            }
+        }
+        return r.contains(local)
     }
 
     /// 旋转手柄在选框上方；上方没有空间时放到下方。vr、返回值都是视图坐标。
@@ -570,20 +592,20 @@ final class CollageCanvasView: NSView {
         return whole
     }
 
-    private func hitTestItemIndex(atCanvasPt pt: CGPoint, includeLocked: Bool = false) -> Int? {
+    private func hitTestItemIndex(atCanvasPt pt: CGPoint, includeLocked: Bool = false, allowHollowInterior: Bool = false) -> Int? {
         let rects = currentItemRectsInCanvas()
         if state.mode == .freeform {
             // 若在组合编辑态内，优先命中该组合内部成员
             if let egid = editingGroupID {
                 let tree = state.groupSubtree(egid)
                 for i in stride(from: rects.count - 1, through: 0, by: -1) {
-                    if state.freeformItems[i].groupID.map(tree.contains) == true && (includeLocked || !state.freeformItems[i].isLocked) && itemContains(i, rect: rects[i], point: pt) {
+                    if state.freeformItems[i].groupID.map(tree.contains) == true && (includeLocked || !state.freeformItems[i].isLocked) && itemContains(i, rect: rects[i], point: pt, allowHollowInterior: allowHollowInterior) {
                         return i
                     }
                 }
             }
             for i in stride(from: rects.count - 1, through: 0, by: -1) {
-                if (includeLocked || !state.freeformItems[i].isLocked) && itemContains(i, rect: rects[i], point: pt) { return i }
+                if (includeLocked || !state.freeformItems[i].isLocked) && itemContains(i, rect: rects[i], point: pt, allowHollowInterior: allowHollowInterior) { return i }
             }
             return nil
         }
@@ -895,7 +917,7 @@ final class CollageCanvasView: NSView {
             let selIndices = freeformSelectedIndices
             if selIndices.count == 1, let sel = selIndices.first, sel < itemRects.count {
                 let vr = canvasTopLeftToView(visualRects[sel])
-                let canCrop = state.freeformItems[sel].textLayer == nil && isOnPaper(state.freeformItems[sel])
+                let canCrop = state.freeformItems[sel].isPhotoItem && isOnPaper(state.freeformItems[sel])
                 strokeRotatedOutline(in: ctx, index: sel, itemRects: itemRects, color: NSColor.controlAccentColor.withAlphaComponent(0.55))
                 drawSelectionOverlay(in: ctx, viewRect: vr, hasPhoto: canCrop, isGroup: false, badge: nil)
             } else if selIndices.count > 1, let unionCanvas = selectedUnionCanvasRect() {
@@ -962,8 +984,11 @@ final class CollageCanvasView: NSView {
         // 外部/托盘拖放替换高亮
         if let dropIdx = dropHighlightIndex, dropIdx < itemRects.count {
             let vr = canvasTopLeftToView(itemRects[dropIdx])
+            let isShapeDrop = state.mode == .freeform && dropIdx < state.freeformItems.count && state.freeformItems[dropIdx].isShapeOnly
             drawDropBadgeOverlay(in: ctx, viewRect: vr,
-                                 label: L10n.t("collage.drop.replace", "松开替换照片"),
+                                 label: isShapeDrop
+                                    ? L10n.t("collage.drop.fillShape", "松开填入形状")
+                                    : L10n.t("collage.drop.replace", "松开替换照片"),
                                  color: NSColor.controlAccentColor)
         } else if let insIdx = dropInsertIndex ?? hoverStripInsert, state.mode == .strip {
             drawStripInsertLine(in: ctx, insertIndex: insIdx, itemRects: itemRects, canvasRect: cr)
@@ -1378,7 +1403,7 @@ final class CollageCanvasView: NSView {
         let rects = currentItemRectsInCanvas()
         if let sel = selectedIndex, sel < rects.count {
             let r = rects[sel]
-            let canCrop = state.mode == .template || (state.mode == .strip && isEditingContent) || (state.mode == .freeform && state.freeformItems[sel].textLayer == nil &&
+            let canCrop = state.mode == .template || (state.mode == .strip && isEditingContent) || (state.mode == .freeform && state.freeformItems[sel].isPhotoItem &&
                 (isEditingContent || isOnPaper(state.freeformItems[sel])))
             if canCrop, isEditingContent || isInsideContentGrabber(canvasPt: cpt, frameRect: r) {
                 NSCursor.openHand.set()
@@ -1530,6 +1555,8 @@ final class CollageCanvasView: NSView {
                     if item.textLayer != nil {
                         isEditingContent = false
                         delegate?.canvasEditText(item.id)
+                    } else if item.isShapeOnly {
+                        isEditingContent = false
                     } else {
                         isEditingContent.toggle()
                     }
@@ -1601,7 +1628,7 @@ final class CollageCanvasView: NSView {
 
             // 单选且处于框内构图态 / ⌥ 按下 / 点击中心甜甜圈 → 平移框内照片！
             // 拖纸外照片时中心也能抓住，⌥ 或双击仍可调整框内构图。
-            if !toggleSelection, item.textLayer == nil, selIndices.count == 1, let only = selIndices.first,
+            if !toggleSelection, item.isPhotoItem, selIndices.count == 1, let only = selIndices.first,
                (isEditingContent || optDown || (isOnPaper(item) && isInsideContentGrabber(canvasPt: cpt, frameRect: r))) {
                 let targetItem = state.freeformItems[only]
                 let imgSize = CGSize(width: max(1, targetItem.imageAspect * 1000), height: 1000)
@@ -2070,7 +2097,7 @@ final class CollageCanvasView: NSView {
             next.templateItems[idx] = item
         } else if state.mode == .strip, next.stripItems.indices.contains(idx) {
             next.stripItems[idx].contentScale = CollageCropMath.clampScale(next.stripItems[idx].contentScale * factor)
-        } else if state.mode == .freeform, idx < next.freeformItems.count, next.freeformItems[idx].textLayer == nil {
+        } else if state.mode == .freeform, idx < next.freeformItems.count, next.freeformItems[idx].isPhotoItem {
             next.freeformItems[idx].contentScale = CollageCropMath.clampScale(next.freeformItems[idx].contentScale * factor)
         } else {
             super.scrollWheel(with: event)
@@ -2426,6 +2453,15 @@ final class CollageCanvasView: NSView {
                 delete.target = self; m.addItem(delete)
                 return m
             }
+            if sels.count == 1, state.freeformItems[hit].isShapeOnly {
+                if state.freeformItems[hit].canAcceptDroppedPhoto {
+                    let fill = NSMenuItem(title: L10n.t("collage.shape.fillPhoto", "填入照片…"), action: #selector(ctxReplace), keyEquivalent: "")
+                    fill.target = self; m.addItem(fill)
+                }
+                let delete = NSMenuItem(title: L10n.t("collage.btn.del", "删除"), action: #selector(ctxDelete), keyEquivalent: "")
+                delete.target = self; m.addItem(delete)
+                return m
+            }
             if sels.count > 1 {
                 if singleSelectedGroupID() != nil {
                     let enter = NSMenuItem(title: L10n.t("collage.ctx.enterGroup", "进入组合编辑"), action: #selector(ctxEnterGroup), keyEquivalent: "")
@@ -2451,7 +2487,7 @@ final class CollageCanvasView: NSView {
         let hasPhoto: Bool = {
             switch state.mode {
             case .template: return hit < state.templateItems.count && state.templateItems[hit] != nil
-            case .freeform: return hit < state.freeformItems.count
+            case .freeform: return hit < state.freeformItems.count && state.freeformItems[hit].isPhotoItem
             case .strip:    return hit < state.stripItems.count
             }
         }()
@@ -2827,8 +2863,9 @@ final class CollageCanvasView: NSView {
             } else {
                 dropInsertIndex = stripInsertIndex(forCanvasPt: cpt)
             }
-        } else if !isReusableGroup && payload.urls.count == 1, let hit = hitTestItemIndex(atCanvasPt: cpt),
-                  state.mode != .freeform || state.freeformItems[hit].textLayer == nil {
+        } else if !isReusableGroup && payload.urls.count == 1,
+                  let hit = hitTestItemIndex(atCanvasPt: cpt) ?? hitTestItemIndex(atCanvasPt: cpt, allowHollowInterior: true),
+                  state.mode != .freeform || state.freeformItems[hit].canAcceptDroppedPhoto {
             dropHighlightIndex = hit
         } else {
             dropHighlightCanvas = true

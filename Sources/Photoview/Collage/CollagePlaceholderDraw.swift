@@ -7,7 +7,8 @@ extension CollageRenderer {
                                 in ctx: CGContext, hint: Bool) {
         guard cgFrame.width > 2, cgFrame.height > 2 else { return }
         let cornerR = max(0, min(min(cgFrame.width, cgFrame.height) * 0.48, cornerRadius * pxScale))
-        let path = CGPath(roundedRect: cgFrame, cornerWidth: cornerR, cornerHeight: cornerR, transform: nil)
+        let shapeKind = item.shapeLayer?.kind ?? .rectangle
+        let path = shapeKind.cgPath(in: cgFrame, cornerRadius: cornerR)
         ctx.saveGState()
         if abs(item.rotationDegrees) > 0.05 {
             ctx.translateBy(x: cgFrame.midX, y: cgFrame.midY)

@@ -3,9 +3,9 @@
 STUDIO = {
     "zh": {
         "collage": (
-            "拼图工作台，几张照片排一页",
-            "在「工具 › 拼图工作台」里，选几张照片做成九宫格，或把一组横幅接成竖向长图。常规网格和横竖长图都免费。拼图自动保存在这台 Mac 上，下次从「最近在拼」接着改。",
-            "用 <strong>Pro 的底图自由拼</strong>做相册时，框选四张排成 2×2，底图和旁边的照片留在原位。双击组合就能单独换一张，也可以把整组存进成品盒，拖回来接着改。完整玩法见 <a href=\"/guides/mac-photo-collage-grid-freeform/\">Mac 拼图软件实测指南</a>。",
+            "拼图与海报工作台，几张照片排一页",
+            "在「工具 › 拼图工作台」里，选几张照片做成九宫格，或把一组横幅接成竖向长图。常规网格和横竖长图永久免费；照片盒支持放到底部或左侧竖排拉宽放大，拼图自动保存，下次从「最近在拼」接着改。",
+            "用 <strong>Pro 的底图自由拼</strong>做相册与海报时，内置矩形/椭圆/拱门/胶囊/星形/直线/空心框等 8 种矢量形状（拖入照片直接裁剪成异形相框），支持行距/投影/描边/底框文字与 4 套海报字组预设（含自动读 EXIF 相机参数条），整套版式还能一键导出成可复用的 <code>.flipiclayout</code> 模板。详情见 <a href=\"/features/#collage\">多图功能详解</a> 与 <a href=\"/guides/mac-photo-collage-grid-freeform/\">Mac 拼图指南</a>。",
             "拼图工作台的纸质底图上排着多张风景照，右侧可调选中组合的间距和描边",
         ),
         "exif": (
@@ -33,9 +33,9 @@ STUDIO = {
     },
     "en": {
         "collage": (
-            "Lay out an album page in Collage Studio",
-            "Open Tools › Collage Studio to arrange your picks in a grid or stitch a series of landscapes into a vertical strip. Standard grids and horizontal or vertical strips are free. Drafts save automatically on this Mac. Open Recent Collages to keep editing.",
-            "On the <strong>Pro Freeform Canvas</strong>, select four photos and arrange them in a 2×2 grid without moving the background or the other photos. Double-click the group to swap one shot, or save it to the Output Box and drag it back for another edit. See the <a href=\"/en/guides/mac-photo-collage-maker-grid-freeform/\">Mac Photo Collage Studio guide</a>.",
+            "Lay out an album page or poster in Collage Studio",
+            "Open Tools › Collage Studio to arrange picks in a grid or stitch landscapes into a vertical strip—standard grids and strips are free, with a Photo Box that docks bottom or resizable left.",
+            "On the <strong>Pro Freeform Canvas</strong>, add 8 vector shapes (arch, ellipse, capsule, star, line, hollow frames) and drop any photo inside to mask it, style poster text with line height, glyph shadow/outline, pill backdrops and auto-EXIF presets, and export reusable <code>.flipiclayout</code> templates. See the <a href=\"/en/features/#collage\">visual feature tour</a> or <a href=\"/en/guides/mac-photo-collage-maker-grid-freeform/\">Collage Studio guide</a>.",
             "Landscape photos on a paper backdrop in Collage Studio with spacing and border controls for the selection",
         ),
         "exif": (

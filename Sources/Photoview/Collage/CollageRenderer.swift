@@ -413,7 +413,7 @@ enum CollageRenderer {
         if case .image(let bgURL)? = background, !fm.fileExists(atPath: bgURL.path) {
             if seen.insert(bgURL.path).inserted { missing.append(bgURL) }
         }
-        for it in items where it.textLayer == nil && !it.isPlaceholder && !fm.fileExists(atPath: it.url.path) {
+        for it in items where it.isPhotoItem && !fm.fileExists(atPath: it.url.path) {
             if seen.insert(it.url.path).inserted { missing.append(it.url) }
         }
         return missing
@@ -519,16 +519,27 @@ enum CollageRenderer {
         }
         let cornerR = max(0, min(min(cgFrame.width, cgFrame.height) * 0.48,
                                  (overrideCornerRadius ?? item.cornerRadius) * pxScale))
+        let shapeKind = item.shapeLayer?.kind ?? .rectangle
         let strokePreset = overrideStroke ?? item.strokePreset
-        let strokeHex = overrideStrokeHex ?? item.strokeColorHex
-        let strokeW = strokePreset.exportPixels * pxScale
+        let hasCustomShapeStroke = item.shapeLayer != nil && (item.shapeLayer?.strokeWidth ?? 0) > 0.05
+        let strokeHex: String = {
+            if let overrideStrokeHex { return overrideStrokeHex }
+            if hasCustomShapeStroke, let s = item.shapeLayer { return s.strokeHex }
+            return item.strokeColorHex
+        }()
+        let strokeW: CGFloat = {
+            if let overrideStroke { return overrideStroke.exportPixels * pxScale }
+            if hasCustomShapeStroke, let s = item.shapeLayer { return s.strokeWidth * pxScale }
+            return strokePreset.exportPixels * pxScale
+        }()
+        let isDashed = item.shapeLayer?.dashed == true
 
         let viewEdge = max(cgFrame.width, cgFrame.height) * item.contentScale
         let neededMaxPx = forExport
             ? max(1600, min(6000, Int((viewEdge * 1.25).rounded())))
             : (viewEdge <= 95 ? 200 : (viewEdge < 190 ? 384 : 1200))
         let cgImg: CGImage? = {
-            if item.textLayer != nil { return nil }
+            if item.textLayer != nil || item.isShapeOnly { return nil }
             if !forExport { return preview(item, maxPixel: neededMaxPx) }
             let pixels = thumbnail ? min(512, max(96, Int(viewEdge * 1.5))) : neededMaxPx
             guard let cg = loadCGImage(url: item.url, maxPixel: pixels, useCache: thumbnail) else { return nil }
@@ -553,10 +564,29 @@ enum CollageRenderer {
                           color: CGColor(colorSpace: cs, components: [0, 0, 0, 0.24])!)
         }
         if needsGroup {
-            let pad = item.shadowEnabled ? 80 * pxScale : 1
+            let pad = item.shadowEnabled ? 80 * pxScale : max(2, strokeW)
             ctx.beginTransparencyLayer(in: cgFrame.insetBy(dx: -pad, dy: -pad), auxiliaryInfo: nil)
         }
-        let framePath = CGPath(roundedRect: cgFrame, cornerWidth: cornerR, cornerHeight: cornerR, transform: nil)
+
+        // 直线矢量形状：直接沿水平中线绘制，支持粗细、颜色、虚线与旋转
+        if shapeKind == .line {
+            let lineW = max(1, (item.shapeLayer?.strokeWidth ?? 4) * pxScale)
+            let lineHex = item.shapeLayer?.strokeHex ?? item.strokeColorHex
+            let linePath = shapeKind.cgPath(in: cgFrame, cornerRadius: 0)
+            ctx.saveGState()
+            ctx.addPath(linePath)
+            ctx.setStrokeColor(CollageColorHex.color(lineHex).cgColor)
+            ctx.setLineWidth(lineW)
+            ctx.setLineCap(.round)
+            if isDashed { ctx.setLineDash(phase: 0, lengths: [lineW * 3.0, lineW * 2.0]) }
+            ctx.strokePath()
+            ctx.restoreGState()
+            if needsGroup { ctx.endTransparencyLayer() }
+            ctx.restoreGState()
+            return
+        }
+
+        let framePath = shapeKind.cgPath(in: cgFrame, cornerRadius: cornerR)
 
         ctx.saveGState()
         ctx.addPath(framePath)
@@ -572,6 +602,11 @@ enum CollageRenderer {
                 ctx.restoreGState()
             } else {
                 layer.draw(in: ctx, rect: cgFrame)
+            }
+        } else if item.isShapeOnly {
+            if let fillHex = item.shapeLayer?.fillHex {
+                ctx.setFillColor(CollageColorHex.color(fillHex).cgColor)
+                ctx.fill(cgFrame)
             }
         } else if let img = cgImg {
             let turns = item.turnsNormalized
@@ -612,10 +647,12 @@ enum CollageRenderer {
             let inset = strokeW * 0.5
             let sr = cgFrame.insetBy(dx: inset, dy: inset)
             let cr = max(0, cornerR - inset)
-            let strokePath = CGPath(roundedRect: sr, cornerWidth: cr, cornerHeight: cr, transform: nil)
+            let strokePath = shapeKind.cgPath(in: sr, cornerRadius: cr)
             ctx.addPath(strokePath)
             ctx.setStrokeColor(CollageColorHex.color(strokeHex).cgColor)
             ctx.setLineWidth(strokeW)
+            ctx.setLineJoin(.round)
+            if isDashed { ctx.setLineDash(phase: 0, lengths: [strokeW * 3.0, strokeW * 2.0]) }
             ctx.strokePath()
             ctx.restoreGState()
         }

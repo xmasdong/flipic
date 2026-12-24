@@ -20,6 +20,18 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     private(set) var arcField: CollageNumericField?
     private weak var widthLabel: NSTextField?
     private(set) var trackingField: CollageNumericField?
+    private(set) var lineHeightField: CollageNumericField?
+    private let boldBtn = NSButton()
+    private let italicBtn = NSButton()
+    private let underlineBtn = NSButton()
+    private let uppercaseBtn = NSButton()
+    private let textShadowCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private(set) var textStrokeField: CollageNumericField?
+    private let textStrokeColor = NSColorWell()
+    private let backdropCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let backdropColor = NSColorWell()
+    private(set) var backdropOpacityField: CollageNumericField?
+    private(set) var backdropRadiusField: CollageNumericField?
     private let scopeLabel = NSTextField(labelWithString: "")
     private let recentBox = NSStackView()
     private let savedBox = NSStackView()
@@ -89,10 +101,11 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let labelFont = NSFont.systemFont(ofSize: 11.5)
         let sizeLabel = L10n.t("collage.edit.fontSize", "字号")
         let trackingLabel = L10n.t("collage.edit.tracking", "字间距")
+        let lineHeightLabel = L10n.t("collage.text.lineHeight", "行距")
         let spacingLabel = L10n.t("collage.edit.spacing", "段落间距")
         let indentLabel = L10n.t("collage.edit.indent", "首行缩进")
         // 对齐数值输入栏。长标签用掉单位右侧的空余空间，字体菜单仍保留完整宽度。
-        let longest = [sizeLabel, trackingLabel, spacingLabel, indentLabel].map {
+        let longest = [sizeLabel, trackingLabel, lineHeightLabel, spacingLabel, indentLabel].map {
             ceil(($0 as NSString).size(withAttributes: [.font: labelFont]).width) + 4
         }.max() ?? 86
         let numberLabelWidth = min(width - 102, max(86, longest))
@@ -129,6 +142,32 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         add(L10n.t("wm.f.font", "字体"), fontPicker)
         add(L10n.t("collage.text.face", "字形"), face)
 
+        // 快捷字形开关：B（粗体）/ I（斜体）/ U（下划线）/ AA（全大写）
+        func styleToggle(_ btn: NSButton, title: String, tip: String, font: NSFont, action: Selector) {
+            btn.title = title
+            btn.font = font
+            btn.bezelStyle = .rounded
+            btn.controlSize = .small
+            btn.setButtonType(.pushOnPushOff)
+            btn.target = self
+            btn.action = action
+            btn.toolTip = tip
+        }
+        styleToggle(boldBtn, title: "B", tip: L10n.t("collage.text.bold", "粗体"),
+                    font: .systemFont(ofSize: 11.5, weight: .bold), action: #selector(toggledBold))
+        styleToggle(italicBtn, title: "I", tip: L10n.t("collage.text.italic", "斜体"),
+                    font: NSFontManager.shared.convert(.systemFont(ofSize: 11.5), toHaveTrait: .italicFontMask),
+                    action: #selector(toggledItalic))
+        styleToggle(underlineBtn, title: "U", tip: L10n.t("collage.text.underline", "下划线"),
+                    font: .systemFont(ofSize: 11.5, weight: .medium), action: #selector(toggledUnderline))
+        styleToggle(uppercaseBtn, title: "AA", tip: L10n.t("collage.text.uppercase", "全部大写"),
+                    font: .systemFont(ofSize: 10.5, weight: .semibold), action: #selector(toggledUppercase))
+        let quickRow = NSStackView(views: [boldBtn, italicBtn, underlineBtn, uppercaseBtn])
+        quickRow.distribution = .fillEqually
+        quickRow.spacing = 4
+        quickRow.widthAnchor.constraint(equalToConstant: width - 92).isActive = true
+        add(L10n.t("collage.text.quickStyle", "样式"), quickRow)
+
         func number(_ name: String, _ field: NSTextField, _ v: CGFloat) {
             field.integerValue = Int(v)
             field.widthAnchor.constraint(equalToConstant: 74).isActive = true
@@ -144,6 +183,18 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         }
         trackingField = tracker
         add(trackingLabel, tracker, "px")
+
+        let lhInit = model.lineHeightMultiple > 0.01 ? model.lineHeightMultiple : 1.0
+        let lhControl = CollageNumericField(title: lineHeightLabel, value: lhInit, range: 0.8...2.5, unit: "×",
+                                            step: 0.05, decimals: 2, width: 74) { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            self.doc.lineHeightMultiple = abs(value - 1.0) < 0.01 ? 0 : value
+            self.commit(key: "~lineHeight")
+            if done { self.onBreakCoalescing?() }
+        }
+        lineHeightField = lhControl
+        add(lineHeightLabel, lhControl)
         number(spacingLabel, paragraph, model.paragraphSpacing)
         number(indentLabel, indent, model.firstLineIndent)
 
@@ -206,6 +257,78 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let colorRow = NSStackView(views: [color, hexField])
         colorRow.spacing = 6
         add(L10n.t("border.color", "颜色"), colorRow)
+
+        // 海报文字效果：字形投影、字形描边、文字底框
+        textShadowCheck.title = L10n.t("collage.text.shadow", "字形柔和投影")
+        textShadowCheck.font = labelFont
+        textShadowCheck.controlSize = .small
+        textShadowCheck.state = model.textShadow ? .on : .off
+        textShadowCheck.target = self
+        textShadowCheck.action = #selector(toggledTextShadow)
+        addArrangedSubview(textShadowCheck)
+
+        let strokeCtrl = CollageNumericField(title: L10n.t("collage.text.stroke", "字形描边"),
+                                             value: model.textStrokeWidth, range: 0...12, unit: "px",
+                                             step: 0.5, decimals: 1, width: 58) { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            self.doc.textStrokeWidth = value
+            self.commit(key: "~textStroke")
+            if done { self.onBreakCoalescing?() }
+        }
+        textStrokeField = strokeCtrl
+        textStrokeColor.color = CollageColorHex.color(model.textStrokeHex)
+        textStrokeColor.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        textStrokeColor.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        textStrokeColor.isContinuous = true
+        textStrokeColor.target = self
+        textStrokeColor.action = #selector(textStrokeColorChanged)
+        let strokeRow = NSStackView(views: [strokeCtrl, textStrokeColor])
+        strokeRow.alignment = .centerY
+        strokeRow.spacing = 6
+        add(L10n.t("collage.text.stroke", "字形描边"), strokeRow)
+
+        backdropCheck.title = L10n.t("collage.text.backdrop", "文字底框")
+        backdropCheck.font = labelFont
+        backdropCheck.controlSize = .small
+        backdropCheck.state = model.backdropHex != nil ? .on : .off
+        backdropCheck.target = self
+        backdropCheck.action = #selector(toggledBackdrop)
+        backdropColor.color = CollageColorHex.color(model.backdropHex ?? "#141414")
+        backdropColor.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        backdropColor.heightAnchor.constraint(equalToConstant: 20).isActive = true
+        backdropColor.isContinuous = true
+        backdropColor.target = self
+        backdropColor.action = #selector(backdropColorChanged)
+        let bdHeader = NSStackView(views: [backdropCheck, backdropColor])
+        bdHeader.alignment = .centerY
+        bdHeader.spacing = 6
+        addArrangedSubview(bdHeader)
+
+        let bdOpCtrl = CollageNumericField(title: L10n.t("collage.text.backdropOpacity", "底框透明"),
+                                           value: model.backdropOpacity * 100, range: 10...100, unit: "%",
+                                           step: 5, decimals: 0, width: 74) { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            if self.doc.backdropHex == nil { self.doc.backdropHex = CollageColorHex.hex(of: self.backdropColor.color) }
+            self.doc.backdropOpacity = max(0.05, min(1, value / 100))
+            self.commit(key: "~backdropOp")
+            if done { self.onBreakCoalescing?() }
+        }
+        backdropOpacityField = bdOpCtrl
+        let bdRadCtrl = CollageNumericField(title: L10n.t("collage.text.backdropRadius", "底框圆角"),
+                                            value: model.backdropCornerRadius, range: 0...120, unit: "px",
+                                            step: 2, decimals: 0, width: 74) { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            if self.doc.backdropHex == nil { self.doc.backdropHex = CollageColorHex.hex(of: self.backdropColor.color) }
+            self.doc.backdropCornerRadius = value
+            self.commit(key: "~backdropRad")
+            if done { self.onBreakCoalescing?() }
+        }
+        backdropRadiusField = bdRadCtrl
+        add(L10n.t("collage.text.backdropOpacity", "底框透明"), bdOpCtrl)
+        add(L10n.t("collage.text.backdropRadius", "底框圆角"), bdRadCtrl)
 
         let more = NSButton(title: L10n.t("collage.color.more", "更多颜色…"), target: self, action: #selector(openColorPanel))
         more.controlSize = .small
@@ -345,6 +468,76 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         commit(key: "!align-" + UUID().uuidString)
     }
 
+    private func toggleFontTrait(_ trait: NSFontTraitMask, key: String) {
+        let cur = currentStyle
+        let base = NSFont(name: cur.fontName, size: cur.fontSize) ?? NSFont.systemFont(ofSize: cur.fontSize)
+        let fm = NSFontManager.shared
+        let has = fm.traits(of: base).contains(trait)
+        let converted = has ? fm.convert(base, toNotHaveTrait: trait) : fm.convert(base, toHaveTrait: trait)
+        if converted.fontName != base.fontName {
+            postScriptName = converted.fontName
+            setStyle(.fontName(converted.fontName), key: key)
+        } else if trait == .boldFontMask {
+            let fallback = has ? NSFont.systemFont(ofSize: cur.fontSize, weight: .regular)
+                               : NSFont.systemFont(ofSize: cur.fontSize, weight: .bold)
+            postScriptName = fallback.fontName
+            setStyle(.fontName(fallback.fontName), key: key)
+        }
+        updateControlsFromSelection()
+    }
+
+    @objc private func toggledBold() { toggleFontTrait(.boldFontMask, key: "!bold-" + UUID().uuidString) }
+    @objc private func toggledItalic() { toggleFontTrait(.italicFontMask, key: "!italic-" + UUID().uuidString) }
+
+    @objc private func toggledUnderline() {
+        syncTextFromViews()
+        doc.underline = underlineBtn.state == .on
+        commit(key: "!underline-" + UUID().uuidString)
+        updateControlsFromSelection()
+    }
+
+    @objc private func toggledUppercase() {
+        syncTextFromViews()
+        doc.uppercase = uppercaseBtn.state == .on
+        commit(key: "!upper-" + UUID().uuidString)
+        updateControlsFromSelection()
+    }
+
+    @objc private func toggledTextShadow() {
+        syncTextFromViews()
+        doc.textShadow = textShadowCheck.state == .on
+        commit(key: "!tshadow-" + UUID().uuidString)
+    }
+
+    @objc private func textStrokeColorChanged() {
+        syncTextFromViews()
+        doc.textStrokeHex = CollageColorHex.hex(of: textStrokeColor.color)
+        if doc.textStrokeWidth < 0.1 {
+            doc.textStrokeWidth = 2
+            textStrokeField?.displayValue(2)
+        }
+        commit(key: "~tstrokeCol")
+    }
+
+    @objc private func toggledBackdrop() {
+        syncTextFromViews()
+        if backdropCheck.state == .on {
+            doc.backdropHex = CollageColorHex.hex(of: backdropColor.color)
+        } else {
+            doc.backdropHex = nil
+        }
+        commit(key: "!backdrop-" + UUID().uuidString)
+        updateControlsFromSelection()
+    }
+
+    @objc private func backdropColorChanged() {
+        syncTextFromViews()
+        doc.backdropHex = CollageColorHex.hex(of: backdropColor.color)
+        backdropCheck.state = .on
+        commit(key: "~backdropCol")
+        updateControlsFromSelection()
+    }
+
     /// 弧形弯曲度（-100...100）。连续拖动合并成一步撤销。
     func setArc(_ value: CGFloat, done: Bool = true) {
         syncTextFromViews()
@@ -453,6 +646,25 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         populateFaces()
         if window?.firstResponder !== size.currentEditor() { size.integerValue = Int(style.fontSize.rounded()) }
         trackingField?.displayValue(style.tracking)
+        lineHeightField?.displayValue(doc.lineHeightMultiple > 0.01 ? doc.lineHeightMultiple : 1.0)
+        let curFont = NSFont(name: style.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
+        let traits = NSFontManager.shared.traits(of: curFont)
+        boldBtn.state = traits.contains(.boldFontMask) ? .on : .off
+        italicBtn.state = traits.contains(.italicFontMask) ? .on : .off
+        underlineBtn.state = doc.underline ? .on : .off
+        uppercaseBtn.state = doc.uppercase ? .on : .off
+        textShadowCheck.state = doc.textShadow ? .on : .off
+        textStrokeField?.displayValue(doc.textStrokeWidth)
+        textStrokeColor.color = CollageColorHex.color(doc.textStrokeHex)
+        let hasBackdrop = doc.backdropHex != nil
+        backdropCheck.state = hasBackdrop ? .on : .off
+        if let bgHex = doc.backdropHex { backdropColor.color = CollageColorHex.color(bgHex) }
+        backdropOpacityField?.displayValue(doc.backdropOpacity * 100)
+        backdropOpacityField?.isEnabled = hasBackdrop
+        backdropOpacityField?.alphaValue = hasBackdrop ? 1 : 0.45
+        backdropRadiusField?.displayValue(doc.backdropCornerRadius)
+        backdropRadiusField?.isEnabled = hasBackdrop
+        backdropRadiusField?.alphaValue = hasBackdrop ? 1 : 0.45
         if hexField.currentEditor() == nil { hexField.stringValue = style.colorHex.uppercased() }
         color.color = CollageColorHex.color(style.colorHex)
         widthMode.selectedSegment = doc.autoWidth ? 0 : 1

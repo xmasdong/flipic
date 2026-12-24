@@ -6,6 +6,7 @@ import html, json, re, shutil
 from pathlib import Path
 
 from release_history import COPY as HISTORY_COPY, add_translated_notes, load_releases, render_history
+from features_page import render_features_page
 from locales.studio import EXPORT_PNG, PNG_SCOPES, STUDIO
 
 ROOT = Path(__file__).resolve().parent
@@ -13,7 +14,7 @@ REPO = ROOT.parent
 DOCS = REPO / "docs"
 OUT = ROOT / "public"
 BASE = "https://flipic.app"
-UPDATED = "2026-12-18"
+UPDATED = "2026-12-24"
 # 水印功能 1.0.43 发布后改成 True；False 时站点里不出现任何水印文字和图片
 SHOW_WATERMARK = True
 # Windows 版候补名单：首页的留邮箱区块、首屏的「用 Windows？」链接、隐私政策里的说明。False 时三处都不生成（Worker 的 /api/waitlist 不受影响）
@@ -143,6 +144,7 @@ GLOBE_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 # 中英页面一一对应，用来写 hreflang 和语言切换
 PAIRS = {
     "/": "/en/",
+    "/features/": "/en/features/",
     "/guides/mac-next-image/": "/en/guides/mac-preview-next-image/",
     "/guides/heic-to-jpg-mac/": "/en/guides/batch-convert-heic-to-jpg-mac/",
     "/guides/windows-image-viewer-for-mac/": "/en/guides/irfanview-for-mac/",
@@ -457,10 +459,11 @@ def header(lang, path):
         f'<div class="lang-list">{"".join(lang_items)}</div>'
         f'</details>'
     )
+    features_href = "/features/" if lang == "zh" else ("/en/features/" if lang == "en" else f"{home}#features")
     return f"""<header class="wrap top">
   <a class="brand" href="{home}"><img src="/icon-256.png" alt="" aria-hidden="true" width="30" height="30">Flipic Lens</a>
   <nav>
-    <a href="{home}#features">{t['features']}</a>
+    <a href="{features_href}">{t['features']}</a>
     <a href="{guides_hub}">{t['guides']}</a>
     <a href="{home}#faq">{t['faq']}</a>
     <a href="{pro_path}">Pro</a>
@@ -594,33 +597,33 @@ def shot(name, alt, w=1440, h=900, eager=False):
 def collage_samples_html(lang):
     if lang == "zh":
         caps = [
-            ("collage-sample-editorial.webp", 1600, 1200, "宣纸底图 · 1 主图 + 3 细节自由画册排版", "宣纸底图 · 1 主图 + 3 细节（自由画布）"),
-            ("collage-sample-grid.webp", 1600, 1200, "浅亚麻底图 · 2×2 等距四宫格与细黑描边", "浅亚麻底图 · 2×2 四宫格细黑描边"),
-            ("collage-sample-strip.webp", 1600, 920, "暗房哑黑底图 · 三联横排长图拼接", "暗房哑黑 · 三联横排长图（免费）"),
+            ("collage-poster-export.webp", 1080, 1440, "1.2.0 杂志海报成品：拱门与圆形异形相框 + 空心细线框 + 杂志标题与底部胶囊标签", "拱门与圆形异形相框 · 杂志海报成品（1.2.0）"),
+            ("collage-poster-template.webp", 1080, 1440, "导出 .flipiclayout 模板：装饰框与文字原样保留，异形照片变为编号虚线占位框", "导出 .flipiclayout 模板 · 保留异形占位框"),
+            ("collage-sample-editorial.webp", 1600, 1200, "宣纸底图 · 1 主图 + 3 细节自由画册排版", "宣纸底图 · 1 主图 + 3 细节自由画册"),
         ]
     elif lang == "zh-hant":
         caps = [
-            ("collage-sample-editorial.webp", 1600, 1200, "宣紙底圖 · 1 主圖 + 3 細節自由畫冊排版", "宣紙底圖 · 1 主圖 + 3 細節（自由畫布）"),
-            ("collage-sample-grid.webp", 1600, 1200, "淺亞麻底圖 · 2×2 等距四宮格與細黑描邊", "淺亞麻底圖 · 2×2 四宮格細黑描邊"),
-            ("collage-sample-strip.webp", 1600, 920, "暗房霧黑底圖 · 三聯橫排長圖拼接", "暗房霧黑 · 三聯橫排長圖（免費）"),
+            ("collage-poster-export.webp", 1080, 1440, "1.2.0 雜誌海報成品：拱門與圓形異形相框、空心細線框與海報字組", "拱門與圓形異形相框 · 雜誌海報成品（1.2.0）"),
+            ("collage-poster-template.webp", 1080, 1440, "匯出 .flipiclayout 範本：裝飾框與文字原樣保留，異形相片變為編號虛線佔位框", "匯出 .flipiclayout 範本 · 保留異形佔位框"),
+            ("collage-sample-editorial.webp", 1600, 1200, "宣紙底圖 · 1 主圖 + 3 細節自由畫冊排版", "宣紙底圖 · 1 主圖 + 3 細節自由畫冊"),
         ]
     elif lang == "ja":
         caps = [
+            ("collage-poster-export.webp", 1080, 1440, "アーチ型・円形マスク枠とポスター文字を組み合わせた雑誌風コラージュ", "アーチ＆円形マスク枠 · ポスター仕上がり例"),
+            ("collage-poster-template.webp", 1080, 1440, "装飾枠と文字を残したまま再利用できる .flipiclayout テンプレート", "再利用できる .flipiclayout テンプレート書き出し"),
             ("collage-sample-editorial.webp", 1600, 1200, "和紙風背景 · メイン1枚＋サブ3枚の自由配置アルバム", "和紙風背景 · メイン1＋サブ3（自由配置）"),
-            ("collage-sample-grid.webp", 1600, 1200, "リネン背景 · 均等間隔 2×2 グリッド（黒細枠）", "リネン背景 · 2×2 グリッド（黒細枠）"),
-            ("collage-sample-strip.webp", 1600, 920, "ダークルーム背景 · 横3枚トリプティク連結", "ダークルーム · 横3枚連結（無料）"),
         ]
     elif lang == "ko":
         caps = [
+            ("collage-poster-export.webp", 1080, 1440, "아치·원형 사진 마스크와 포스터 타이포그래피로 완성한 매거진 포스터", "아치·원형 사진 마스크 · 매거진 포스터"),
+            ("collage-poster-template.webp", 1080, 1440, "장식 도형과 텍스트를 그대로 유지한 .flipiclayout 템플릿 내보내기", ".flipiclayout 템플릿 내보내기 (마스크 자리표시)"),
             ("collage-sample-editorial.webp", 1600, 1200, "한지 질감 배경 · 메인 1장 + 서브 3장 자유 배치 앨범", "한지 질감 · 메인 1 + 서브 3 (자유 캔버스)"),
-            ("collage-sample-grid.webp", 1600, 1200, "린넨 배경 · 균등 간격 2×2 격자와 얇은 검은 테두리", "린넨 배경 · 2×2 격자 검은 테두리"),
-            ("collage-sample-strip.webp", 1600, 920, "다크룸 블랙 배경 · 가로 3장 연결 스트립", "다크룸 블랙 · 가로 3장 스트립 (무료)"),
         ]
     else:
         caps = [
+            ("collage-poster-export.webp", 1080, 1440, "Magazine poster built in Collage Studio 1.2 with Arch and Circle photo masks, outline frame and typography", "Arch & Circle photo masks · Magazine poster"),
+            ("collage-poster-template.webp", 1080, 1440, "Reusable .flipiclayout template keeping decorative shapes and text while converting masked photos into numbered placeholders", "Reusable .flipiclayout template with masked placeholders"),
             ("collage-sample-editorial.webp", 1600, 1200, "Warm paper backdrop with 1 hero portrait and 3 balanced detail frames", "Warm paper · 1 hero + 3 details (Freeform)"),
-            ("collage-sample-grid.webp", 1600, 1200, "Linen backdrop with a uniform 2×2 photo grid and thin dark borders", "Linen · 2×2 grid with hairline borders"),
-            ("collage-sample-strip.webp", 1600, 920, "Matte darkroom triptych horizontal photo strip with crisp white hairlines", "Darkroom · 3-up horizontal strip (Free)"),
         ]
     items = "".join(f"<figure>{shot(img, alt, w, h)}<figcaption>{esc(cap)}</figcaption></figure>" for img, w, h, alt, cap in caps)
     return f'<div class="collage-samples">{items}</div>\n'
@@ -3312,6 +3315,15 @@ def render_home(lang):
   {shot(img, alt, *dims)}
 </section>
 """
+    if lang in ("zh", "en"):
+        cta_href = "/features/" if lang == "zh" else "/en/features/"
+        cta_lead = (
+            "<strong>想逐项了解每个功能是干嘛的、快捷键怎么用？</strong> 查看 7 大模块、25 张实机图的功能全景详解。"
+            if lang == "zh" else
+            "<strong>Want to see what every tool does with multi-image walkthroughs?</strong> Browse our 7-module visual feature tour (25 screenshots)."
+        )
+        cta_btn = "查看功能全景详解 →" if lang == "zh" else "Explore all features →"
+        out += f'<div class="features-cta-bar"><p>{cta_lead}</p><a class="btn" href="{cta_href}">{esc(cta_btn)}</a></div>\n'
     out += "</div>\n"
     out += voices_block(lang)
     more = "".join(f"<li><b>{esc(a)}</b>{esc(b)}</li>" for a, b in h["more"])
@@ -3918,6 +3930,12 @@ def render_changelog(lang):
     desc = ("查看 Flipic Lens 更新记录，了解拼图工作台、专业 EXIF、打印等新功能，下载 Mac 最新版或历史版本安装包。" if is_zh
             else "Read about Collage Studio, Pro EXIF, printing and other changes to Flipic Lens. Download current and previous Mac versions.")
     entries_zh = [
+        ("1.2.0", "2026-12-24", [
+            "拼图工作台新增 8 种矢量形状工具（矩形、椭圆、拱门、胶囊、菱形、六边形、星形、直线）及一键「空心细线框」：支持独立调节不透明度、填充开关与颜色、描边/线条粗细与虚线、圆角、柔和投影；空心框自动穿透内部空白，不挡住下层照片选中。",
+            "拖入照片即变异形相框：把任意照片从照片盒拖进闭合形状（或点击「填入照片…」）即可按该形状裁剪照片，原有框内构图、框外缩放、描边与投影全部无缝继承；已有照片也能在右侧「相框形状」一键切换或还原为空白形状。",
+            "海报文字全面升级 + 4 套字组预设：新增 B / I / U / AA（全大写）快捷样式、行距（0.8×–2.5×）、字形柔和投影、字形描边、文字底框（颜色 / 透明度 / 圆角）；新增「杂志标题」「日期角标」「相机参数条（自动读取照片 EXIF）」「拱形抬头」4 套一键海报字组预设。",
+            "「存为模板 / 导出 .flipiclayout」全面适配形状与海报文字：纯装饰形状、空心框与文字原样保留，异形照片自动转换为带编号的拱门/圆形等异形虚线占位框，复用模板点「按顺序填入」即可自动异形裁剪。",
+        ]),
         ("1.1.5", "2026-12-24", [
             "拼图工作台照片盒的停靠切换按钮加上明确文字标签（「左侧竖排」/「放到底部」），切到左侧后支持拖动右边缘自由加宽（108–360pt），缩略图同步高清放大，拉宽后自动展开完整「照片盒 / 成品盒」计数标签，并支持 ↑ / ↓ 翻选与空格预览。",
             "修复拼图工作台左侧照片盒与预览/工作台侧边缩略图栏的竖向滚动问题：滚轮/触控板滚动、自定义细滚动条拖动方向及卡片正序排列均已修正。",
@@ -4172,6 +4190,12 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.2.0", "2026-12-24", [
+            "Added 8 vector shape tools (Rectangle, Ellipse, Arch, Capsule, Diamond, Hexagon, Star, Line) plus 1-click Outline Frame in Collage Studio: style opacity, fill on/off, stroke width, color, dashed lines, corner radius and shadows. Hollow frames pass interior clicks through to underlying photos.",
+            "Drag any photo onto a closed shape (or click Fill with Photo…) to mask it into an Arch, Circle or Polygon frame while keeping all crop, frame-zoom, border and shadow controls; switch shapes on existing photos or revert back to an empty shape anytime.",
+            "Upgraded poster typography with B/I/U/Uppercase toggles, line height (0.8×–2.5×), glyph drop shadows, text outlines, rounded translucent text backdrops, and 4 one-click Poster Text Presets (Magazine Header, Date Stamp, Auto-EXIF Info Pill, Curved Emblem).",
+            "Save as Template & .flipiclayout export now preserve decorative shapes and poster typography verbatim while converting masked photos into numbered Arch/Circle dashed placeholders ready for Fill in Order.",
+        ]),
         ("1.1.5", "2026-12-24", [
             "Added clear text labels (“Dock Left” / “Bottom”) to Collage Studio’s Photo Box toggle, plus a draggable right edge in vertical mode (108–360 pt) that scales thumbnails crisply, restores full Photo/Output Box labels when widened, and supports ↑/↓ navigation and Space preview.",
             "Fixed vertical scrolling in both the left-docked Collage Photo Box and vertical side filmstrips (wheel/trackpad scrolling, scrollbar drag direction, and top-to-bottom card order).",
@@ -4503,6 +4527,13 @@ def main():
     for lang in ("zh", "en"):
         write(T[lang]["home"], render_home(lang))
         urls.append(T[lang]["home"])
+        feat_path = "/features/" if lang == "zh" else "/en/features/"
+        write(feat_path, render_features_page(
+            lang, head=head, header=header, footer=footer,
+            download_block=download_block, shot=shot,
+            crumbs_schema=crumbs_schema, app_schema=app_schema,
+        ))
+        urls.append(feat_path)
         hub_path = "/guides/" if lang == "zh" else "/en/guides/"
         write(hub_path, render_guides_hub(lang))
         urls.append(hub_path)

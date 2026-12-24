@@ -132,7 +132,7 @@ extension CollageWindowController {
         if !selected.isEmpty { return selected }
         var used = Set<String>()
         for s in pages.project.allStates {
-            for item in s.activeItems where item.textLayer == nil && !item.isPlaceholder { used.insert(item.url.path) }
+            for item in s.activeItems where item.isPhotoItem { used.insert(item.url.path) }
         }
         return trayDock.photoURLs.filter { !used.contains($0.path) }
     }
