@@ -1,5 +1,12 @@
 {
   "version": "1.2.0",
   "download": "https://github.com/xmasdong/flipic/releases/latest/download/Flipic.dmg",
+  "notes": {
+    "zh-Hans": "拼图工作台新增 8 种矢量形状、形状照片蒙版、海报文字预设与 .flipiclayout 异形模板导出",
+    "zh-Hant": "拼貼工作台新增 8 種向量形狀、形狀照片遮罩、海報文字預設與 .flipiclayout 異形模板匯出",
+    "en": "Collage Studio adds 8 vector shapes, photo-in-shape masks, poster text presets, and .flipiclayout templates",
+    "ja": "コラージュに8種のベクター図形・図形マスク・ポスター文字プリセット・.flipiclayout テンプレートを追加",
+    "ko": "콜라주에 벡터 도형 8종, 도형 사진 마스크, 포스터 텍스트 프리셋 및 .flipiclayout 템플릿 추가"
+  },
   "revoked": []
 }
