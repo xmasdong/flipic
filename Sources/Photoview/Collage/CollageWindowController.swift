@@ -370,7 +370,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
         if result.backup { showToast(L10n.t("draft.backup", "已恢复上一份可用的自动保存")) }
         // A detached disk must not cause us to silently prune photos from this document.
         let photos = photoBoxURLs
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             let missing = CollageRenderer.missingSourceURLs(in: doc).first ??
                 photos.first { !FileManager.default.isReadableFile(atPath: $0.path) }
             guard let url = missing else { return }
