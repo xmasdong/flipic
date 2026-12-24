@@ -518,7 +518,7 @@ extension CollageSelfTest {
         check(window.attachedSheet != nil, "Export: existing files raise a replace confirmation")
         if let sheet = window.attachedSheet {
             let cancel = sheet.contentView.flatMap { v -> NSButton? in
-                func find(_ view: NSView) -> NSButton? {
+                @MainActor func find(_ view: NSView) -> NSButton? {
                     if let b = view as? NSButton, b.title == L10n.t("alert.cancel", "取消") { return b }
                     for s in view.subviews { if let f = find(s) { return f } }
                     return nil
