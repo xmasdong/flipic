@@ -6,7 +6,7 @@ import html, json, re, shutil
 from pathlib import Path
 
 from release_history import COPY as HISTORY_COPY, add_translated_notes, load_releases, render_history
-from features_page import render_features_page
+from features_page import home_features_cta, load_all_feature_locales, render_features_page
 from locales.studio import EXPORT_PNG, PNG_SCOPES, STUDIO
 
 ROOT = Path(__file__).resolve().parent
@@ -80,6 +80,7 @@ LOCALE_META = {
 }
 LITE_EN_PATHS = {
     "/en/",
+    "/en/features/",
     "/en/pro/",
     "/en/guides/",
     "/en/guides/mac-preview-next-image/",
@@ -97,6 +98,7 @@ LITE_EN_PATHS = {
 }
 MULTI_LOCALE_EN_PATHS = {
     "/en/",
+    "/en/features/",
     "/en/pro/",
     "/en/compare/",
     "/en/guides/",
@@ -459,7 +461,7 @@ def header(lang, path):
         f'<div class="lang-list">{"".join(lang_items)}</div>'
         f'</details>'
     )
-    features_href = "/features/" if lang == "zh" else ("/en/features/" if lang == "en" else f"{home}#features")
+    features_href = f"{home}features/"
     return f"""<header class="wrap top">
   <a class="brand" href="{home}"><img src="/icon-256.png" alt="" aria-hidden="true" width="30" height="30">Flipic Lens</a>
   <nav>
@@ -3315,15 +3317,9 @@ def render_home(lang):
   {shot(img, alt, *dims)}
 </section>
 """
-    if lang in ("zh", "en"):
-        cta_href = "/features/" if lang == "zh" else "/en/features/"
-        cta_lead = (
-            "<strong>想逐项了解每个功能是干嘛的、快捷键怎么用？</strong> 查看 7 大模块、25 张实机图的功能全景详解。"
-            if lang == "zh" else
-            "<strong>Want to see what every tool does with multi-image walkthroughs?</strong> Browse our 7-module visual feature tour (25 screenshots)."
-        )
-        cta_btn = "查看功能全景详解 →" if lang == "zh" else "Explore all features →"
-        out += f'<div class="features-cta-bar"><p>{cta_lead}</p><a class="btn" href="{cta_href}">{esc(cta_btn)}</a></div>\n'
+    cta_href = f"{t['home']}features/"
+    cta_lead, cta_btn = home_features_cta(lang)
+    out += f'<div class="features-cta-bar"><p>{cta_lead}</p><a class="btn" href="{cta_href}">{esc(cta_btn)}</a></div>\n'
     out += "</div>\n"
     out += voices_block(lang)
     more = "".join(f"<li><b>{esc(a)}</b>{esc(b)}</li>" for a, b in h["more"])
@@ -4523,15 +4519,16 @@ def main():
         for article in guides:
             if article["path"] == ALT_MAP[COLLAGE_GUIDES][lang]:
                 article["updated"] = "2026-12-20"
+    load_all_feature_locales()
     urls = []
     for lang in ("zh", "en"):
         write(T[lang]["home"], render_home(lang))
         urls.append(T[lang]["home"])
-        feat_path = "/features/" if lang == "zh" else "/en/features/"
+        feat_path = f"{T[lang]['home']}features/"
         write(feat_path, render_features_page(
-            lang, head=head, header=header, footer=footer,
+            lang, path=feat_path, head=head, header=header, footer=footer,
             download_block=download_block, shot=shot,
-            crumbs_schema=crumbs_schema, app_schema=app_schema,
+            crumbs_schema=crumbs_schema, app_schema=app_schema, alt_map=ALT_MAP,
         ))
         urls.append(feat_path)
         hub_path = "/guides/" if lang == "zh" else "/en/guides/"
@@ -4552,6 +4549,13 @@ def main():
     for lang in EXTRA_LOCALES:
         write(T[lang]["home"], render_home(lang))
         urls.append(T[lang]["home"])
+        feat_path = f"{T[lang]['home']}features/"
+        write(feat_path, render_features_page(
+            lang, path=feat_path, head=head, header=header, footer=footer,
+            download_block=download_block, shot=shot,
+            crumbs_schema=crumbs_schema, app_schema=app_schema, alt_map=ALT_MAP,
+        ))
+        urls.append(feat_path)
         if lang in GUIDES_HUB:
             hub_path = T[lang].get("guides_hub_path", f"/{lang}/guides/")
             write(hub_path, render_guides_hub(lang))
@@ -4581,6 +4585,13 @@ def main():
             GUIDES_HUB[code] = pack["GUIDES_HUB"]
         write(T[code]["home"], render_home(code))
         urls.append(T[code]["home"])
+        feat_path = f"{T[code]['home']}features/"
+        write(feat_path, render_features_page(
+            code, path=feat_path, head=head, header=header, footer=footer,
+            download_block=download_block, shot=shot,
+            crumbs_schema=crumbs_schema, app_schema=app_schema, alt_map=ALT_MAP,
+        ))
+        urls.append(feat_path)
         if code in GUIDES_HUB:
             hub_path = T[code].get("guides_hub_path", f"/{code}/guides/")
             write(hub_path, render_guides_hub(code))
@@ -4597,7 +4608,8 @@ def main():
     page_dates = {g["path"]: g["updated"] for lang in LOCALE_ORDER for g in GUIDES.get(lang, [])}
     home_urls = {m["home"] for m in LOCALE_META.values()}
     for home in home_urls:
-        page_dates[home] = "2026-12-20"
+        page_dates[home] = UPDATED
+        page_dates[home + "features/"] = UPDATED
         page_dates[home + "changelog/"] = RELEASES.get(VERSION, {}).get("date", UPDATED)
     items = []
     for u in urls:

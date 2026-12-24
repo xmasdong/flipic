@@ -1,5 +1,86 @@
-"""Dedicated multi-image feature showcase pages (/features/ and /en/features/)."""
+"""Multi-image feature guide pages across all 14 locales (/<lang>/features/)."""
 import html
+
+# Stable gallery definitions per module: (img_zh, img_en, w, h, kind)
+MODULE_GALLERIES = {
+    "viewing": [
+        ("filmstrip.webp", "filmstrip.webp", 1440, 900, "wide"),
+        ("format-badges.webp", "format-badges-en.webp", 1440, 900, "wide"),
+    ],
+    "inspection": [
+        ("zoom.webp", "zoom.webp", 1440, 900, "wide"),
+        ("inspect-suite.webp", "inspect-suite-en.webp", 1440, 900, "wide"),
+    ],
+    "collage": [
+        ("collage-poster-shapes.webp", "collage-poster-shapes.webp", 1600, 992, "wide"),
+        ("collage-poster-mask.webp", "collage-poster-mask.webp", 1600, 992, "wide"),
+        ("collage-poster-text.webp", "collage-poster-text.webp", 1600, 992, "wide"),
+        ("collage-tray-left.webp", "collage-tray-left.webp", 1600, 997, "wide"),
+        ("collage-poster-template.webp", "collage-poster-template.webp", 1080, 1440, "portrait"),
+        ("collage-poster-export.webp", "collage-poster-export.webp", 1080, 1440, "portrait"),
+    ],
+    "exif": [
+        ("exif.webp", "exif.webp", 1440, 900, "wide"),
+        ("pro-exif.webp", "pro-exif-en.webp", 1440, 900, "wide"),
+        ("copyright-proof.webp", "copyright-proof-en.webp", 1440, 900, "wide"),
+    ],
+    "culling": [
+        ("settings.webp", "settings-en.webp", 1440, 900, "wide"),
+        ("cleanup.webp", "cleanup-en.webp", 1440, 900, "wide"),
+        ("pro-workbench.webp", "pro-workbench-en.webp", 1440, 900, "wide"),
+        ("pro-compare.webp", "pro-compare-en.webp", 1440, 900, "wide"),
+        ("pro-eyes-zoom.webp", "pro-eyes-zoom.webp", 1440, 900, "wide"),
+    ],
+    "batch": [
+        ("pro-text.webp", "pro-text-en.webp", 1440, 900, "wide"),
+        ("pro-search.webp", "pro-search-en.webp", 1440, 900, "wide"),
+        ("convert.webp", "convert.webp", 1440, 900, "wide"),
+    ],
+    "output": [
+        ("exif-frame.webp", "exif-frame-en.webp", 1440, 900, "wide"),
+        ("film.webp", "film-en.webp", 1440, 900, "wide"),
+        ("wm-editor.webp", "wm-editor-en.webp", 1440, 900, "wide"),
+        ("multi-print.webp", "multi-print-en.webp", 1440, 900, "wide"),
+    ],
+}
+
+# Related guide slugs (using English canonical paths so ALT_MAP resolves each locale automatically)
+MODULE_GUIDE_KEYS = {
+    "viewing": [
+        "/en/guides/mac-preview-next-image/",
+        "/en/guides/mac-image-viewer-psd-ico-icns-webp-avif-finder-icons/",
+        "/en/guides/fast-photo-viewer-external-hard-drive-mac/",
+    ],
+    "inspection": [
+        "/en/guides/check-focus-histogram-zebra-mac/",
+        "/en/guides/view-raw-files-mac/",
+    ],
+    "collage": [
+        "/en/guides/mac-photo-collage-maker-grid-freeform/",
+        "/en/guides/combine-photos-side-by-side-vertical-mac/",
+    ],
+    "exif": [
+        "/en/guides/view-exif-data-photo-info-mac/",
+        "/en/guides/check-shutter-count-serial-copyright-proof-mac/",
+        "/en/guides/read-iptc-caption-mac/",
+    ],
+    "culling": [
+        "/en/guides/cull-photos-on-mac/",
+        "/en/guides/match-client-photo-list-mac/",
+        "/en/pro/",
+    ],
+    "batch": [
+        "/en/guides/copy-text-from-image-mac-offline/",
+        "/en/guides/fix-wrong-image-extension-mac/",
+        "/en/guides/exif-batch-rename-photos-mac/",
+        "/en/guides/batch-convert-heic-to-jpg-mac/",
+    ],
+    "output": [
+        "/en/guides/exif-photo-frame-mac/",
+        "/en/guides/cube-lut-preview-photos-mac/",
+        "/en/guides/print-multiple-photos-one-page-contact-sheet-mac/",
+    ],
+}
 
 
 def _esc(s):
@@ -8,325 +89,329 @@ def _esc(s):
 
 MODULES = {
     "zh": {
-        "path": "/features/",
-        "title": "功能全景详解｜Flipic Lens Mac 看图、拼图海报、EXIF 版权举证与挑片",
-        "desc": "一页看懂 Flipic Lens 全部核心功能：方向键极速看图、免费 H/J/K/A 单图质检、拼图与海报工作台（矢量形状/异形相框/模板导出）、专业 EXIF 与原创版权证明、Pro 工作台挑片、离线识字、胶片 LUT 与批量打印。",
-        "eyebrow": "完整产品说明书 · 7 大模块 · 25 张实机图",
-        "h1": "每个功能是干嘛的，<br>一页图文看明白",
-        "lede": "Flipic Lens 不只是替代 Mac 自带「预览」的方向键看图器，也内置了摄影质检、拼图与海报排版、专业 EXIF 版权举证、离线识字与批量打印。下面按实际工作流拆解每一项功能、适用场景与快捷操作，并标明了免费与 Pro 边界。",
-        "cta_title": "装上就能直接用，核心看图、质检、拼图与打印永久免费",
+        "title": "Flipic Lens 功能说明｜看图、拼图、EXIF、挑片与打印",
+        "desc": "Flipic Lens 各项功能的详细说明与实机截图：方向键翻看文件夹、单图焦点与过曝检查、拼图与海报排版、EXIF 器材信息与版权证明、挑片清理、离线识字与批量打印。",
+        "crumb": "功能说明",
+        "eyebrow": "Flipic Lens 功能说明",
+        "h1": "打开即用，<br>把每项功能讲清楚",
+        "lede": "Flipic Lens 最初是为了解决 Mac 上双击图片翻不了下一张的问题，后来陆续补齐了验焦、拼图排版、查看器材 EXIF、挑片清理、识字和打印。下面按日常用法把各项功能拆开写清楚，也标明了哪些免费、哪些属于 Pro。",
+        "cta_title": "看图、验焦、常规拼图、识字、参数相框与打印都免费",
+        "home_cta_lead": "<strong>想看看软件里还有哪些功能？</strong> 这里按用法逐项配了实机截图和快捷键说明。",
+        "home_cta_btn": "查看全部功能说明",
         "modules": [
             {
                 "id": "viewing",
                 "badge": "免费",
-                "title": "1. 极速看图、侧边缩略图栏与 46+ 格式",
-                "what": "这个功能是干嘛的：解决 macOS 自带「预览」不能直接按方向键翻看整个文件夹的问题，同时原生支持主流与小众图片格式、动图和 26 种相机 RAW。",
+                "title": "翻图、缩略图栏与格式",
+                "what": "双击文件夹里任意一张图，就能用方向键把整个文件夹翻完，不用导入图库，也不挑格式。",
                 "points": [
-                    ("双击一张，方向键翻遍整文件夹", "不用先导入图库，双击任意一张后用 <kbd>←</kbd> <kbd>→</kbd> 连续翻页；后台预读后续大图，4800 万像素照片或外接 ExFAT 机械硬盘（SSD 预览缓存加速）也能跟手不卡。"),
-                    ("缩略图栏支持底部 / 左侧 / 右侧停靠", "在「设置 › 缩略图」可把胶片缩略图栏放到屏幕底部、左侧或右侧；切到左侧/右侧竖排时，方向键 <kbd>↑</kbd> <kbd>↓</kbd> 自动变翻页，滚动条贴合内侧边缘不挡大图。"),
-                    ("Option + 拖动平滑缩放 & 46+ 格式图标", "滚轮/捏合围着鼠标缩放；按住 <kbd>⌥ Option</kbd> + 左键拖动则以画面中心点无级放大缩小。支持 JPG/PNG/HEIC/WebP/AVIF/JXL/PSD/ICO/ICNS/EXR/TGA、GIF 动图、实况照片与 26 种相机 RAW，访达自带 18 套彩色文件图标。"),
+                    ("双击打开，直接翻遍整文件夹", "按 <kbd>←</kbd> <kbd>→</kbd> 连续切换，后面的照片会提前在后台解好。外接机械硬盘或 ExFAT 卡上的预览会自动缓存到 Mac 内置 SSD，再次打开接近本地速度。"),
+                    ("缩略图栏可放底部、左侧或右侧", "在「设置 › 缩略图」里可以把胶片条停靠到底部、左侧或右侧。放到左右侧竖排时，<kbd>↑</kbd> <kbd>↓</kbd> 自动切换上一张和下一张，不挡画面主体。"),
+                    ("两种缩放方式，支持 46+ 格式", "滚轮或捏合围着鼠标放大；按住 <kbd>⌥ Option</kbd> + 左键拖动则以图片中心平滑缩放。内置支持 JPG、PNG、HEIC、WebP、AVIF、JXL、PSD、ICO、ICNS、EXR、TGA、GIF 动图、实况照片和 26 种相机 RAW，访达里自带 18 套分色图标。"),
                 ],
-                "gallery": [
-                    ("filmstrip.webp", 1440, 900, "wide", "双击单图即开整文件夹，支持底部或左右侧竖排缩略图栏与 ⇅ 快捷排序"),
-                    ("format-badges.webp", 1440, 900, "wide", "覆盖 46+ 格式与 26 种相机 RAW，支持格式彩色角标与 18 套 Mac 访达彩色图标"),
+                "captions": [
+                    "打开单图即可浏览整个文件夹，支持底部或左右侧缩略图栏和右上角 ⇅ 排序",
+                    "支持 46+ 常见与小众格式及 26 种相机 RAW，开启角标后格式一目了然",
                 ],
-                "links": [
-                    ("/guides/mac-next-image/", "Mac 双击打开怎么直接看下一张 →"),
-                    ("/guides/mac-view-psd-ico-icns-webp-avif-finder-icons/", "46+ 支持格式与访达图标清单 →"),
-                    ("/guides/external-drive-slow-photos-mac/", "外接硬盘看图提速原理 →"),
+                "link_labels": [
+                    "Mac 双击图片怎么翻下一张",
+                    "支持的 46+ 格式与访达图标",
+                    "外接硬盘看图怎么提速",
                 ],
             },
             {
                 "id": "inspection",
                 "badge": "免费",
-                "title": "2. 单图焦点质检（H / J / K / A）与并排对比",
-                "what": "这个功能是干嘛的：不用打开 Lightroom 或 Capture One，在看图瞬间就能检查焦点是否拍实、高光是否死白、暗部是否死黑，以及相机原始对焦点落在哪里。",
+                "title": "查焦点、看曝光和并排对比",
+                "what": "挑片时不用切去 Lightroom，在看图窗口里就能检查合焦、过曝死黑和相机原始对焦点。",
                 "points": [
-                    ("按住 0 在鼠标处瞬间放大到 100%", "把鼠标移到人物眼睛或主体细节上按住 <kbd>0</kbd>，立刻以鼠标为中心跳到 100% 像素级查看，松手回整图，挑片验焦零延迟。"),
-                    ("免费四件套：直方图 / 斑马纹 / 焦点峰值 / 对焦框", "按 <kbd>H</kbd> 看实时 RGB 与亮度直方图（标出死黑与过曝占比）；按 <kbd>J</kbd> 开红蓝斑马纹标出过曝与死黑区域；按 <kbd>K</kbd> 叠加青绿焦点峰值一眼看出合焦面；按 <kbd>A</kbd> 显示机身原始对焦框（兼容索尼/富士 MakerNotes、EXIF SubjectArea 与 XMP MWG-RS）。"),
-                    ("2 张 / 4 张并排同步对比", "连拍里分不清留哪张？按 <kbd>C</kbd> 两张并排、<kbd>⇧C</kbd> 四张同屏，放大和拖动四张同步联动，专门对着眼睛或边缘比清晰度。"),
+                    ("按住 0 在鼠标处看 100% 细节", "鼠标指到眼睛或主体上按住 <kbd>0</kbd>，画面以指针为中心跳到 100%，松手回到整张，验焦不用来回滚轮。"),
+                    ("直方图、斑马纹、峰值和对焦框", "按 <kbd>H</kbd> 看实时 RGB 直方图和死黑/过曝占比；<kbd>J</kbd> 用红蓝斜纹标出过曝与暗部；<kbd>K</kbd> 标出清晰合焦边缘；<kbd>A</kbd> 叠出相机拍摄时的原始对焦框。这四项全部免费。"),
+                    ("两张或四张并排比细节", "连拍里拿不准留哪张，按 <kbd>C</kbd> 两张并排、<kbd>⇧C</kbd> 四张同屏，放大和拖动四张一起走，方便对着同一个位置比清晰度。"),
                 ],
-                "gallery": [
-                    ("zoom.webp", 1440, 900, "wide", "按住 0 键在鼠标位置瞬间 100% 放大验焦，松手立即恢复整图"),
-                    ("inspect-suite.webp", 1440, 900, "wide", "免费单图质检四件套：H 直方图、J 过曝/暗部斑马纹、K 焦点峰值、A 相机对焦框"),
+                "captions": [
+                    "鼠标移到主体上按住 0 键，立刻以当前位置为中心放大到 100%",
+                    "单图质检：H 直方图、J 过曝/暗部警示、K 焦点峰值、A 相机原始对焦框",
                 ],
-                "links": [
-                    ("/guides/check-focus-histogram-zebra-mac/", "Mac 挑片查对焦与过曝实战指南 →"),
-                    ("/guides/mac-view-raw/", "Mac 快速浏览 26 种相机 RAW 指南 →"),
+                "link_labels": [
+                    "挑片查对焦与过曝",
+                    "Mac 直接看 26 种相机 RAW",
                 ],
             },
             {
                 "id": "collage",
-                "badge": "网格/长图免费 · 自由画布 Pro",
-                "title": "3. 拼图与海报工作台（网格、长图、异形相框、海报文字与模板复用）",
-                "what": "这个功能是干嘛的：一套参考 InDesign「框图分离」思路打造的 Mac 原生拼图与杂志海报排版工作台，涵盖常规宫格、横竖长图拼接、底图自由画布、8 种矢量形状、拖图变异形相框、海报排版文字和可分享复用的 .flipiclayout 模板。",
+                "badge": "网格与长图免费 · 自由画布 Pro",
+                "title": "拼图与海报排版",
+                "what": "从日常九宫格、长图拼接，到带底图、矢量形状、异形相框和排字的海报相册，都能在拼图工作台里做完，还能存成模板反复套用。",
                 "points": [
-                    ("三种模式 + 左侧可拉宽照片盒", "「模板网格」和「长图拼接」永久免费；「底图自由拼」支持纸纹/纯色/渐变/本地底图库。照片盒支持「左侧竖排 / 放到底部」一键切换，切到左侧可拖右边缘自由拉宽（108–360pt），缩略图同步高清放大。"),
-                    ("8 种矢量形状 + 拖入照片直接变异形相框", "内置矩形、椭圆、拱门、胶囊、菱形、六边形、星形、直线和空心细线框：既能调不透明度、填充色、虚线和描边当海报装饰，也能把任意照片直接拖进闭合形状自动裁剪成拱门/圆形相框，已有照片也能一键换形状或还原为空白形状。"),
-                    ("海报级文字排版 + 4 套一键字组预设", "支持分段富文本、B/I/U/全大写、字距、行距、段间距、横排/竖排、弧形弯曲文字、字形投影、字形描边和半透明文字底框；内置「杂志标题」「日期角标」「相机参数条（自动读 EXIF 填入）」「拱形抬头」四套字组预设。"),
-                    ("一键存为 .flipiclayout 模板（保留异形占位框）", "做好的海报可以存进「我的模板」或导出成单文件 .flipiclayout 分享给团队：底图、装饰形状、空心框、文字全部原样保留，拱门/圆形照片自动变成带编号的异形虚线占位框，下次换一组照片点「按顺序填入」一秒出图。"),
+                    ("网格、长图和底图自由拼", "常规网格和横竖长图永久免费。Pro 的自由画布支持纸纹、纯色、渐变和本地底图，框选几张即可局部排成 2×2 或 3×3，不动旁边内容。照片盒可切到左侧竖排并拖宽（108–360pt），缩略图跟着放大。"),
+                    ("矢量形状，拖图进去就变成异形相框", "内置矩形、椭圆、拱门、胶囊、菱形、六边形、星形、直线和空心细线框。可以调透明度、填充、虚线和描边做装饰；把照片拖进任意闭合形状，照片就按这个形状裁剪，原来的框内构图、框外缩放和描边都能继续调。"),
+                    ("海报排版文字和常用字组", "文字支持分段样式、粗斜体/下划线/全大写、字距、行距、横竖排、弧形弯曲、字形投影、描边和半透明底框。自带「杂志标题」「日期角标」「相机参数条（自动读当前照片 EXIF）」「拱形抬头」四组起点，放上去双击就能改字。"),
+                    ("整页存为模板，下次换照片直接用", "做好的版式可以存进「我的模板」，也能导出成 <code>.flipiclayout</code> 文件发给别人。底图、空心框、装饰形状和文字会原样留着，拱门或圆形照片变成带编号的虚线框，下次选一批新照片点「按顺序填入」即可。"),
                 ],
-                "gallery": [
-                    ("collage-poster-shapes.webp", 1600, 992, "wide", "自由拼左侧「形状与相框」「海报字组预设」与右侧形状检查器（透明度、填充、描边、虚线、圆角）"),
-                    ("collage-poster-mask.webp", 1600, 992, "wide", "拖图入框变拱门/圆形异形相框，右侧支持一键切换相框形状、框内缩放与框外缩放"),
-                    ("collage-poster-text.webp", 1600, 992, "wide", "海报文字编辑器：B/I/U/AA 样式、行距、字形投影与描边、半透明胶囊底框与自动 EXIF 参数条"),
-                    ("collage-tray-left.webp", 1600, 997, "wide", "照片盒切到左侧竖排并自由拉宽，缩略图同步高清放大，方便大幅竖版海报选图拖放"),
-                    ("collage-poster-template.webp", 1080, 1440, "portrait", "存为模板 / 导出 .flipiclayout：装饰框、底块与文字完整保留，异形照片自动变为编号虚线占位框"),
-                    ("collage-poster-export.webp", 1080, 1440, "portrait", "1:1 矢量高清导出成品，支持多页画册、透明 PNG 拖出与成品盒二次嵌套复用"),
+                "captions": [
+                    "自由画布左侧的形状工具与字组起点，右侧可直接调透明度、填充、描边和虚线",
+                    "把照片拖进拱门或圆形形状里自动裁剪，右侧随时切换相框形状或调框外缩放",
+                    "文字编辑器支持粗斜体、全大写、行距、字形投影、描边和半透明底框",
+                    "照片盒切到左侧竖排后可拖动右边缘加宽，选图看细节更直观",
+                    "存为模板或导出 .flipiclayout 后，装饰框与文字保留，异形照片自动变成编号虚线框",
+                    "实际导出的海报成品，与画布里看到的排版、字形和描边完全一致",
                 ],
-                "links": [
-                    ("/guides/mac-photo-collage-grid-freeform/", "Mac 拼图工作台与自由排版完整教程 →"),
-                    ("/guides/mac-merge-combine-photos-long-strip/", "Mac 拼长图与多图合并指南 →"),
+                "link_labels": [
+                    "Mac 拼图工作台用法",
+                    "多张照片拼长图",
                 ],
             },
             {
                 "id": "exif",
-                "badge": "基础免费 · 专业版 Pro",
-                "title": "4. EXIF 器材信息、自定义侧栏与原创版权举证",
-                "what": "这个功能是干嘛的：既满足日常查看相机/镜头/快门/拍摄地点与 IPTC 图说，也为摄影师提供深度 MakerNotes 硬件指纹（机身序列号、镜头序列号、快门次数）和维权举证报告。",
+                "badge": "基础信息免费 · 专业版 Pro",
+                "title": "照片信息、专业 EXIF 与版权证明",
+                "what": "日常看快门、光圈、镜头和拍摄地点按 I 就出来；需要查机身序列号、快门次数或留一份原创举证单时，按 ⌘I 打开专业面板。",
                 "points": [
-                    ("按 I 查经典拍摄参数与国内不偏移地图（免费）", "优先展示相机、镜头、快门、光圈、ISO、焦距、拍摄时间、色域与 IPTC 标题/图说（macOS 15+ 支持离线翻译）；中国大陆照片自动做坐标纠偏，地图点按才加载。兼容旧版 macOS 读取富士 GFX100 II 等新机身 RAF 元数据。"),
-                    ("按 ⌘I 搜全部 EXIF 与图钉自定义侧栏（Pro）", "一键搜索 60+ 项 EXIF / MakerNotes 字段，直接读取尼康、索尼、佳能、富士机身与镜头序列号和快门次数；点亮或取消图钉即可完全自定义侧栏「常用」与「全部」显示哪些字段。"),
-                    ("一键离线生成「原创版权证明」（Pro）", "遇到盗图申诉时，无需上传原片：自动提取机身/镜头序列号、快门计数、同机身连续相邻未公开底片佐证以及原图 SHA-256 哈希指纹，本机离线导出 PDF / PNG 版权举证单。"),
+                    ("按 I 查看常用参数和地点（免费）", "优先排相机、镜头、快门、光圈、ISO、焦距、拍摄时间、色域和 IPTC 图说（macOS 15+ 可离线翻译）。国内拍摄的 GPS 坐标会自动纠偏，地图点了才加载。老系统读富士 GFX100 II 等新机型 RAF 也有兜底兼容。"),
+                    ("按 ⌘I 搜索全部标签并自定义侧栏（Pro）", "支持搜索 60+ 项 EXIF 与厂商 MakerNotes 字段，直接显示尼康、索尼、佳能、富士的机身序列号、镜头序列号和快门次数。点图钉即可决定侧栏「常用」和「全部」里留哪些项。"),
+                    ("离线生成原创版权证明（Pro）", "遇到盗图申诉时，不用把原片传到网上：在本机汇总机身/镜头序列号、快门次数、同机身相邻连拍未公开底片和原图 SHA-256 哈希，直接导出 PDF 或 PNG。"),
                 ],
-                "gallery": [
-                    ("exif.webp", 1440, 900, "wide", "免费 I 键信息侧栏：经典相机优先排版、IPTC 图说与自动纠偏的拍摄地点地图"),
-                    ("pro-exif.webp", 1440, 900, "wide", "Pro ⌘I 专业 EXIF 面板：搜索全部标签、机身/镜头序列号与快门次数，图钉自定义侧栏"),
-                    ("copyright-proof.webp", 1440, 900, "wide", "一键离线生成「原创作品权属与元数据证明」：硬件指纹 + 相邻底片佐证 + SHA-256"),
+                "captions": [
+                    "免费 I 键侧栏：先看相机与拍摄参数，下方附 IPTC 图说和按需加载的地图",
+                    "Pro ⌘I 专业 EXIF：查机身/镜头序列号与快门次数，用图钉自定侧栏显示项",
+                    "本机离线导出的「原创作品权属与元数据证明」，附硬件指纹与 SHA-256",
                 ],
-                "links": [
-                    ("/guides/mac-view-exif-photo-info/", "Mac 查看照片 EXIF 与元数据完整指南 →"),
-                    ("/guides/mac-check-shutter-count-exif-copyright-proof/", "Mac 查快门次数与盗图版权举证教程 →"),
-                    ("/guides/read-iptc-caption-mac/", "Mac 查看与翻译照片 IPTC 图说 →"),
+                "link_labels": [
+                    "Mac 查看照片 EXIF 信息",
+                    "查快门次数与原创版权举证",
+                    "查看与翻译照片 IPTC 图说",
                 ],
             },
             {
                 "id": "culling",
-                "badge": "打星清理免费 · 工作台 Pro",
-                "title": "5. 挑片打星（Lightroom 互通）、Pro 五视图工作台与离线 AI 清理",
-                "what": "这个功能是干嘛的：把动辄几百上千张的婚礼、活动和旅拍素材在导入 Lightroom 之前就快速筛完，挑出闭眼、模糊和重复连拍，星级与颜色标签无缝对接后期软件。",
+                "badge": "打星与清理免费 · 工作台 Pro",
+                "title": "打星、清理模式和工作台",
+                "what": "一场活动或婚礼拍下来几百上千张，先把废片删掉、好片标星，再把留下的导入 Lightroom，省得图库越积越慢。",
                 "points": [
-                    ("1–5 星与 6–9 颜色标签，标准 XMP 互通（免费）", "JPEG/HEIC 无损写元数据不重压缩，RAW 写同名 .xmp，Lightroom / Bridge / Capture One 直接认；支持同名 RAW + JPG 同步删除和同步 90° 无损旋转。"),
-                    ("离线连拍清理模式（⇧⌘K，免费）", "全程在 Mac 本机运行，不上传一张图：自动把相似连拍、完全重复文件、闭眼和失焦糊片分组并推荐最清晰的一张，删错 <kbd>⌘Z</kbd> 可撤回。"),
-                    ("Pro 5 视图工作台 + 2–9 图对比 + 放大到眼睛（⌥⌘B）", "提供宫格、宫格+大图、胶片条（支持左/右/底停靠）、单张与 2–9 图同屏同步缩放对比；按 <kbd>E</kbd> 一键直达人物眼睛验焦，还支持「按客户文件名清单挑图」自动跨后缀匹配 RAW。"),
+                    ("1–5 星和颜色标签，Lightroom 直接认（免费）", "按 <kbd>1</kbd>–<kbd>5</kbd> 打星、<kbd>6</kbd>–<kbd>9</kbd> 打颜色标签，写标准 XMP（JPEG/HEIC 无损写入，RAW 写同名 .xmp），Lightroom、Bridge 和 Capture One 都能直接读。删图和 90° 无损旋转时同名 RAW 和 JPG 同步走。"),
+                    ("离线清理模式找闭眼和糊片（⇧⌘K，免费）", "在本机扫描整个文件夹，把相似连拍、重复文件、闭眼和拍糊的照片分好组并标出最清晰的一张。确认后才移进废纸篓，删错了 <kbd>⌘Z</kbd> 就能撤回。"),
+                    ("Pro 多项目工作台与放大到眼睛（⌥⌘B）", "提供宫格、宫格+大图、胶片条、单张和 2–9 张同屏对比五种视图。按 <kbd>E</kbd> 直接放大到人眼查合焦，也能把客户发来的选片编号清单整段粘贴进去自动匹配原图。"),
                 ],
-                "gallery": [
-                    ("settings.webp", 1440, 900, "wide", "1–5 星与 6–9 颜色标签按标准 XMP 保存，快捷键全部可自定义"),
-                    ("cleanup.webp", 1440, 900, "wide", "免费离线清理模式（⇧⌘K）：自动识别相似连拍、重复文件、闭眼与糊片并推荐最佳张"),
-                    ("pro-workbench.webp", 1440, 900, "wide", "Pro 多项目工作台（⌥⌘B）：5 种视图、顶部星级筛选与右侧独立照片信息卡片"),
-                    ("pro-compare.webp", 1440, 900, "wide", "Pro 2–9 图同屏对比：同步缩放与平移，一眼挑出最佳表情与构图"),
-                    ("pro-eyes-zoom.webp", 1440, 900, "wide", "Pro 放大到眼睛（E 键）：自动定位人眼并放大核焦，连拍选人像效率翻倍"),
+                "captions": [
+                    "星级和颜色标签按标准 XMP 保存，所有快捷键都可以在设置里改",
+                    "免费离线清理模式（⇧⌘K）：相似连拍、重复文件、闭眼和糊片自动归组",
+                    "Pro 工作台（⌥⌘B）：按项目整理文件夹，五种视图切换，右侧可随时展开照片信息",
+                    "Pro 2–9 张多图同屏对比，同步缩放和平移，方便在连拍里二选一",
+                    "Pro 放大到眼睛（E 键）：直接跳到人物眼部查看是否拍实",
                 ],
-                "links": [
-                    ("/guides/cull-event-photos/", "几百张活动/婚礼照片高效挑片流程 →"),
-                    ("/guides/match-client-photo-list-mac/", "按客户发来的编号清单批量挑图 →"),
-                    ("/pro/", "查看 Pro 工作台全部能力 →"),
+                "link_labels": [
+                    "几百张活动照片怎么挑片",
+                    "按客户文件名清单批量选图",
+                    "了解 Flipic Lens Pro",
                 ],
             },
             {
                 "id": "batch",
-                "badge": "识字/修复/改名免费 · 搜图 Pro",
-                "title": "6. 打开即复制图中文字、本机以文搜图与批量整理工具",
-                "what": "这个功能是干嘛的：把看图时高频用到的「复制截图文字/表格」「翻找旧图」「修图前批量改名转格式」「修复网页下错后缀的假 JPG」全部集成在一个轻量工具里。",
+                "badge": "识字、修复与改名免费 · 搜图 Pro",
+                "title": "复制图里的文字、搜图和批处理",
+                "what": "平时看截图抄文字、整理网页存下来打不开的假 JPG、按拍摄日期批量改名或把整文件夹 HEIC 转成 JPG，不用再单独找小工具。",
                 "points": [
-                    ("打开即选字、复制表格（免费，离线）", "看图瞬间自动识别文字，鼠标直接拖选复制或右键「复制图中全部文字」；在设置里可选装约 13 MB 的本机高精度 OCR 模型，截图/文档/表格粘贴进 Excel / Numbers 自动保留单元格。"),
-                    ("检测并一键修复错误图片后缀（免费）", "豆包、即梦或网页保存的 PNG / WebP 经常被标成 .jpg 导致访达无缩略图或 PS 打不开。打开即提示真实格式，支持整文件夹一键无损改回正确后缀或转标准 JPEG。"),
-                    ("EXIF 模板批量重命名 & 批量转格式/压缩 & 本机搜图", "支持 <code>{date}_{camera}_{focal}_{seq}</code> 模板批量改名（同步改 .xmp / .MOV / .LRF / .SRT 伴随文件）；整文件夹批量 HEIC 转 JPG / 限长边像素 / 限体积 MB；Pro 还支持离线自然语言搜图（如输入「海边日落」「白猫」直接定位）。"),
+                    ("打开照片就能拖选复制文字（免费，离线）", "图片一打开就开始在本机识别文字，直接拖选复制或右键复制整张。在设置里可选装约 13 MB 的识别模型，截图和表格更准，表格粘进 Numbers 或 Excel 会保留行列。"),
+                    ("发现并修复写错的图片后缀（免费）", "不少网页或 AI 工具会把 PNG、WebP 存成 .jpg，导致访达不显缩略图或 PS 报错。Flipic Lens 打开即提示真实格式，支持整文件夹无损改回正确后缀或转标准 JPEG。"),
+                    ("EXIF 改名、批量转格式和本机搜图", "支持按 <code>{date}_{camera}_{focal}_{seq}</code> 模板改名（同步改 .xmp、实况 .MOV 和大疆/索尼视频伴随文件）；批量转 JPG/PNG/HEIC 时可限长边、限 MB 并抹掉定位或序列号。Pro 还支持离线用自然语言找本地照片。"),
                 ],
-                "gallery": [
-                    ("pro-text.webp", 1440, 900, "wide", "打开照片即识别文字，支持直接拖选复制与离线高精度表格 OCR"),
-                    ("pro-search.webp", 1440, 900, "wide", "Pro 本机离线以文搜图：用自然语言关键词在本地文件夹里秒找目标照片"),
-                    ("convert.webp", 1440, 900, "wide", "批量转格式与尺寸压缩：支持 HEIC/RAW 转 JPG/PNG、限长边、限 MB 与抹除 GPS/序列号"),
+                "captions": [
+                    "打开图片直接选字复制，安装本地模型后表格粘贴进 Excel 保留单元格",
+                    "Pro 本机离线搜图：用日常词句在本地文件夹里找照片，图片不上传",
+                    "批量转换格式与压缩：支持 HEIC/RAW 转 JPG、限制像素和文件大小",
                 ],
-                "links": [
-                    ("/guides/mac-copy-text-from-image-ocr/", "Mac 离线提取图片文字与表格指南 →"),
-                    ("/guides/fix-wrong-image-extension-mac/", "修复 PNG/WebP 假 JPG 后缀报错 →"),
-                    ("/guides/exif-batch-rename-photos-mac/", "按 EXIF 拍摄时间与机身批量重命名 →"),
-                    ("/guides/heic-to-jpg-mac/", "Mac 批量把 HEIC 转为 JPG →"),
+                "link_labels": [
+                    "离线复制图片里的文字与表格",
+                    "修复 PNG/WebP 写成 .jpg 的报错",
+                    "按 EXIF 拍摄信息批量重命名",
+                    "整文件夹 HEIC 批量转 JPG",
                 ],
             },
             {
                 "id": "output",
-                "badge": "相框/水印/打印免费 · 8款胶片与LUT Pro",
-                "title": "7. EXIF 参数相框、胶片滤镜与 .cube LUT、水印及批量打印",
-                "what": "这个功能是干嘛的：覆盖发社交媒体、给客户交付样片以及输出纸质联系表的「最后一公里」——不改原图，一键生成带质感边框、胶片色调、防盗水印或一页多图排版 PDF。",
+                "badge": "相框、水印与打印免费 · 8 款胶片与 LUT Pro",
+                "title": "参数相框、胶片、水印和打印",
+                "what": "发图前想加白边参数、套胶片色、打样片水印，或者把几十张照片排成联系表打印存 PDF，都在导出和打印里一次做好，原图不会动。",
                 "points": [
-                    ("一键加 EXIF 拍摄参数白边相框（⇧B，免费）", "自动在底边排版相机型号、镜头、焦距、光圈、快门、ISO 与日期，支持原比例、4:5、1:1、16:9 及白/黑/模糊背景，单张另存与批量导出均可叠加。"),
-                    ("10 款胶片滤镜 + 自定义 .cube 3D LUT（⇧F）", "「暖调人像」「经典黑白」永久免费，其余 8 款胶片与导入索尼/富士/达芬奇 .cube 3D LUT 为 Pro 功能；支持强度、颗粒、光晕调节，翻片时实时套用预览，按住 <kbd>\\</kbd> 对比原图。"),
-                    ("文字/Logo 水印 & 多图排版打印 / 导出 PDF（⌘P，免费）", "水印支持平铺与九宫格定位及 <code>{index}</code> 自动编号（方便客户按编号回复选片）；选中多张照片按 <kbd>⌘P</kbd> 可设每页 1/2/4/6/9/16 张、边距、文件名与裁切模式，直接打印或另存多页 PDF 联系表。"),
+                    ("自动排版相机参数的白边相框（⇧B，免费）", "勾选「拍摄参数」后，在底边排好相机、镜头、焦距、光圈、快门、ISO 和日期；可选原比例、4:5、1:1、16:9 以及白、黑或模糊背景，单张另存和批量导出都能套。"),
+                    ("十款胶片滤镜和自定义 .cube 3D LUT（⇧F）", "「暖调人像」和「经典黑白」免费，其余八款和导入自定义 .cube LUT 属于 Pro。强度、颗粒、光晕都能调，翻到下一张效果跟着走，按住 <kbd>\\</kbd> 看原片。"),
+                    ("平铺水印和多图排版打印（⌘P，免费）", "支持文字或 Logo 水印，可斜铺或放九宫格，文字里带 <code>{index}</code> 自动编号方便客户选片。选中多张按 <kbd>⌘P</kbd> 可设每页 1 到 16 张、边距和文件名，直接打印或另存 PDF。"),
                 ],
-                "gallery": [
-                    ("exif-frame.webp", 1440, 900, "wide", "免费 EXIF 参数相框（⇧B）：一键排版机身、镜头与曝光参数，适配小红书/朋友圈比例"),
-                    ("film.webp", 1440, 900, "wide", "胶片滤镜与 .cube 3D LUT（⇧F）：实时调节强度、颗粒、光晕并一路翻页预览"),
-                    ("wm-editor.webp", 1440, 900, "wide", "免费导出水印：支持文字/Logo、斜向平铺、九宫格定位与 {index} 选片自动编号"),
-                    ("multi-print.webp", 1440, 900, "wide", "免费批量打印与 PDF 联系表（⌘P）：单页 1–16 张自由排版、边距与打印文件名"),
+                "captions": [
+                    "免费 EXIF 参数相框（⇧B）：底边自动排版相机型号、镜头与曝光参数",
+                    "胶片与 .cube 3D LUT 面板（⇧F）：实时预览强度、颗粒和光晕",
+                    "免费导出水印：支持文字或图片 Logo、平铺、九宫格和自动序号",
+                    "免费批量打印（⌘P）：一页排 1 到 16 张，支持边距、文件名与另存 PDF",
                 ],
-                "links": [
-                    ("/guides/exif-photo-frame-mac/", "Mac 一键加 EXIF 相机参数相框 →"),
-                    ("/guides/cube-lut-preview-photos-mac/", "Mac 预览与套用 .cube 3D LUT →"),
-                    ("/guides/mac-batch-print-photos-contact-sheet-pdf/", "Mac 批量打印多图与 PDF 联系表 →"),
+                "link_labels": [
+                    "给照片加 EXIF 拍摄参数白边",
+                    "在 Mac 上预览与套用 .cube LUT",
+                    "批量打印多张照片或存 PDF 联系表",
                 ],
             },
         ],
     },
     "en": {
-        "path": "/en/features/",
-        "title": "All Features Explained | Flipic Lens for Mac (Viewer, Collage, EXIF, Culling)",
-        "desc": "Visual guide to every Flipic Lens feature on Mac: instant arrow-key browsing, free H/J/K/A focus & exposure overlays, Collage & Poster Studio (vector shapes, photo masks, templates), Pro EXIF & copyright proof, Workbench culling, offline OCR, film/LUTs and batch printing.",
-        "eyebrow": "Complete Visual Tour · 7 Modules · 25 Real Screenshots",
-        "h1": "Every feature explained,<br>in plain English and screenshots",
-        "lede": "Flipic Lens starts as a fast, free Mac photo viewer that fixes Preview’s arrow-key problem—then grows with you into focus inspection, poster & collage layout, Pro EXIF copyright proof, offline OCR and multi-up printing. Here is what each tool actually does, how to invoke it, and what is free vs Pro.",
-        "cta_title": "Free core viewer, focus overlays, grids, OCR, EXIF frames and printing",
+        "title": "Flipic Lens Features | Mac Photo Viewer, Collage, EXIF, Culling & Print",
+        "desc": "What Flipic Lens does on Mac, with real screenshots: arrow-key folder browsing, free focus and clipping overlays, Collage Studio with vector shapes and templates, EXIF and copyright proof, culling, offline OCR and batch printing.",
+        "crumb": "Features",
+        "eyebrow": "Flipic Lens Features",
+        "h1": "What it does,<br>and how it works",
+        "lede": "Flipic Lens started as a fix for macOS Preview not stepping to the next photo in a folder. Over time it grew into focus checks, collage and poster layout, EXIF and copyright proof, culling, offline OCR and printing. Here is each part with real screenshots and clear free vs. Pro notes.",
+        "cta_title": "Viewing, focus overlays, grids, OCR, EXIF frames and printing are free",
+        "home_cta_lead": "<strong>Want a closer look at every tool?</strong> Browse the full feature walkthrough with screenshots and shortcuts.",
+        "home_cta_btn": "See all features",
         "modules": [
             {
                 "id": "viewing",
                 "badge": "Free",
-                "title": "1. Instant Arrow-Key Browsing, Side Filmstrips & 46+ Formats",
-                "what": "What it does: Double-click any single image in Finder and press ← → to browse the entire folder—no library import, no lagging on external drives, and full support for 46+ image & camera RAW formats.",
+                "title": "Browsing, filmstrip & formats",
+                "what": "Double-click one image in Finder and arrow through the entire folder—no catalog import and no format surprises.",
                 "points": [
-                    ("Open one photo, browse the whole folder", "Preloads upcoming full-res frames in the background so 48 MP photos keep up when holding arrow keys. Previews from ExFAT cards and external HDDs cache automatically to your internal SSD for near-local speed."),
-                    ("Bottom, Left, or Right filmstrip docking", "In Settings › Thumbnails, dock the filmstrip along the bottom, left, or right edge. Vertical side strips automatically switch <kbd>↑</kbd> / <kbd>↓</kbd> to previous/next navigation while keeping <kbd>←</kbd> / <kbd>→</kbd> working."),
-                    ("Option+drag center zoom & 18 Finder file icons", "Scroll or pinch to zoom under the cursor, or hold <kbd>⌥ Option</kbd> and drag to smoothly zoom around the image center. Opens JPG, PNG, HEIC, WebP, AVIF, JXL, PSD, ICO, ICNS, EXR, TGA, animated GIF, Live Photos and 26 camera RAW formats with 18 color-coded Finder icons."),
+                    ("Open one file, browse the whole folder", "Press <kbd>←</kbd> <kbd>→</kbd> to move through everything in the directory while upcoming frames decode in the background. Previews from ExFAT cards and external HDDs cache to your Mac’s internal SSD so reopening feels local."),
+                    ("Dock the filmstrip on the bottom, left or right", "Place the thumbnail strip wherever it fits your screen in Settings › Thumbnails. When docked vertically on the left or right, <kbd>↑</kbd> and <kbd>↓</kbd> step through photos too."),
+                    ("Smooth zooming & 46+ formats", "Scroll or pinch to zoom under the pointer, or hold <kbd>⌥ Option</kbd> and drag to zoom smoothly around the image center. Opens JPG, PNG, HEIC, WebP, AVIF, JXL, PSD, ICO, ICNS, EXR, TGA, animated GIF, Live Photos and 26 camera RAW formats with 18 Finder icons."),
                 ],
-                "gallery": [
-                    ("filmstrip.webp", 1440, 900, "wide", "Browse entire folders with arrow keys, quick ⇅ sort, and bottom or vertical side filmstrips"),
-                    ("format-badges-en.webp", 1440, 900, "wide", "46+ formats including PSD, ICO, ICNS, AVIF, WebP and 26 camera RAWs with color-coded badges"),
+                "captions": [
+                    "Open a single photo to browse the whole folder, with bottom or vertical side filmstrips and quick ⇅ sorting",
+                    "46+ image formats and 26 camera RAWs, with optional format badges and 18 color-coded Finder icons",
                 ],
-                "links": [
-                    ("/en/guides/mac-preview-next-image/", "Why Mac Preview won’t arrow to the next image →"),
-                    ("/en/guides/mac-image-viewer-psd-ico-icns-webp-avif-finder-icons/", "Full list of 46+ formats & Finder icons →"),
-                    ("/en/guides/fast-photo-viewer-external-hard-drive-mac/", "How external drive SSD caching works →"),
+                "link_labels": [
+                    "Arrow to the next photo on Mac",
+                    "46+ formats & Finder file icons",
+                    "Speed up photos on external drives",
                 ],
             },
             {
                 "id": "inspection",
                 "badge": "Free",
-                "title": "2. Focus Check (H / J / K / A) & Side-by-Side Compare",
-                "what": "What it does: Verify critical sharpness, highlight clipping, shadow crush and camera AF points directly inside the viewer—without launching a heavy RAW editor.",
+                "title": "Focus check, exposure & side-by-side compare",
+                "what": "Check sharpness, blown highlights, crushed shadows and camera AF points right in the viewer—without opening Lightroom.",
                 "points": [
-                    ("Hold 0 for instant 100% loupe under the cursor", "Point at an eye or detail and hold <kbd>0</kbd> to jump straight to 100% pixel sharpness centered on the cursor; release to snap back to fit."),
-                    ("Free 4-in-1 inspection suite (H / J / K / A)", "Press <kbd>H</kbd> for live RGB & luminance histograms, <kbd>J</kbd> for red highlight / blue shadow zebras, <kbd>K</kbd> for focus peaking, and <kbd>A</kbd> to overlay the camera’s original AF point (EXIF SubjectArea, XMP MWG-RS, Sony/Fujifilm MakerNotes)."),
-                    ("Synchronized 2-up & 4-up comparison", "Press <kbd>C</kbd> for 2-up or <kbd>⇧C</kbd> for 4-up comparison with locked pan and zoom so you can compare sharp eyes across bursts."),
+                    ("Hold 0 for a 100% loupe under the pointer", "Move the cursor over an eye or fine detail and hold <kbd>0</kbd> to jump straight to 100%; release to return to fit."),
+                    ("Histogram, zebras, focus peaking & AF box", "Press <kbd>H</kbd> for live RGB histograms, <kbd>J</kbd> for red/blue clipping zebras, <kbd>K</kbd> for focus peaking, and <kbd>A</kbd> for the camera’s original AF point (EXIF SubjectArea, XMP MWG-RS and Sony/Fujifilm MakerNotes). All four are free."),
+                    ("2-up and 4-up synchronized compare", "Press <kbd>C</kbd> for two photos side by side or <kbd>⇧C</kbd> for four. Zoom and pan move together so you can compare sharp eyes across bursts."),
                 ],
-                "gallery": [
-                    ("zoom.webp", 1440, 900, "wide", "Hold 0 to zoom straight to 100% at the cursor position for instant sharpness verification"),
-                    ("inspect-suite-en.webp", 1440, 900, "wide", "Free technical overlays: live histogram (H), clipping zebras (J), focus peaking (K) and AF box (A)"),
+                "captions": [
+                    "Hold 0 over any detail to check 100% sharpness instantly, then release to fit",
+                    "Free inspection overlays: live histogram (H), clipping zebras (J), focus peaking (K) and AF box (A)",
                 ],
-                "links": [
-                    ("/en/guides/check-focus-histogram-zebra-mac/", "Check focus, histograms & zebras on Mac →"),
-                    ("/en/guides/view-raw-files-mac/", "View 26 camera RAW formats on Mac →"),
+                "link_labels": [
+                    "Check focus, histograms & zebras",
+                    "View 26 camera RAW formats on Mac",
                 ],
             },
             {
                 "id": "collage",
-                "badge": "Grids & Strips Free · Freeform Pro",
-                "title": "3. Collage & Poster Studio (Shapes, Photo Masks, Typography & Reusable Templates)",
-                "what": "What it does: An InDesign-inspired Mac collage and poster studio with separated frame/photo math—combining free grids & strips with a Pro Freeform canvas featuring vector shapes, drag-photo-into-shape masks, editorial typography and reusable .flipiclayout templates.",
+                "badge": "Grids & strips free · Freeform Pro",
+                "title": "Collage & poster layout",
+                "what": "Go from quick grids and stitched strips to magazine posters with vector shapes, photo masks, custom typography and reusable templates.",
                 "points": [
-                    ("3 layout modes + resizable vertical Photo Box", "Standard Grids and Horizontal/Vertical Strips are free. Freeform Canvas adds paper/solid/gradient/custom backdrops, local sub-grids, grouping (⌘G), and a Photo Box that docks bottom or left (drag right edge 108–360 pt to enlarge thumbnails)."),
-                    ("8 vector shapes & drag-to-mask photo frames", "Add rectangles, ellipses, arches, capsules, diamonds, hexagons, stars, lines and hollow outline frames. Style opacity, fill, dashed borders and shadows—or drop any photo onto a closed shape to mask it into an Arch or Circle frame immediately."),
-                    ("Poster-grade typography & 4 one-click presets", "Supports rich text runs, B/I/U/Uppercase toggles, tracking, line height, vertical CJK and curved arc text, glyph drop shadows, text outlines and translucent pill backdrops. Includes Magazine Header, Date Stamp, Auto-EXIF Info Pill and Curved Emblem presets."),
-                    ("Export reusable .flipiclayout templates", "Save any layout to My Templates or export a single .flipiclayout file: backgrounds, decorative shapes and typography stay intact, while masked photos become numbered Arch/Circle dashed placeholders ready for 1-click Fill in Order."),
+                    ("Grids, strips & freeform canvas", "Standard grids and horizontal/vertical strips are free. On the Pro Freeform canvas, pick paper, solid, gradient or custom image backdrops and arrange any selection into a local 2×2 or 3×3 grid without moving the rest. Dock the Photo Box on the left and drag its edge wider (108–360 pt) for larger thumbnails."),
+                    ("Vector shapes that double as photo masks", "Add rectangles, ellipses, arches, capsules, diamonds, hexagons, stars, lines and hollow outline frames. Style opacity, fill, stroke and dashes for decoration—or drop a photo into any closed shape to clip it cleanly while keeping crop, frame zoom and borders editable."),
+                    ("Poster typography & starter presets", "Style text with rich runs, bold/italic/underline/uppercase toggles, tracking, line height, vertical CJK or curved arc paths, glyph shadows, outlines and rounded pill backdrops. Includes four starter presets—including an EXIF pill that reads camera settings straight from your photo."),
+                    ("Save as reusable .flipiclayout templates", "Save any layout to My Templates or export a single <code>.flipiclayout</code> file. Backgrounds, decorative shapes and text stay intact, while arch or circle photos become numbered placeholders ready for Fill in Order."),
                 ],
-                "gallery": [
-                    ("collage-poster-shapes.webp", 1600, 992, "wide", "Vector shapes & poster presets on the left, live shape inspector on the right (opacity, fill, stroke, dash, radius)"),
-                    ("collage-poster-mask.webp", 1600, 992, "wide", "Drag a photo into an Arch or Ellipse shape to mask it; switch frame shapes or adjust inner/frame zoom anytime"),
-                    ("collage-poster-text.webp", 1600, 992, "wide", "Upgraded poster text editor: B/I/U/AA quick styles, line height, glyph shadow/outline, and rounded pill backdrops"),
-                    ("collage-tray-left.webp", 1600, 997, "wide", "Dock the Photo Box vertically on the left and drag its right edge wider for large, crisp thumbnails"),
-                    ("collage-poster-template.webp", 1080, 1440, "portrait", "Save or export as .flipiclayout: decorative frames and text stay intact while Arch/Circle photos turn into numbered placeholders"),
-                    ("collage-poster-export.webp", 1080, 1440, "portrait", "1:1 vector-crisp exported poster—also supports multi-page albums, transparent PNG drag-out and reusable Output Box groups"),
+                "captions": [
+                    "Shape tools and poster text presets on the left; opacity, fill, stroke and dash controls on the right",
+                    "Drop a photo into an Arch or Circle shape to mask it, or switch frame shapes and frame zoom on existing photos",
+                    "Text editor with B/I/U/Uppercase toggles, line height, glyph shadow, outline and rounded backdrops",
+                    "Dock the Photo Box vertically on the left and drag its edge wider to see thumbnails clearly",
+                    "Saved as a .flipiclayout template: decorative frames and text remain while masked photos turn into numbered placeholders",
+                    "Exported poster matching the canvas layout, vector shapes and typography 1:1",
                 ],
-                "links": [
-                    ("/en/guides/mac-photo-collage-maker-grid-freeform/", "Complete Mac Collage & Poster Studio guide →"),
-                    ("/en/guides/combine-photos-side-by-side-vertical-mac/", "Stitch photos side by side or vertically →"),
+                "link_labels": [
+                    "Collage Studio walkthrough",
+                    "Combine photos into a long strip",
                 ],
             },
             {
                 "id": "exif",
-                "badge": "Core Info Free · Pro EXIF & Proof",
-                "title": "4. EXIF & Gear Inspector, Custom Sidebar & Offline Copyright Proof",
-                "what": "What it does: Read everyday shooting parameters and IPTC captions with one key (I), or unlock deep MakerNotes hardware fingerprints (body/lens serials, shutter count) and offline authorship proof PDFs (⌘I).",
+                "badge": "Core info free · Pro EXIF & proof",
+                "title": "Photo info, Pro EXIF & copyright proof",
+                "what": "Press I for everyday camera settings and captions, or ⌘I in Pro to inspect hardware serials, shutter count and export an offline authorship proof.",
                 "points": [
-                    ("Classic camera-first Photo Info (I, free)", "Shows camera, lens, shutter, aperture, ISO, focal length, date, color profile and IPTC captions (with on-device translation on macOS 15+) plus on-demand GPS map. Includes RAF embedded-JPEG fallback for newer Fujifilm bodies on older macOS."),
-                    ("Searchable Pro EXIF & custom pinned sidebar (⌘I, Pro)", "Search 60+ EXIF and MakerNotes tags including Nikon, Sony, Canon and Fujifilm body/lens serial numbers and shutter counts. Pin or unpin fields to customize both Essentials and All views in the sidebar."),
-                    ("1-click offline Copyright & Metadata Proof (Pro)", "Export a clean PDF/PNG proof sheet directly on your Mac combining body/lens serials, shutter count, adjacent unpublished shots from the same body and SHA-256 file hashes—no cloud uploads."),
+                    ("Camera-first Photo Info (I, free)", "Shows camera, lens, shutter, aperture, ISO, focal length, date, color profile and IPTC captions (with on-device translation on macOS 15+), plus an on-demand map. Includes RAF embedded-JPEG fallback for newer Fujifilm bodies on older macOS."),
+                    ("Searchable Pro EXIF & pinned sidebar (⌘I, Pro)", "Search 60+ EXIF and MakerNotes tags including Nikon, Sony, Canon and Fujifilm body/lens serial numbers and shutter counts. Pin or unpin fields to decide what shows in both Essentials and All."),
+                    ("Offline copyright & metadata proof (Pro)", "Generate a clean PDF or PNG right on your Mac with hardware serials, shutter count, adjacent unpublished shots from the same body and SHA-256 hashes—nothing leaves your computer."),
                 ],
-                "gallery": [
-                    ("exif.webp", 1440, 900, "wide", "Free I-key Photo Info panel with classic camera-first layout, IPTC captions and on-demand map"),
-                    ("pro-exif-en.webp", 1440, 900, "wide", "Pro EXIF Inspector (⌘I): search hardware serials and shutter counts, pin fields to your sidebar"),
-                    ("copyright-proof-en.webp", 1440, 900, "wide", "Offline Original Work Ownership & Metadata Proof PDF with hardware fingerprints and SHA-256"),
+                "captions": [
+                    "Free I-key Photo Info panel with camera settings first, IPTC captions and an on-demand map",
+                    "Pro EXIF (⌘I): search body/lens serial numbers and shutter counts, and pin fields to your sidebar",
+                    "Offline authorship proof PDF combining hardware fingerprints, adjacent frames and SHA-256 hashes",
                 ],
-                "links": [
-                    ("/en/guides/view-exif-data-photo-info-mac/", "How to view EXIF & photo metadata on Mac →"),
-                    ("/en/guides/check-shutter-count-serial-copyright-proof-mac/", "Check shutter count, serials & prove authorship →"),
-                    ("/en/guides/read-iptc-caption-mac/", "Read & translate IPTC captions on Mac →"),
+                "link_labels": [
+                    "View EXIF & photo info on Mac",
+                    "Check shutter count & prove authorship",
+                    "Read & translate IPTC captions",
                 ],
             },
             {
                 "id": "culling",
-                "badge": "Ratings & Cleanup Free · Workbench Pro",
-                "title": "5. Lightroom XMP Culling, 5-View Pro Workbench & On-Device AI Cleanup",
-                "what": "What it does: Cull hundreds or thousands of event and wedding photos before importing into Lightroom—grouping bursts, closed eyes and blurry shots completely offline.",
+                "badge": "Ratings & cleanup free · Workbench Pro",
+                "title": "Ratings, Cleanup Mode & Workbench",
+                "what": "Trim a shoot down to the keepers before importing into Lightroom—ratings, color labels and RAW+JPG pairs stay in sync.",
                 "points": [
-                    ("1–5★ ratings & 6–9 color labels synced via XMP (free)", "Writes standard XMP metadata (losslessly in JPEG/HEIC, sidecar .xmp for RAW) recognized by Lightroom, Bridge and Capture One. Deletes and 90° lossless rotations keep RAW+JPG pairs in sync."),
-                    ("Offline Cleanup Mode (⇧⌘K, free)", "Scans your folder on-device to group burst sequences, exact duplicates, closed-eye portraits and blurry frames, recommending the sharpest pick—nothing moves to Trash until you confirm."),
-                    ("Pro 5-view Workbench, 2–9 Compare & Eye Zoom (⌥⌘B)", "Switch between Grid, Grid+Loupe, Filmstrip (bottom/left/right), Single and 2–9 Multi-Compare. Press <kbd>E</kbd> to jump straight to faces/eyes, or match selections from a client’s filename list."),
+                    ("Lightroom-compatible stars & color labels (free)", "Rate 1–5 with number keys and tag colors with 6–9. Saved as standard XMP (losslessly in JPEG/HEIC, sidecar .xmp for RAW) so Lightroom, Bridge and Capture One read them directly. Deletes and 90° lossless rotations keep RAW+JPG pairs together."),
+                    ("Offline Cleanup Mode (⇧⌘K, free)", "Scans the folder on your Mac to group bursts, exact duplicates, blinks and blurry shots, marking the sharpest frame in each group. Nothing moves to Trash until you confirm, and <kbd>⌘Z</kbd> undoes it."),
+                    ("Pro 5-view Workbench & Eye Zoom (⌥⌘B)", "Switch between Grid, Grid+Loupe, Filmstrip, Single and 2–9 Multi-Compare. Press <kbd>E</kbd> to jump straight to portrait eyes, or paste a client’s filename list to select matching originals automatically."),
                 ],
-                "gallery": [
-                    ("settings-en.webp", 1440, 900, "wide", "Lightroom-compatible 1–5★ ratings, color labels and fully customizable keyboard shortcuts"),
-                    ("cleanup-en.webp", 1440, 900, "wide", "Free on-device Cleanup Mode (⇧⌘K) groups bursts, duplicates, blinks and blurry shots"),
-                    ("pro-workbench-en.webp", 1440, 900, "wide", "Pro 5-view Workbench (⌥⌘B) with project tabs, star filters and docked Photo Info"),
-                    ("pro-compare-en.webp", 1440, 900, "wide", "Pro 2–9 Multi-Compare with synchronized zoom and pan across candidate shots"),
-                    ("pro-eyes-zoom.webp", 1440, 900, "wide", "Pro Eye Zoom (E key) jumps straight to portrait eyes to verify critical focus"),
+                "captions": [
+                    "Standard XMP stars and color labels, with every shortcut customizable in Settings",
+                    "Free offline Cleanup Mode (⇧⌘K) groups bursts, duplicates, closed eyes and blurry frames",
+                    "Pro Workbench (⌥⌘B) with five views, project tabs, star filters and docked Photo Info",
+                    "Pro 2–9 Multi-Compare with synchronized zoom and pan across candidate shots",
+                    "Pro Eye Zoom (E) jumps directly to portrait eyes to verify focus",
                 ],
-                "links": [
-                    ("/en/guides/cull-photos-on-mac/", "Fast event & wedding photo culling workflow →"),
-                    ("/en/guides/match-client-photo-list-mac/", "Match photos from a client’s filename list →"),
-                    ("/en/pro/", "See everything in Flipic Lens Pro →"),
+                "link_labels": [
+                    "Cull event & wedding photos faster",
+                    "Match a client’s filename list",
+                    "See everything in Pro",
                 ],
             },
             {
                 "id": "batch",
-                "badge": "OCR, Rename & Repair Free · Search Pro",
-                "title": "6. Instant Offline OCR, Local AI Search & Batch File Tools",
-                "what": "What it does: Copy text or tables directly off any photo or screenshot, search local folders in plain language, fix misnamed .jpg extensions, batch rename by EXIF, and convert/compress whole folders.",
+                "badge": "OCR, repair & rename free · Search Pro",
+                "title": "Copy text, local search & batch tools",
+                "what": "Pull text or tables out of screenshots, fix misnamed .jpg extensions, rename by EXIF or convert folders of HEIC files without extra utilities.",
                 "points": [
-                    ("Drag-select text & tables straight off any image (free, offline)", "Text recognition starts the moment a photo opens—select and copy immediately, or right-click to copy the whole page. An optional ~13 MB on-device OCR model preserves table cells when pasting into Excel or Numbers."),
-                    ("Detect & fix wrong image extensions (free)", "PNG and WebP files saved from web/AI tools with a fake .jpg extension break Finder thumbnails and Photoshop. Flipic Lens flags mismatches immediately and repairs entire folders losslessly."),
-                    ("EXIF batch rename, HEIC-to-JPG conversion & local search", "Rename batches with <code>{date}_{camera}_{focal}_{seq}</code> (syncing .xmp, Live .MOV and drone/camera sidecars); batch convert/resize with target MB limits and optional GPS/serial stripping; Pro adds offline natural-language photo search."),
+                    ("Select text & tables straight off any image (free, offline)", "Recognition starts the moment an image opens—drag to copy or grab the whole page from the right-click menu. An optional ~13 MB local OCR model keeps table rows and columns when pasting into Excel or Numbers."),
+                    ("Spot & fix wrong image extensions (free)", "PNG and WebP files saved as .jpg break Finder thumbnails and Photoshop. Flipic Lens flags the real format immediately and fixes a whole folder losslessly."),
+                    ("EXIF rename, batch convert & local search", "Rename folders with <code>{date}_{camera}_{focal}_{seq}</code> (keeping .xmp, Live .MOV and camera/drone sidecars in sync), batch convert/resize with target MB caps and optional GPS/serial removal, or search local folders in plain language with Pro."),
                 ],
-                "gallery": [
-                    ("pro-text-en.webp", 1440, 900, "wide", "Instant offline text recognition with optional high-accuracy table OCR"),
-                    ("pro-search-en.webp", 1440, 900, "wide", "Pro on-device semantic search finds photos by plain-language descriptions without cloud uploads"),
-                    ("convert.webp", 1440, 900, "wide", "Batch convert & compress folders to JPG/PNG/HEIC with long-edge, MB caps and privacy stripping"),
+                "captions": [
+                    "Offline text selection right on the photo, with optional high-accuracy table OCR",
+                    "Pro local search finds photos by plain-language descriptions without cloud uploads",
+                    "Batch convert & resize folders with long-edge limits, MB caps and metadata privacy toggles",
                 ],
-                "links": [
-                    ("/en/guides/copy-text-from-image-mac-offline/", "Copy text & tables from images offline →"),
-                    ("/en/guides/fix-wrong-image-extension-mac/", "Fix misnamed PNG/WebP .jpg files on Mac →"),
-                    ("/en/guides/exif-batch-rename-photos-mac/", "Batch rename photos by EXIF metadata →"),
-                    ("/en/guides/batch-convert-heic-to-jpg-mac/", "Batch convert HEIC to JPG on Mac →"),
+                "link_labels": [
+                    "Copy text & tables offline",
+                    "Fix misnamed PNG/WebP .jpg files",
+                    "Batch rename by EXIF metadata",
+                    "Batch convert HEIC to JPG",
                 ],
             },
             {
                 "id": "output",
-                "badge": "Frames, Watermarks & Print Free · LUTs Pro",
-                "title": "7. EXIF Photo Frames, Film & .cube LUTs, Watermarks & Batch Print",
-                "what": "What it does: Handle every final delivery step without touching your originals—add gallery EXIF borders, preview film looks or .cube 3D LUTs, apply proofing watermarks, or print multi-up contact sheets.",
+                "badge": "Frames, watermarks & print free · LUTs Pro",
+                "title": "EXIF frames, film looks, watermarks & print",
+                "what": "Finish photos for sharing, client proofs or paper contact sheets without ever altering the original files.",
                 "points": [
-                    ("1-click EXIF Photo Frames (⇧B, free)", "Automatically typesets camera, lens, focal length, aperture, shutter, ISO and date on white, black or blurred borders in original, 4:5, 1:1 or 16:9 aspect ratios—works on single saves and batch exports."),
-                    ("10 Film Looks & custom .cube 3D LUTs (⇧F)", "Two film looks are permanently free; Pro unlocks all 10 looks plus custom Sony, Fujifilm, DaVinci or Adobe .cube 3D LUT imports with intensity, grain and halation sliders and live arrow-key preview."),
-                    ("Watermarks & multi-up printing / PDF contact sheets (⌘P, free)", "Stamp tiled or 9-position text/logo watermarks with <code>{index}</code> numbering for client proofing. Press <kbd>⌘P</kbd> with one or many photos selected to print 1, 2, 4, 6, 9 or 16 per page—or save directly as a multi-page PDF contact sheet."),
+                    ("EXIF photo frames (⇧B, free)", "Automatically sets camera, lens, focal length, aperture, shutter, ISO and date along clean white, black or blurred borders in original, 4:5, 1:1 or 16:9 ratios—for single saves or batch exports."),
+                    ("10 film looks & custom .cube 3D LUTs (⇧F)", "Two film looks are free; Pro adds the other eight plus custom .cube 3D LUT imports. Adjust strength, grain and halation, keep the look active as you arrow through a folder, and hold <kbd>\\</kbd> to check the original."),
+                    ("Watermarks & multi-up printing / PDF (⌘P, free)", "Add tiled or 9-position text/logo watermarks with <code>{index}</code> numbering for client selection. Press <kbd>⌘P</kbd> with multiple photos selected to lay out 1–16 per page and print or save a multi-page PDF contact sheet."),
                 ],
-                "gallery": [
-                    ("exif-frame-en.webp", 1440, 900, "wide", "Free EXIF Photo Frames (⇧B) with automatic camera, lens and exposure typography"),
-                    ("film-en.webp", 1440, 900, "wide", "Film Looks & .cube 3D LUT panel (⇧F) with strength, grain and halation sliders"),
-                    ("wm-editor-en.webp", 1440, 900, "wide", "Free watermark editor supporting text, custom logos, tiled overlays and {index} numbering"),
-                    ("multi-print-en.webp", 1440, 900, "wide", "Free multi-photo print & PDF contact sheets (⌘P) with 1–16 photos per page"),
+                "captions": [
+                    "Free EXIF Photo Frames (⇧B) with automatic camera, lens and exposure labels",
+                    "Film Looks & .cube 3D LUT panel (⇧F) with strength, grain and halation sliders",
+                    "Free watermark editor for text or logo overlays, tiled or 9-position, with {index} numbering",
+                    "Free multi-photo print & PDF contact sheets (⌘P) supporting 1–16 photos per page",
                 ],
-                "links": [
-                    ("/en/guides/exif-photo-frame-mac/", "Add an EXIF camera parameter frame on Mac →"),
-                    ("/en/guides/cube-lut-preview-photos-mac/", "Preview & apply .cube 3D LUTs on Mac →"),
-                    ("/en/guides/print-multiple-photos-one-page-contact-sheet-mac/", "Print multiple photos per page & PDF contact sheets →"),
+                "link_labels": [
+                    "Add EXIF camera borders on Mac",
+                    "Preview & apply .cube 3D LUTs",
+                    "Print multiple photos per page & PDF",
                 ],
             },
         ],
@@ -334,36 +419,66 @@ MODULES = {
 }
 
 
-def render_features_page(lang, *, head, header, footer, download_block, shot, crumbs_schema, app_schema):
-    data = MODULES[lang]
-    path = data["path"]
-    crumb_label = "功能详解" if lang == "zh" else "Features"
+def load_all_feature_locales():
+    """Load translated feature data for the 12 additional locales if present."""
+    from pathlib import Path
+    import importlib
+    d = Path(__file__).resolve().parent / "locales" / "features_i18n"
+    if not d.exists():
+        return
+    for p in sorted(d.glob("*.py")):
+        if p.name.startswith("_"):
+            continue
+        mod = importlib.import_module(f"locales.features_i18n.{p.stem}")
+        data = getattr(mod, "DATA", None)
+        if isinstance(data, dict):
+            MODULES.update(data)
+
+
+def home_features_cta(lang):
+    d = MODULES.get(lang) or MODULES["en"]
+    return d["home_cta_lead"], d["home_cta_btn"]
+
+
+def render_features_page(lang, *, path, head, header, footer, download_block, shot, crumbs_schema, app_schema, alt_map):
+    data = MODULES.get(lang) or MODULES["en"]
+    use_zh_img = lang in ("zh", "zh-hant")
     schema = [
-        crumbs_schema(lang, crumb_label, path, parent_guides=False),
+        crumbs_schema(lang, data["crumb"], path, parent_guides=False),
         app_schema(lang, data["desc"]),
     ]
     out = head(lang, path, data["title"], data["desc"], schema) + header(lang, path)
 
     toc_links = "".join(
-        f'<a class="feat-pill" href="#{m["id"]}">{_esc(m["title"].split(" ", 1)[1])}</a>'
+        f'<a class="feat-pill" href="#{m["id"]}">{_esc(m["title"])}</a>'
         for m in data["modules"]
     )
 
     sections = []
     for m in data["modules"]:
+        mid = m["id"]
         points_html = "".join(
             f'<div class="feat-point"><h3>{_esc(h)}</h3><p>{b}</p></div>'
             for h, b in m["points"]
         )
-        gal_count = len(m["gallery"])
-        cols_cls = "cols-3" if gal_count in (3, 6) else "cols-2"
+        gal_spec = MODULE_GALLERIES[mid]
+        cols_cls = "cols-3" if len(gal_spec) in (3, 6) else "cols-2"
         figs = []
-        for img, w, h, kind, cap in m["gallery"]:
+        for (img_zh, img_en, w, h, kind), cap in zip(gal_spec, m["captions"]):
+            img = img_zh if use_zh_img else img_en
             cls = "feat-fig portrait" if kind == "portrait" else "feat-fig"
             figs.append(f'<figure class="{cls}">{shot(img, cap, w, h)}<figcaption>{_esc(cap)}</figcaption></figure>')
         gallery_html = f'<div class="feat-gallery {cols_cls}">{"".join(figs)}</div>'
-        links_html = "".join(f'<a href="{href}">{_esc(txt)}</a>' for href, txt in m["links"])
-        sections.append(f"""<section class="wrap feat-module" id="{m['id']}">
+
+        links = []
+        for en_key, label in zip(MODULE_GUIDE_KEYS[mid], m["link_labels"]):
+            grp = alt_map.get(en_key) or {}
+            href = grp.get(lang)
+            if href:
+                links.append(f'<a href="{href}">{_esc(label)} →</a>')
+        links_html = f'<div class="feat-links">{"".join(links)}</div>' if links else ""
+
+        sections.append(f"""<section class="wrap feat-module" id="{mid}">
   <div class="feat-head">
     <span class="feat-badge">{_esc(m['badge'])}</span>
     <h2>{_esc(m['title'])}</h2>
@@ -371,7 +486,7 @@ def render_features_page(lang, *, head, header, footer, download_block, shot, cr
   </div>
   <div class="feat-points">{points_html}</div>
   {gallery_html}
-  <div class="feat-links">{links_html}</div>
+  {links_html}
 </section>
 """)
 
@@ -380,7 +495,7 @@ def render_features_page(lang, *, head, header, footer, download_block, shot, cr
   <p class="eyebrow rise">{_esc(data['eyebrow'])}</p>
   <h1 class="rise">{data['h1']}</h1>
   <p class="lede rise">{_esc(data['lede'])}</p>
-  <nav class="feat-toc" aria-label="{_esc(crumb_label)}">{toc_links}</nav>
+  <nav class="feat-toc" aria-label="{_esc(data['crumb'])}">{toc_links}</nav>
 </section>
 {"".join(sections)}
 <section class="wrap end">

@@ -3,9 +3,9 @@
 STUDIO = {
     "zh": {
         "collage": (
-            "拼图与海报工作台，几张照片排一页",
-            "在「工具 › 拼图工作台」里，选几张照片做成九宫格，或把一组横幅接成竖向长图。常规网格和横竖长图永久免费；照片盒支持放到底部或左侧竖排拉宽放大，拼图自动保存，下次从「最近在拼」接着改。",
-            "用 <strong>Pro 的底图自由拼</strong>做相册与海报时，内置矩形/椭圆/拱门/胶囊/星形/直线/空心框等 8 种矢量形状（拖入照片直接裁剪成异形相框），支持行距/投影/描边/底框文字与 4 套海报字组预设（含自动读 EXIF 相机参数条），整套版式还能一键导出成可复用的 <code>.flipiclayout</code> 模板。详情见 <a href=\"/features/#collage\">多图功能详解</a> 与 <a href=\"/guides/mac-photo-collage-grid-freeform/\">Mac 拼图指南</a>。",
+            "拼图与海报，几张照片排一页",
+            "在「工具 › 拼图工作台」里，选几张照片排成九宫格，或把一组横幅接成竖向长图。常规网格和横竖长图免费；照片盒可以放到底部，也可以切到左侧竖排并拖宽。拼图自动存在这台 Mac 上，下次从「最近在拼」接着改。",
+            "用 <strong>Pro 的底图自由拼</strong>做相册或海报时，除了框选几张局部排成 2×2，还可以加矩形、椭圆、拱门、直线和空心细线框，把照片直接拖进形状里裁剪；文字支持行距、投影、描边和底框，做好的版式还能存成 <code>.flipiclayout</code> 模板下次换图复用。详见 <a href=\"/features/#collage\">功能说明</a> 或 <a href=\"/guides/mac-photo-collage-grid-freeform/\">拼图教程</a>。",
             "拼图工作台的纸质底图上排着多张风景照，右侧可调选中组合的间距和描边",
         ),
         "exif": (
@@ -34,8 +34,8 @@ STUDIO = {
     "en": {
         "collage": (
             "Lay out an album page or poster in Collage Studio",
-            "Open Tools › Collage Studio to arrange picks in a grid or stitch landscapes into a vertical strip—standard grids and strips are free, with a Photo Box that docks bottom or resizable left.",
-            "On the <strong>Pro Freeform Canvas</strong>, add 8 vector shapes (arch, ellipse, capsule, star, line, hollow frames) and drop any photo inside to mask it, style poster text with line height, glyph shadow/outline, pill backdrops and auto-EXIF presets, and export reusable <code>.flipiclayout</code> templates. See the <a href=\"/en/features/#collage\">visual feature tour</a> or <a href=\"/en/guides/mac-photo-collage-maker-grid-freeform/\">Collage Studio guide</a>.",
+            "Open Tools › Collage Studio to arrange picks in a grid or stitch landscapes into a vertical strip. Standard grids and strips are free, and the Photo Box docks along the bottom or resizable left.",
+            "On the <strong>Pro Freeform Canvas</strong>, add vector shapes (arch, ellipse, capsule, star, line and hollow frames) and drop photos right into them to mask, style poster text with line height, shadows and pill backdrops, and save reusable <code>.flipiclayout</code> templates. See <a href=\"/en/features/#collage\">Features</a> or the <a href=\"/en/guides/mac-photo-collage-maker-grid-freeform/\">Collage Studio guide</a>.",
             "Landscape photos on a paper backdrop in Collage Studio with spacing and border controls for the selection",
         ),
         "exif": (
