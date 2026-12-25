@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh-Hans</string>
+	<key>CFBundleDisplayName</key>
+	<string>Flipic Lens Classic</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>jpg</string>
+				<string>jpeg</string>
+				<string>png</string>
+				<string>heic</string>
+				<string>heif</string>
+				<string>tif</string>
+				<string>tiff</string>
+				<string>gif</string>
+				<string>bmp</string>
+				<string>psd</string>
+				<string>tga</string>
+				<string>jp2</string>
+				<string>webp</string>
+				<string>cr2</string>
+				<string>cr3</string>
+				<string>nef</string>
+				<string>arw</string>
+				<string>raf</string>
+				<string>dng</string>
+				<string>orf</string>
+				<string>rw2</string>
+				<string>pef</string>
+				<string>srw</string>
+				<string>3fr</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>Image</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>FlipicClassic</string>
+	<key>CFBundleIconFile</key>
+	<string>Flipic</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.xmasdong.photoview.classic</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Flipic Lens Classic</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.photography</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>10.13</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>
