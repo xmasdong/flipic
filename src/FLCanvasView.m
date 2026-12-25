@@ -11,8 +11,12 @@
 @property (nonatomic, assign) NSPoint preLoupePan;
 @property (nonatomic, strong, nullable) NSTimer *gifTimer;
 @property (nonatomic, assign) NSUInteger gifFrameIndex;
-@property (nonatomic, strong, nullable) NSImage *cachedRotated;
+@property (nonatomic, strong, nullable) NSImage *cachedTransformed;
 @property (nonatomic, assign) NSInteger cachedRotation;
+@property (nonatomic, assign) BOOL cachedFlipH;
+@property (nonatomic, assign) BOOL cachedFlipV;
+@property (nonatomic, strong, nullable) NSImage *cachedClipping;
+@property (nonatomic, strong, nullable) NSImage *cachedPeaking;
 @end
 
 @implementation FLCanvasView
@@ -22,6 +26,7 @@
     if (self) {
         _zoomScale = 1.0;
         _panOffset = NSZeroPoint;
+        _cachedRotation = -1;
         [self registerForDraggedTypes:@[NSFilenamesPboardType]];
     }
     return self;
@@ -33,14 +38,22 @@
 
 - (BOOL)acceptsFirstResponder { return YES; }
 
-- (void)setDecodedImage:(nullable FLDecodedImage *)decoded rotationCW:(NSInteger)rotation resetZoom:(BOOL)reset {
+- (void)invalidateTransformCache {
+    self.cachedTransformed = nil;
+    self.cachedRotation = -1;
+    self.cachedClipping = nil;
+    self.cachedPeaking = nil;
+}
+
+- (void)setDecodedImage:(nullable FLDecodedImage *)decoded rotationCW:(NSInteger)rotation flipH:(BOOL)flipH flipV:(BOOL)flipV resetZoom:(BOOL)reset {
     [self.gifTimer invalidate];
     self.gifTimer = nil;
     self.gifFrameIndex = 0;
     self.decoded = decoded;
-    self.rotationCW = rotation;
-    self.cachedRotated = nil;
-    self.cachedRotation = -1;
+    _rotationCW = ((rotation % 360) + 360) % 360;
+    _flipH = flipH;
+    _flipV = flipV;
+    [self invalidateTransformCache];
     self.zeroLoupeActive = NO;
     if (reset) {
         self.zoomScale = 1.0;
@@ -55,16 +68,37 @@
 
 - (void)setRotationCW:(NSInteger)rotationCW {
     _rotationCW = ((rotationCW % 360) + 360) % 360;
-    self.cachedRotated = nil;
-    self.cachedRotation = -1;
+    [self invalidateTransformCache];
     [self setNeedsDisplay:YES];
 }
 
-- (void)setCompareMode:(BOOL)compareMode {
-    _compareMode = compareMode;
+- (void)setFlipH:(BOOL)flipH {
+    _flipH = flipH;
+    [self invalidateTransformCache];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setFlipV:(BOOL)flipV {
+    _flipV = flipV;
+    [self invalidateTransformCache];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setCompareCount:(NSInteger)compareCount {
+    _compareCount = compareCount;
     self.zoomScale = 1.0;
     self.panOffset = NSZeroPoint;
     [self notifyZoom];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setShowClipping:(BOOL)showClipping {
+    _showClipping = showClipping;
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setShowFocusPeaking:(BOOL)showFocusPeaking {
+    _showFocusPeaking = showFocusPeaking;
     [self setNeedsDisplay:YES];
 }
 
@@ -84,7 +118,7 @@
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || !self.decoded.isAnimatedGIF || self.decoded.gifFrames.count < 2) return;
         self.gifFrameIndex = (self.gifFrameIndex + 1) % self.decoded.gifFrames.count;
-        self.cachedRotated = nil;
+        [self invalidateTransformCache];
         [self setNeedsDisplay:YES];
         [self scheduleNextGIFFrame];
     }];
@@ -96,21 +130,26 @@
     if (self.decoded.isAnimatedGIF && self.decoded.gifFrames.count > 0) {
         base = self.decoded.gifFrames[self.gifFrameIndex % self.decoded.gifFrames.count];
     }
-    if (self.rotationCW == 0) return base;
-    if (self.cachedRotated && self.cachedRotation == self.rotationCW) return self.cachedRotated;
-    self.cachedRotated = [FLImageLoader rotatedImage:base degreesCW:self.rotationCW];
+    if (self.rotationCW == 0 && !self.flipH && !self.flipV) return base;
+    if (self.cachedTransformed && self.cachedRotation == self.rotationCW && self.cachedFlipH == self.flipH && self.cachedFlipV == self.flipV) {
+        return self.cachedTransformed;
+    }
+    self.cachedTransformed = [FLImageLoader transformedImage:base degreesCW:self.rotationCW flipH:self.flipH flipV:self.flipV];
     self.cachedRotation = self.rotationCW;
-    return self.cachedRotated;
+    self.cachedFlipH = self.flipH;
+    self.cachedFlipV = self.flipV;
+    return self.cachedTransformed;
 }
 
-- (CGSize)displayedPixelSizeForImage:(NSImage *)img {
-    if (!img) return CGSizeZero;
-    return img.size;
+- (NSRect)primarySlotRect {
+    if (self.compareCount == 2) return NSMakeRect(0, 0, self.bounds.size.width * 0.5, self.bounds.size.height);
+    if (self.compareCount == 4) return NSMakeRect(0, 0, self.bounds.size.width * 0.5, self.bounds.size.height * 0.5);
+    return self.bounds;
 }
 
 - (NSRect)fitRectForImageSize:(CGSize)imgSize inBounds:(NSRect)b {
     if (imgSize.width <= 0 || imgSize.height <= 0 || b.size.width <= 0 || b.size.height <= 0) return NSZeroRect;
-    CGFloat pad = self.compareMode ? 6.0 : 12.0;
+    CGFloat pad = (self.compareCount > 0) ? 6.0 : 12.0;
     CGFloat availW = MAX(10, b.size.width - pad * 2);
     CGFloat availH = MAX(10, b.size.height - pad * 2);
     CGFloat scale = MIN(availW / imgSize.width, availH / imgSize.height);
@@ -122,7 +161,7 @@
 - (CGFloat)actualPixelZoomRatio {
     NSImage *img = [self currentDisplayImage];
     if (!img || img.size.width <= 0) return 1.0;
-    NSRect slot = self.compareMode ? NSMakeRect(0, 0, self.bounds.size.width * 0.5, self.bounds.size.height) : self.bounds;
+    NSRect slot = [self primarySlotRect];
     NSRect fit = [self fitRectForImageSize:img.size inBounds:slot];
     CGFloat backing = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 1.0;
     CGFloat renderedPxW = fit.size.width * self.zoomScale * backing;
@@ -140,7 +179,7 @@
     }
     NSImage *img = [self currentDisplayImage];
     if (!img) return;
-    NSRect slot = self.compareMode ? NSMakeRect(0, 0, self.bounds.size.width * 0.5, self.bounds.size.height) : self.bounds;
+    NSRect slot = [self primarySlotRect];
     NSRect fit = [self fitRectForImageSize:img.size inBounds:slot];
     CGFloat maxX = MAX(0, (fit.size.width * self.zoomScale - slot.size.width) * 0.5 + 40);
     CGFloat maxY = MAX(0, (fit.size.height * self.zoomScale - slot.size.height) * 0.5 + 40);
@@ -158,7 +197,7 @@
 - (void)zoomToActualPixelsAtPoint:(NSPoint)viewPoint {
     NSImage *img = [self currentDisplayImage];
     if (!img || img.size.width <= 0) return;
-    NSRect slot = self.compareMode ? NSMakeRect(0, 0, self.bounds.size.width * 0.5, self.bounds.size.height) : self.bounds;
+    NSRect slot = [self primarySlotRect];
     NSRect fit = [self fitRectForImageSize:img.size inBounds:slot];
     CGFloat backing = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 1.0;
     CGFloat targetScale = img.size.width / MAX(1.0, fit.size.width * backing);
@@ -204,7 +243,7 @@
 
 #pragma mark - Drawing
 
-- (void)drawImage:(NSImage *)img inSlot:(NSRect)slot caption:(nullable NSString *)caption {
+- (void)drawImage:(NSImage *)img inSlot:(NSRect)slot caption:(nullable NSString *)caption overlays:(BOOL)allowOverlays {
     if (!img) return;
     NSGraphicsContext *ngc = [NSGraphicsContext currentContext];
     [ngc saveGraphicsState];
@@ -219,6 +258,19 @@
                                  w, h);
     [img drawInRect:drawRect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
 
+    if (allowOverlays && self.showClipping) {
+        if (!self.cachedClipping) self.cachedClipping = [FLImageLoader createClippingOverlayForImage:img];
+        if (self.cachedClipping) {
+            [self.cachedClipping drawInRect:drawRect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.85];
+        }
+    }
+    if (allowOverlays && self.showFocusPeaking) {
+        if (!self.cachedPeaking) self.cachedPeaking = [FLImageLoader createFocusPeakingOverlayForImage:img];
+        if (self.cachedPeaking) {
+            [self.cachedPeaking drawInRect:drawRect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.90];
+        }
+    }
+
     if (caption.length > 0) {
         NSDictionary *attrs = @{
             NSFontAttributeName: [NSFont systemFontOfSize:11 weight:NSFontWeightMedium],
@@ -226,7 +278,7 @@
         };
         NSSize sz = [caption sizeWithAttributes:attrs];
         NSRect pill = NSMakeRect(NSMinX(slot) + 12, NSMaxY(slot) - 34, sz.width + 16, 22);
-        [[NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:0.65] setFill];
+        [[NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:0.68] setFill];
         [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:6 yRadius:6] fill];
         [caption drawAtPoint:NSMakePoint(pill.origin.x + 8, pill.origin.y + 4) withAttributes:attrs];
     }
@@ -280,16 +332,33 @@
     NSImage *mainImg = [self currentDisplayImage];
     if (!mainImg) return;
 
-    if (self.compareMode && self.compareDecoded.image) {
+    if (self.compareCount == 2 && self.compareImages.count >= 2) {
         CGFloat midX = floor(self.bounds.size.width * 0.5);
         NSRect leftSlot = NSMakeRect(0, 0, midX - 1, self.bounds.size.height);
         NSRect rightSlot = NSMakeRect(midX + 1, 0, self.bounds.size.width - midX - 1, self.bounds.size.height);
-        [self drawImage:mainImg inSlot:leftSlot caption:self.compareTitleLeft];
-        [self drawImage:self.compareDecoded.image inSlot:rightSlot caption:self.compareTitleRight];
+        [self drawImage:mainImg inSlot:leftSlot caption:(self.compareTitles.count > 0 ? self.compareTitles[0] : nil) overlays:YES];
+        [self drawImage:self.compareImages[1].image inSlot:rightSlot caption:(self.compareTitles.count > 1 ? self.compareTitles[1] : nil) overlays:NO];
         [FLColorBorder() setFill];
         NSRectFill(NSMakeRect(midX - 1, 0, 2, self.bounds.size.height));
+    } else if (self.compareCount == 4 && self.compareImages.count >= 2) {
+        CGFloat midX = floor(self.bounds.size.width * 0.5);
+        CGFloat midY = floor(self.bounds.size.height * 0.5);
+        NSRect slots[4] = {
+            NSMakeRect(0, midY + 1, midX - 1, self.bounds.size.height - midY - 1),
+            NSMakeRect(midX + 1, midY + 1, self.bounds.size.width - midX - 1, self.bounds.size.height - midY - 1),
+            NSMakeRect(0, 0, midX - 1, midY - 1),
+            NSMakeRect(midX + 1, 0, self.bounds.size.width - midX - 1, midY - 1),
+        };
+        for (NSUInteger i = 0; i < MIN((NSUInteger)4, self.compareImages.count); i++) {
+            NSImage *im = (i == 0) ? mainImg : self.compareImages[i].image;
+            NSString *cap = i < self.compareTitles.count ? self.compareTitles[i] : nil;
+            [self drawImage:im inSlot:slots[i] caption:cap overlays:(i == 0)];
+        }
+        [FLColorBorder() setFill];
+        NSRectFill(NSMakeRect(midX - 1, 0, 2, self.bounds.size.height));
+        NSRectFill(NSMakeRect(0, midY - 1, self.bounds.size.width, 2));
     } else {
-        [self drawImage:mainImg inSlot:self.bounds caption:nil];
+        [self drawImage:mainImg inSlot:self.bounds caption:nil overlays:YES];
     }
 
     if (self.showHistogram && self.histogram) {

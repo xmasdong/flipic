@@ -164,10 +164,17 @@
             [o requestThumbIfNeededForItem:item];
         }
 
-        // Pick indicator (top-left green dot)
+        // Pick indicator (top-left green dot) & Color tag dot
+        CGFloat dotX = NSMinX(cell) + 6;
         if (item.picked) {
             [FLColorGreen() setFill];
-            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMinX(cell) + 6, NSMinY(cell) + 6, 8, 8)] fill];
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(dotX, NSMinY(cell) + 6, 8, 8)] fill];
+            dotX += 11;
+        }
+        NSColor *tagCol = [FLPhotoItem colorForTag:item.colorTag];
+        if (tagCol) {
+            [tagCol setFill];
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(dotX, NSMinY(cell) + 6, 8, 8)] fill];
         }
 
         // RAW pill (top-right)

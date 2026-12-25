@@ -293,7 +293,9 @@
     [self addItemTo:fileMenu title:FLStr(@"打开照片或文件夹…", @"Open Photo or Folder…") action:@selector(menuOpen:) key:@"o" mods:NSEventModifierFlagCommand target:self];
     [fileMenu addItem:[NSMenuItem separatorItem]];
     [self addItemTo:fileMenu title:FLStr(@"导出照片 / EXIF 相框…", @"Export Photo / EXIF Frame…") action:@selector(menuExport:) key:@"e" mods:NSEventModifierFlagCommand target:self];
+    [self addItemTo:fileMenu title:FLStr(@"批量转换 / 缩放当前列表…", @"Batch Convert / Resize Visible…") action:@selector(menuBatchConvert:) key:@"" mods:0 target:self];
     [self addItemTo:fileMenu title:FLStr(@"批量导出当前列表原图…", @"Export Visible Originals to Folder…") action:@selector(menuExportFolder:) key:@"e" mods:(NSEventModifierFlagCommand | NSEventModifierFlagShift) target:self];
+    [self addItemTo:fileMenu title:FLStr(@"设为桌面壁纸", @"Set as Desktop Wallpaper") action:@selector(menuWallpaper:) key:@"" mods:0 target:self];
     [self addItemTo:fileMenu title:FLStr(@"保存旋转修改", @"Save Rotation") action:@selector(menuSaveRotation:) key:@"s" mods:NSEventModifierFlagCommand target:self];
     [self addItemTo:fileMenu title:FLStr(@"打印…", @"Print…") action:@selector(menuPrint:) key:@"p" mods:NSEventModifierFlagCommand target:self];
     [fileMenu addItem:[NSMenuItem separatorItem]];
@@ -314,6 +316,8 @@
     [editMenu addItem:[NSMenuItem separatorItem]];
     [self addItemTo:editMenu title:FLStr(@"顺时针旋转 90°", @"Rotate Right 90°") action:@selector(menuRotR:) key:@"]" mods:NSEventModifierFlagCommand target:self];
     [self addItemTo:editMenu title:FLStr(@"逆时针旋转 90°", @"Rotate Left 90°") action:@selector(menuRotL:) key:@"[" mods:NSEventModifierFlagCommand target:self];
+    [self addItemTo:editMenu title:FLStr(@"水平翻转", @"Flip Horizontal") action:@selector(menuFlipH:) key:@"h" mods:(NSEventModifierFlagCommand | NSEventModifierFlagShift) target:self];
+    [self addItemTo:editMenu title:FLStr(@"垂直翻转", @"Flip Vertical") action:@selector(menuFlipV:) key:@"v" mods:(NSEventModifierFlagCommand | NSEventModifierFlagShift) target:self];
     editItem.submenu = editMenu;
     [main addItem:editItem];
 
@@ -325,7 +329,10 @@
     [self addItemTo:viewMenu title:FLStr(@"适应窗口", @"Fit to Window") action:@selector(menuFit:) key:@"0" mods:NSEventModifierFlagCommand target:self];
     [self addItemTo:viewMenu title:FLStr(@"实际像素 (100%)", @"Actual Size (100%)") action:@selector(menuZoom100:) key:@"1" mods:NSEventModifierFlagCommand target:self];
     [viewMenu addItem:[NSMenuItem separatorItem]];
-    [self addItemTo:viewMenu title:FLStr(@"并排对比 (C)", @"Side-by-Side Compare (C)") action:@selector(menuCompare:) key:@"" mods:0 target:self];
+    [self addItemTo:viewMenu title:FLStr(@"双图并排对比 (C)", @"2-Up Compare (C)") action:@selector(menuCompare:) key:@"" mods:0 target:self];
+    [self addItemTo:viewMenu title:FLStr(@"四图并排对比 (⇧C)", @"4-Up Compare (⇧C)") action:@selector(menuCompare4:) key:@"" mods:0 target:self];
+    [self addItemTo:viewMenu title:FLStr(@"过曝/暗部警示 (J)", @"Highlight/Shadow Clipping (J)") action:@selector(menuClipping:) key:@"" mods:0 target:self];
+    [self addItemTo:viewMenu title:FLStr(@"峰值对焦辅助 (K)", @"Focus Peaking (K)") action:@selector(menuPeaking:) key:@"" mods:0 target:self];
     [self addItemTo:viewMenu title:FLStr(@"照片 EXIF 信息 (I)", @"Photo Info / EXIF (I)") action:@selector(menuInfo:) key:@"" mods:0 target:self];
     [self addItemTo:viewMenu title:FLStr(@"直方图 (H)", @"Histogram (H)") action:@selector(menuHist:) key:@"" mods:0 target:self];
     [self addItemTo:viewMenu title:FLStr(@"缩略图栏 (T)", @"Filmstrip (T)") action:@selector(menuFilmstrip:) key:@"" mods:0 target:self];
@@ -350,6 +357,12 @@
                                : [NSString stringWithFormat:FLStr(@"筛选：≥ %ld 星", @"Filter: ≥ %ld Stars"), (long)s];
         NSMenuItem *fi = [self addItemTo:cullMenu title:t action:@selector(menuFilterStars:) key:@"" mods:0 target:self];
         fi.tag = s;
+    }
+    [cullMenu addItem:[NSMenuItem separatorItem]];
+    NSArray<NSString *> *tagNames = @[FLStr(@"颜色筛选：全部", @"Color Filter: All"), FLStr(@"仅红色 (6)", @"Red Only (6)"), FLStr(@"仅黄色 (7)", @"Yellow Only (7)"), FLStr(@"仅绿色 (8)", @"Green Only (8)"), FLStr(@"仅蓝色 (9)", @"Blue Only (9)")];
+    for (NSInteger t = 0; t <= 4; t++) {
+        NSMenuItem *ci = [self addItemTo:cullMenu title:tagNames[t] action:@selector(menuFilterColor:) key:@"" mods:0 target:self];
+        ci.tag = t;
     }
     cullItem.submenu = cullMenu;
     [main addItem:cullItem];
@@ -396,6 +409,8 @@
 - (void)menuNewWindow:(id)s     { [self newViewerWindow]; }
 - (void)menuOpen:(id)s          { [[self activeController] openFolderOrFilePanel:s]; }
 - (void)menuExport:(id)s        { [[self activeController] exportCurrentDialog:s]; }
+- (void)menuBatchConvert:(id)s  { [[self activeController] batchConvertDialog:s]; }
+- (void)menuWallpaper:(id)s     { [[self activeController] setAsWallpaper:s]; }
 - (void)menuExportFolder:(id)s  { [[self activeController] exportFilteredToFolder:s]; }
 - (void)menuSaveRotation:(id)s  { [[self activeController] saveRotation:s]; }
 - (void)menuPrint:(id)s         { [[self activeController] printCurrent:s]; }
@@ -407,7 +422,12 @@
 - (void)menuCopy:(id)s          { [[self activeController] copyCurrentImage:s]; }
 - (void)menuRotR:(id)s          { [[self activeController] rotateCW:s]; }
 - (void)menuRotL:(id)s          { [[self activeController] rotateCCW:s]; }
+- (void)menuFlipH:(id)s         { [[self activeController] flipHorizontal:s]; }
+- (void)menuFlipV:(id)s         { [[self activeController] flipVertical:s]; }
 - (void)menuCompare:(id)s       { [[self activeController] toggleCompare:s]; }
+- (void)menuCompare4:(id)s      { [[self activeController] toggleCompare4:s]; }
+- (void)menuClipping:(id)s      { [[self activeController] toggleClipping:s]; }
+- (void)menuPeaking:(id)s       { [[self activeController] toggleFocusPeaking:s]; }
 - (void)menuInfo:(id)s          { [[self activeController] toggleInfoPanel:s]; }
 - (void)menuHist:(id)s          { [[self activeController] toggleHistogram:s]; }
 - (void)menuFilmstrip:(id)s     { [[self activeController] toggleFilmstrip:s]; }
@@ -419,6 +439,7 @@
 - (void)menuPick:(id)s          { [[self activeController] togglePick:s]; }
 - (void)menuFilterPicked:(id)s  { [[self activeController] togglePickedFilter:s]; }
 - (void)menuFilterStars:(NSMenuItem *)s { [[self activeController] setMinRatingFilter:s.tag]; }
+- (void)menuFilterColor:(NSMenuItem *)s { [[self activeController] setColorTagFilter:s.tag]; }
 
 - (void)menuZoomIn:(id)s {
     FLCanvasView *cv = [self activeController].canvasView;
@@ -516,13 +537,20 @@
     check(vc.canvasView.histogram != nil && vc.canvasView.histogram.maxCount > 0, @"Live RGB histogram computed");
     [self snapshotWindow:vc.window toPath:[outDir stringByAppendingPathComponent:@"classic-main-zh.png"]];
 
-    // 3. Test 2-up Compare mode + Left vertical filmstrip
+    // 3. Test 2-up & 4-up Compare + Color Tag (XMP) + Clipping & Focus Peaking overlays
+    [vc setColorTag:1];
+    check(vc.currentItem.colorTag == 1 && [FLCullingStore readXMPColorTagForImageURL:vc.currentItem.url] == 1, @"XMP color tag persisted (Red)");
+    [vc toggleClipping:nil];
+    [vc toggleFocusPeaking:nil];
+    check(vc.canvasView.showClipping && vc.canvasView.showFocusPeaking, @"Clipping (J) & Focus Peaking (K) toggled on");
+    [vc toggleClipping:nil];
+    [vc toggleFocusPeaking:nil];
     [vc setFilmstripDock:FLDockLeft];
-    [vc toggleCompare:nil];
+    [vc toggleCompare4:nil];
     [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.6]];
-    check(vc.canvasView.compareMode && vc.canvasView.compareDecoded != nil, @"2-up Compare mode loaded both photos");
-    [self snapshotWindow:vc.window toPath:[outDir stringByAppendingPathComponent:@"classic-compare-left.png"]];
-    [vc toggleCompare:nil];
+    check(vc.canvasView.compareCount == 4 && vc.canvasView.compareImages.count == 4, @"4-up Compare mode loaded 4 photos");
+    [self snapshotWindow:vc.window toPath:[outDir stringByAppendingPathComponent:@"classic-compare4-left.png"]];
+    [vc toggleCompare4:nil];
     [vc setFilmstripDock:FLDockBottom];
 
     // 4. Test Export with EXIF Border + Watermark
@@ -543,6 +571,7 @@
 
     // 6. Clean up XMP & pick state created during test
     [vc setRating:4]; // toggles back to 0
+    [vc setColorTag:1]; // toggles back to 0
     [vc togglePick:nil];
     NSURL *xmp = [[vc.currentItem.url URLByDeletingPathExtension] URLByAppendingPathExtension:@"xmp"];
     [[NSFileManager defaultManager] removeItemAtURL:xmp error:nil];

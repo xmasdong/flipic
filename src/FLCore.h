@@ -64,16 +64,23 @@ BOOL FLIsRAWURL(NSURL *url);
 @property (nonatomic, strong, nullable) NSDate *modifiedDate;
 @property (nonatomic, strong, nullable) NSDate *createdDate;
 @property (nonatomic, assign) NSInteger rating;     // 0..5 (synced with XMP sidecar)
+@property (nonatomic, assign) NSInteger colorTag;   // 0=None, 1=Red(6), 2=Yellow(7), 3=Green(8), 4=Blue(9)
 @property (nonatomic, assign) BOOL picked;          // P flag
 @property (nonatomic, assign) NSInteger rotation;   // 0, 90, 180, 270 CW degrees
+@property (nonatomic, assign) BOOL flipH;
+@property (nonatomic, assign) BOOL flipV;
 @property (nonatomic, readonly) BOOL isRAW;
 + (instancetype)itemWithURL:(NSURL *)url;
++ (nullable NSColor *)colorForTag:(NSInteger)tag;
++ (NSString *)nameForTag:(NSInteger)tag;
 @end
 
 // XMP sidecar (<basename>.xmp) + pick flags persistence
 @interface FLCullingStore : NSObject
 + (NSInteger)readXMPRatingForImageURL:(NSURL *)imageURL;
 + (BOOL)writeXMPRating:(NSInteger)rating forImageURL:(NSURL *)imageURL;
++ (NSInteger)readXMPColorTagForImageURL:(NSURL *)imageURL;
++ (BOOL)writeXMPColorTag:(NSInteger)tag forImageURL:(NSURL *)imageURL;
 + (BOOL)isPickedURL:(NSURL *)imageURL;
 + (void)setPicked:(BOOL)picked forURL:(NSURL *)imageURL;
 @end
@@ -135,6 +142,9 @@ BOOL FLIsRAWURL(NSURL *url);
                  completion:(void (^)(NSImage * _Nullable thumb))completion;
 + (nullable CGImageRef)createCGImageForURL:(NSURL *)url maxEdge:(CGFloat)maxEdge CF_RETURNS_RETAINED;
 + (NSImage *)rotatedImage:(NSImage *)image degreesCW:(NSInteger)degrees;
++ (NSImage *)transformedImage:(NSImage *)image degreesCW:(NSInteger)degrees flipH:(BOOL)flipH flipV:(BOOL)flipV;
++ (nullable NSImage *)createClippingOverlayForImage:(NSImage *)image;
++ (nullable NSImage *)createFocusPeakingOverlayForImage:(NSImage *)image;
 + (BOOL)saveRotatedImageAtURL:(NSURL *)url degreesCW:(NSInteger)degrees error:(NSError **)outError;
 @end
 

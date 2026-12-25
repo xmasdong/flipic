@@ -183,9 +183,30 @@ BOOL FLIsRAWURL(NSURL *url) {
     item.modifiedDate = modDate;
     item.createdDate = creDate;
     item.rating = [FLCullingStore readXMPRatingForImageURL:url];
+    item.colorTag = [FLCullingStore readXMPColorTagForImageURL:url];
     item.picked = [FLCullingStore isPickedURL:url];
     item.rotation = 0;
     return item;
+}
+
++ (nullable NSColor *)colorForTag:(NSInteger)tag {
+    switch (tag) {
+        case 1: return [NSColor colorWithSRGBRed:0.95 green:0.28 blue:0.28 alpha:1.0]; // Red
+        case 2: return [NSColor colorWithSRGBRed:0.96 green:0.78 blue:0.18 alpha:1.0]; // Yellow
+        case 3: return [NSColor colorWithSRGBRed:0.24 green:0.82 blue:0.46 alpha:1.0]; // Green
+        case 4: return [NSColor colorWithSRGBRed:0.26 green:0.56 blue:0.98 alpha:1.0]; // Blue
+        default: return nil;
+    }
+}
+
++ (NSString *)nameForTag:(NSInteger)tag {
+    switch (tag) {
+        case 1: return FLStr(@"红色", @"Red");
+        case 2: return FLStr(@"黄色", @"Yellow");
+        case 3: return FLStr(@"绿色", @"Green");
+        case 4: return FLStr(@"蓝色", @"Blue");
+        default: return FLStr(@"无", @"None");
+    }
 }
 
 - (BOOL)isRAW {
@@ -260,6 +281,61 @@ BOOL FLIsRAWURL(NSURL *url) {
                   " </rdf:RDF>\n"
                   "</x:xmpmeta>\n"
                   "<?xpacket end=\"w\"?>\n", (long)rating];
+    }
+    return [output writeToURL:xmpURL atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
++ (NSInteger)readXMPColorTagForImageURL:(NSURL *)imageURL {
+    NSURL *xmpURL = [self xmpURLForImageURL:imageURL];
+    NSString *xml = [NSString stringWithContentsOfURL:xmpURL encoding:NSUTF8StringEncoding error:nil];
+    if (!xml) return 0;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"xmp:Label\\s*=\\s*\"([^\"]+)\"" options:0 error:nil];
+    NSTextCheckingResult *m = [re firstMatchInString:xml options:0 range:NSMakeRange(0, xml.length)];
+    if (!m || m.numberOfRanges < 2) return 0;
+    NSString *lbl = [[xml substringWithRange:[m rangeAtIndex:1]] lowercaseString];
+    if ([lbl isEqualToString:@"red"]) return 1;
+    if ([lbl isEqualToString:@"yellow"]) return 2;
+    if ([lbl isEqualToString:@"green"]) return 3;
+    if ([lbl isEqualToString:@"blue"]) return 4;
+    return 0;
+}
+
++ (BOOL)writeXMPColorTag:(NSInteger)tag forImageURL:(NSURL *)imageURL {
+    NSString *lbl = @"";
+    switch (tag) {
+        case 1: lbl = @"Red"; break;
+        case 2: lbl = @"Yellow"; break;
+        case 3: lbl = @"Green"; break;
+        case 4: lbl = @"Blue"; break;
+        default: lbl = @""; break;
+    }
+    NSURL *xmpURL = [self xmpURLForImageURL:imageURL];
+    NSString *existing = [NSString stringWithContentsOfURL:xmpURL encoding:NSUTF8StringEncoding error:nil];
+    NSString *output = nil;
+    if (existing.length > 0) {
+        NSMutableString *mut = [existing mutableCopy];
+        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"\\s*xmp:Label\\s*=\\s*\"[^\"]*\"" options:0 error:nil];
+        [re replaceMatchesInString:mut options:0 range:NSMakeRange(0, mut.length) withTemplate:@""];
+        if (lbl.length > 0) {
+            NSRange descRange = [mut rangeOfString:@"<rdf:Description"];
+            if (descRange.location != NSNotFound) {
+                [mut insertString:[NSString stringWithFormat:@" xmp:Label=\"%@\"", lbl] atIndex:NSMaxRange(descRange)];
+            }
+        }
+        output = mut;
+    } else if (lbl.length > 0) {
+        output = [NSString stringWithFormat:
+                  @"<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n"
+                  "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n"
+                  " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
+                  "  <rdf:Description rdf:about=\"\"\n"
+                  "    xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n"
+                  "    xmp:Label=\"%@\"/>\n"
+                  " </rdf:RDF>\n"
+                  "</x:xmpmeta>\n"
+                  "<?xpacket end=\"w\"?>\n", lbl];
+    } else {
+        return YES;
     }
     return [output writeToURL:xmpURL atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
@@ -752,8 +828,12 @@ static NSString *FLFormatFileSize(unsigned long long bytes) {
 }
 
 + (NSImage *)rotatedImage:(NSImage *)image degreesCW:(NSInteger)degrees {
+    return [self transformedImage:image degreesCW:degrees flipH:NO flipV:NO];
+}
+
++ (NSImage *)transformedImage:(NSImage *)image degreesCW:(NSInteger)degrees flipH:(BOOL)flipH flipV:(BOOL)flipV {
     NSInteger d = ((degrees % 360) + 360) % 360;
-    if (d == 0 || !image) return image;
+    if ((d == 0 && !flipH && !flipV) || !image) return image;
     CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
     if (!cg) return image;
     size_t w = CGImageGetWidth(cg), h = CGImageGetHeight(cg);
@@ -763,12 +843,105 @@ static NSString *FLFormatFileSize(unsigned long long bytes) {
     CGContextRef ctx = CGBitmapContextCreate(NULL, nw, nh, 8, 0, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
     if (!ctx) return image;
     CGContextTranslateCTM(ctx, nw * 0.5, nh * 0.5);
+    if (flipH) CGContextScaleCTM(ctx, -1.0, 1.0);
+    if (flipV) CGContextScaleCTM(ctx, 1.0, -1.0);
     CGContextRotateCTM(ctx, -d * M_PI / 180.0);
     CGContextDrawImage(ctx, CGRectMake(-((CGFloat)w) * 0.5, -((CGFloat)h) * 0.5, w, h), cg);
     CGImageRef out = CGBitmapContextCreateImage(ctx);
     CGContextRelease(ctx);
     if (!out) return image;
     NSImage *res = [[NSImage alloc] initWithCGImage:out size:NSMakeSize(nw, nh)];
+    CGImageRelease(out);
+    return res;
+}
+
++ (nullable NSImage *)createClippingOverlayForImage:(NSImage *)image {
+    CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!cg) return nil;
+    size_t w = CGImageGetWidth(cg), h = CGImageGetHeight(cg);
+    if (w == 0 || h == 0) return nil;
+    size_t tw = w, th = h;
+    if (tw > 1200 || th > 1200) {
+        double sc = 1200.0 / (double)MAX(tw, th);
+        tw = MAX(1, (size_t)(tw * sc)); th = MAX(1, (size_t)(th * sc));
+    }
+    size_t bpr = tw * 4;
+    uint8_t *buf = calloc(th, bpr);
+    if (!buf) return nil;
+    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(buf, tw, th, 8, bpr, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    if (!ctx) { CGColorSpaceRelease(cs); free(buf); return nil; }
+    CGContextDrawImage(ctx, CGRectMake(0, 0, tw, th), cg);
+    size_t n = tw * th;
+    for (size_t i = 0; i < n; i++) {
+        uint8_t r = buf[i*4], g = buf[i*4+1], b = buf[i*4+2];
+        if (r >= 252 && g >= 252 && b >= 252) {
+            buf[i*4] = 240; buf[i*4+1] = 35; buf[i*4+2] = 35; buf[i*4+3] = 190;
+        } else if (r <= 3 && g <= 3 && b <= 3) {
+            buf[i*4] = 30; buf[i*4+1] = 110; buf[i*4+2] = 245; buf[i*4+3] = 190;
+        } else {
+            buf[i*4] = 0; buf[i*4+1] = 0; buf[i*4+2] = 0; buf[i*4+3] = 0;
+        }
+    }
+    CGImageRef out = CGBitmapContextCreateImage(ctx);
+    CGContextRelease(ctx);
+    CGColorSpaceRelease(cs);
+    free(buf);
+    if (!out) return nil;
+    NSImage *res = [[NSImage alloc] initWithCGImage:out size:NSMakeSize(tw, th)];
+    CGImageRelease(out);
+    return res;
+}
+
++ (nullable NSImage *)createFocusPeakingOverlayForImage:(NSImage *)image {
+    CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    if (!cg) return nil;
+    size_t w = CGImageGetWidth(cg), h = CGImageGetHeight(cg);
+    if (w < 4 || h < 4) return nil;
+    size_t tw = w, th = h;
+    if (tw > 1200 || th > 1200) {
+        double sc = 1200.0 / (double)MAX(tw, th);
+        tw = MAX(4, (size_t)(tw * sc)); th = MAX(4, (size_t)(th * sc));
+    }
+    size_t bpr = tw * 4;
+    uint8_t *src = calloc(th, bpr);
+    uint8_t *dst = calloc(th, bpr);
+    if (!src || !dst) { free(src); free(dst); return nil; }
+    CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef sctx = CGBitmapContextCreate(src, tw, th, 8, bpr, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    if (!sctx) { CGColorSpaceRelease(cs); free(src); free(dst); return nil; }
+    CGContextDrawImage(sctx, CGRectMake(0, 0, tw, th), cg);
+    CGContextRelease(sctx);
+
+    uint8_t *luma = malloc(tw * th);
+    if (luma) {
+        for (size_t i = 0; i < tw * th; i++) {
+            luma[i] = (uint8_t)((77 * src[i*4] + 150 * src[i*4+1] + 29 * src[i*4+2]) >> 8);
+        }
+        for (size_t y = 1; y + 1 < th; y++) {
+            for (size_t x = 1; x + 1 < tw; x++) {
+                int gx = -luma[(y-1)*tw + (x-1)] + luma[(y-1)*tw + (x+1)]
+                         - 2*luma[y*tw + (x-1)]  + 2*luma[y*tw + (x+1)]
+                         - luma[(y+1)*tw + (x-1)] + luma[(y+1)*tw + (x+1)];
+                int gy = -luma[(y-1)*tw + (x-1)] - 2*luma[(y-1)*tw + x] - luma[(y-1)*tw + (x+1)]
+                         + luma[(y+1)*tw + (x-1)] + 2*luma[(y+1)*tw + x] + luma[(y+1)*tw + (x+1)];
+                int mag = abs(gx) + abs(gy);
+                if (mag > 190) {
+                    size_t idx = (y * tw + x) * 4;
+                    dst[idx] = 35; dst[idx+1] = 240; dst[idx+2] = 110; dst[idx+3] = 215;
+                }
+            }
+        }
+        free(luma);
+    }
+    free(src);
+    CGContextRef dctx = CGBitmapContextCreate(dst, tw, th, 8, bpr, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGImageRef out = dctx ? CGBitmapContextCreateImage(dctx) : NULL;
+    if (dctx) CGContextRelease(dctx);
+    CGColorSpaceRelease(cs);
+    free(dst);
+    if (!out) return nil;
+    NSImage *res = [[NSImage alloc] initWithCGImage:out size:NSMakeSize(tw, th)];
     CGImageRelease(out);
     return res;
 }

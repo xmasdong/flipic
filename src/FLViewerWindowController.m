@@ -90,6 +90,7 @@
 @property (nonatomic, assign) BOOL isShowingStartPage;
 @property (nonatomic, assign) BOOL pickedOnlyFilter;
 @property (nonatomic, assign) NSInteger minStarFilter;
+@property (nonatomic, assign) NSInteger colorTagFilter;
 @property (nonatomic, assign) BOOL slideshowRunning;
 @property (nonatomic, strong, nullable) NSTimer *slideshowTimer;
 @property (nonatomic, strong, nullable) NSURL *currentFolderURL;
@@ -532,6 +533,7 @@
     self.mutableAllItems = items;
     self.pickedOnlyFilter = NO;
     self.minStarFilter = 0;
+    self.colorTagFilter = 0;
     [self sortAllItems];
     [self rebuildVisibleItemsKeepingURL:targetFile];
 
@@ -590,6 +592,7 @@
     for (FLPhotoItem *it in self.mutableAllItems) {
         if (self.pickedOnlyFilter && !it.picked) continue;
         if (self.minStarFilter > 0 && it.rating < self.minStarFilter) continue;
+        if (self.colorTagFilter > 0 && it.colorTag != self.colorTagFilter) continue;
         [vis addObject:it];
     }
     self.mutableVisibleItems = vis;
@@ -612,8 +615,8 @@
 - (void)showStartPage {
     [self stopSlideshow];
     self.isShowingStartPage = YES;
-    self.canvasView.compareMode = NO;
-    [self.canvasView setDecodedImage:nil rotationCW:0 resetZoom:YES];
+    self.canvasView.compareCount = 0;
+    [self.canvasView setDecodedImage:nil rotationCW:0 flipH:NO flipV:NO resetZoom:YES];
     self.window.title = @"Flipic Lens Classic";
     [self rebuildRecentButtons];
     [self layoutStageViews];
@@ -641,7 +644,7 @@
 - (void)loadCurrentPhotoResetZoom:(BOOL)resetZoom {
     FLPhotoItem *item = self.currentItem;
     if (!item) {
-        [self.canvasView setDecodedImage:nil rotationCW:0 resetZoom:YES];
+        [self.canvasView setDecodedImage:nil rotationCW:0 flipH:NO flipV:NO resetZoom:YES];
         [self.infoPanelView updateWithItem:nil exif:nil];
         [self updateStatusBar];
         return;
@@ -657,7 +660,7 @@
     [[FLImageLoader shared] loadImageForURL:item.url maxEdge:0 completion:^(FLDecodedImage * _Nullable decoded) {
         __strong typeof(weakSelf) self = weakSelf;
         if (!self || self.loadGeneration != gen) return;
-        [self.canvasView setDecodedImage:decoded rotationCW:item.rotation resetZoom:resetZoom];
+        [self.canvasView setDecodedImage:decoded rotationCW:item.rotation flipH:item.flipH flipV:item.flipV resetZoom:resetZoom];
         self.canvasView.histogram = decoded.histogram;
         [self.canvasView setNeedsDisplay:YES];
         [self updateStatusBar];
@@ -673,20 +676,36 @@
         });
     });
 
-    // Compare mode right pane (next photo)
-    if (self.canvasView.compareMode && self.mutableVisibleItems.count >= 2) {
-        NSInteger nextIdx = (self.currentIndex + 1) % (NSInteger)self.mutableVisibleItems.count;
-        FLPhotoItem *nextItem = self.mutableVisibleItems[nextIdx];
-        self.canvasView.compareTitleLeft = [NSString stringWithFormat:@"%ld. %@", (long)(self.currentIndex + 1), item.fileName];
-        self.canvasView.compareTitleRight = [NSString stringWithFormat:@"%ld. %@", (long)(nextIdx + 1), nextItem.fileName];
-        [[FLImageLoader shared] loadImageForURL:nextItem.url maxEdge:0 completion:^(FLDecodedImage * _Nullable dec2) {
-            __strong typeof(weakSelf) self = weakSelf;
-            if (!self || self.loadGeneration != gen) return;
-            self.canvasView.compareDecoded = dec2;
-            [self.canvasView setNeedsDisplay:YES];
-        }];
+    // Compare mode (2-up or 4-up)
+    if (self.canvasView.compareCount > 0 && self.mutableVisibleItems.count >= 2) {
+        NSInteger slots = MIN(self.canvasView.compareCount, (NSInteger)self.mutableVisibleItems.count);
+        NSMutableArray *imgs = [NSMutableArray arrayWithCapacity:slots];
+        NSMutableArray *titles = [NSMutableArray arrayWithCapacity:slots];
+        for (NSInteger k = 0; k < slots; k++) {
+            NSInteger idx = (self.currentIndex + k) % (NSInteger)self.mutableVisibleItems.count;
+            FLPhotoItem *ci = self.mutableVisibleItems[idx];
+            [titles addObject:[NSString stringWithFormat:@"%ld. %@", (long)(idx + 1), ci.fileName]];
+            [imgs addObject:[[FLDecodedImage alloc] init]];
+        }
+        self.canvasView.compareTitles = titles;
+        self.canvasView.compareImages = imgs;
+        for (NSInteger k = 0; k < slots; k++) {
+            NSInteger idx = (self.currentIndex + k) % (NSInteger)self.mutableVisibleItems.count;
+            FLPhotoItem *ci = self.mutableVisibleItems[idx];
+            [[FLImageLoader shared] loadImageForURL:ci.url maxEdge:0 completion:^(FLDecodedImage * _Nullable decK) {
+                __strong typeof(weakSelf) self = weakSelf;
+                if (!self || self.loadGeneration != gen || !decK) return;
+                NSMutableArray *cur = [self.canvasView.compareImages mutableCopy] ?: [NSMutableArray array];
+                if ((NSUInteger)k < cur.count) {
+                    cur[k] = decK;
+                    self.canvasView.compareImages = cur;
+                    [self.canvasView setNeedsDisplay:YES];
+                }
+            }];
+        }
     } else {
-        self.canvasView.compareDecoded = nil;
+        self.canvasView.compareImages = nil;
+        self.canvasView.compareTitles = nil;
     }
 
     // Prefetch adjacent +-2 photos
@@ -711,7 +730,7 @@
     } else {
         self.btnFilter.title = FLStr(@"全部", @"All");
     }
-    self.btnCompare.image = [FLIcons iconNamed:@"compare" size:15 color:self.canvasView.compareMode ? FLColorAccent() : FLColorText()];
+    self.btnCompare.image = [FLIcons iconNamed:@"compare" size:15 color:(self.canvasView.compareCount > 0) ? FLColorAccent() : FLColorText()];
     self.btnFilmstrip.image = [FLIcons iconNamed:@"filmstrip" size:15 color:FLPrefs.showFilmstrip ? FLColorAccent() : FLColorText()];
     self.btnHist.image = [FLIcons iconNamed:@"hist" size:15 color:FLPrefs.showHistogram ? FLColorAccent() : FLColorText()];
     self.btnInfo.image = [FLIcons iconNamed:@"info" size:15 color:FLPrefs.showInfoPanel ? FLColorAccent() : FLColorText()];
@@ -733,6 +752,7 @@
 
     NSMutableString *mid = [it.fileName mutableCopy];
     if (it.picked) [mid appendString:FLStr(@"  ·  ● 已挑中", @"  ·  ● Picked")];
+    if (it.colorTag > 0) [mid appendFormat:@"  ·  [%@]", [FLPhotoItem nameForTag:it.colorTag]];
     if (it.rating > 0) {
         [mid appendString:@"  ·  "];
         for (NSInteger i = 0; i < it.rating; i++) [mid appendString:@"★"];
@@ -820,14 +840,146 @@
     [self loadCurrentPhotoResetZoom:YES];
 }
 
+- (void)setColorTag:(NSInteger)tag {
+    FLPhotoItem *it = self.currentItem;
+    if (!it) return;
+    NSInteger next = (it.colorTag == tag) ? 0 : MAX(0, MIN(4, tag));
+    it.colorTag = next;
+    [FLCullingStore writeXMPColorTag:next forImageURL:it.url];
+    [self.filmstripView reloadItems:self.mutableVisibleItems selectedIndex:self.currentIndex];
+    [self updateStatusBar];
+    if (next == 0) {
+        [self showToast:FLStr(@"已清除颜色标签 (XMP)", @"Color Label Cleared (XMP)")];
+    } else {
+        [self showToast:[NSString stringWithFormat:FLStr(@"颜色标签：%@ (XMP)", @"Color Label: %@ (XMP)"), [FLPhotoItem nameForTag:next]]];
+    }
+    if (self.colorTagFilter > 0 && next != self.colorTagFilter) {
+        [self rebuildVisibleItemsKeepingURL:nil];
+        [self loadCurrentPhotoResetZoom:YES];
+    }
+}
+
+- (void)setColorTagFilter:(NSInteger)tag {
+    _colorTagFilter = MAX(0, MIN(4, tag));
+    [self rebuildVisibleItemsKeepingURL:self.currentItem.url];
+    if (self.mutableVisibleItems.count == 0 && _colorTagFilter > 0) {
+        _colorTagFilter = 0;
+        [self rebuildVisibleItemsKeepingURL:self.currentItem.url];
+        [self showToast:FLStr(@"没有符合该颜色标签的照片", @"No photos with this color label")];
+        return;
+    }
+    [self syncToolbarState];
+    [self loadCurrentPhotoResetZoom:YES];
+}
+
 - (void)toggleCompare:(id)sender {
     if (self.mutableVisibleItems.count < 2) {
         [self showToast:FLStr(@"需要至少 2 张照片才能对比", @"Need at least 2 photos to compare")];
         return;
     }
-    self.canvasView.compareMode = !self.canvasView.compareMode;
+    self.canvasView.compareCount = (self.canvasView.compareCount == 2) ? 0 : 2;
     [self syncToolbarState];
     [self loadCurrentPhotoResetZoom:YES];
+    if (self.canvasView.compareCount == 2) [self showToast:FLStr(@"双图并排对比 (C)", @"2-Up Compare (C)")];
+}
+
+- (void)toggleCompare4:(id)sender {
+    if (self.mutableVisibleItems.count < 2) {
+        [self showToast:FLStr(@"需要至少 2 张照片才能对比", @"Need at least 2 photos to compare")];
+        return;
+    }
+    self.canvasView.compareCount = (self.canvasView.compareCount == 4) ? 0 : 4;
+    [self syncToolbarState];
+    [self loadCurrentPhotoResetZoom:YES];
+    if (self.canvasView.compareCount == 4) [self showToast:FLStr(@"四图并排对比 (⇧C)", @"4-Up Compare (⇧C)")];
+}
+
+- (void)toggleClipping:(id)sender {
+    self.canvasView.showClipping = !self.canvasView.showClipping;
+    [self showToast:self.canvasView.showClipping ? FLStr(@"过曝/暗部警示：开（红过曝 · 蓝死黑）", @"Clipping Warning: On (Red High · Blue Low)")
+                                                 : FLStr(@"过曝/暗部警示：关", @"Clipping Warning: Off")];
+}
+
+- (void)toggleFocusPeaking:(id)sender {
+    self.canvasView.showFocusPeaking = !self.canvasView.showFocusPeaking;
+    [self showToast:self.canvasView.showFocusPeaking ? FLStr(@"峰值对焦辅助：开", @"Focus Peaking: On")
+                                                     : FLStr(@"峰值对焦辅助：关", @"Focus Peaking: Off")];
+}
+
+- (void)flipHorizontal:(id)sender {
+    FLPhotoItem *it = self.currentItem;
+    if (!it) return;
+    it.flipH = !it.flipH;
+    self.canvasView.flipH = it.flipH;
+    [self showToast:FLStr(@"水平翻转", @"Flipped Horizontally")];
+}
+
+- (void)flipVertical:(id)sender {
+    FLPhotoItem *it = self.currentItem;
+    if (!it) return;
+    it.flipV = !it.flipV;
+    self.canvasView.flipV = it.flipV;
+    [self showToast:FLStr(@"垂直翻转", @"Flipped Vertically")];
+}
+
+- (void)batchConvertDialog:(id)sender {
+    NSArray<FLPhotoItem *> *targets = self.mutableVisibleItems;
+    if (targets.count == 0) return;
+    NSOpenPanel *op = [NSOpenPanel openPanel];
+    op.canChooseFiles = NO; op.canChooseDirectories = YES; op.canCreateDirectories = YES;
+    op.prompt = FLStr(@"批量转换到此文件夹", @"Convert Here");
+    op.title = [NSString stringWithFormat:FLStr(@"批量转换 / 缩放 %lu 张照片", @"Batch Convert / Resize %lu Photos"), (unsigned long)targets.count];
+
+    NSView *acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 360, 108)];
+    NSTextField *fLbl = [NSTextField labelWithString:FLStr(@"格式：", @"Format:")];
+    fLbl.frame = NSMakeRect(8, 76, 72, 18); fLbl.alignment = NSTextAlignmentRight;
+    NSPopUpButton *fPop = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(84, 73, 110, 24) pullsDown:NO];
+    [fPop addItemsWithTitles:@[@"JPEG", @"PNG", @"TIFF"]];
+    NSTextField *eLbl = [NSTextField labelWithString:FLStr(@"长边：", @"Max Edge:")];
+    eLbl.frame = NSMakeRect(200, 76, 62, 18); eLbl.alignment = NSTextAlignmentRight;
+    NSTextField *eField = [[NSTextField alloc] initWithFrame:NSMakeRect(266, 74, 78, 22)];
+    eField.placeholderString = FLStr(@"原尺寸", @"Original");
+    NSButton *chkStrip = [NSButton checkboxWithTitle:FLStr(@"移除 EXIF 与 GPS 隐私信息", @"Strip EXIF & GPS") target:nil action:nil];
+    chkStrip.frame = NSMakeRect(84, 42, 260, 20);
+    NSButton *chkBorder = [NSButton checkboxWithTitle:FLStr(@"批量添加白色 EXIF 相框", @"Add EXIF Gallery Border") target:nil action:nil];
+    chkBorder.frame = NSMakeRect(84, 14, 260, 20);
+    for (NSView *v in @[fLbl, fPop, eLbl, eField, chkStrip, chkBorder]) [acc addSubview:v];
+    op.accessoryView = acc;
+
+    [op beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse resp) {
+        if (resp != NSModalResponseOK || !op.URL) return;
+        FLExportOptions *opt = [[FLExportOptions alloc] init];
+        opt.format = (FLExportFormat)fPop.indexOfSelectedItem;
+        opt.jpegQuality = 0.90;
+        opt.maxEdge = MAX(0, eField.integerValue);
+        opt.stripMetadata = (chkStrip.state == NSControlStateValueOn);
+        opt.addExifBorder = (chkBorder.state == NSControlStateValueOn);
+        NSString *ext = (opt.format == FLExportPNG) ? @"png" : (opt.format == FLExportTIFF ? @"tiff" : @"jpg");
+        [self showToast:FLStr(@"正在批量转换…", @"Converting…")];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSInteger okCount = 0;
+            for (FLPhotoItem *it in targets) {
+                NSString *name = [[it.fileName stringByDeletingPathExtension] stringByAppendingPathExtension:ext];
+                NSURL *dst = [op.URL URLByAppendingPathComponent:name];
+                if ([FLExporter exportURL:it.url toURL:dst options:opt error:nil]) okCount++;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self showToast:[NSString stringWithFormat:FLStr(@"批量转换完成：%ld 张", @"Converted %ld Photos"), (long)okCount]];
+            });
+        });
+    }];
+}
+
+- (void)setAsWallpaper:(id)sender {
+    FLPhotoItem *it = self.currentItem;
+    if (!it) return;
+    NSScreen *sc = self.window.screen ?: [NSScreen mainScreen];
+    NSError *err = nil;
+    if (sc && [[NSWorkspace sharedWorkspace] setDesktopImageURL:it.url forScreen:sc options:@{} error:&err]) {
+        [self showToast:FLStr(@"已设为桌面壁纸", @"Set as Desktop Wallpaper")];
+    } else if (err) {
+        [[NSAlert alertWithError:err] beginSheetModalForWindow:self.window completionHandler:nil];
+    }
 }
 
 - (void)toggleFilmstrip:(id)sender {
@@ -1141,7 +1293,7 @@
         }
         if (code == 53) { // Esc
             if (self.slideshowRunning) { [self stopSlideshow]; return YES; }
-            if (self.canvasView.compareMode) { [self toggleCompare:nil]; return YES; }
+            if (self.canvasView.compareCount > 0) { self.canvasView.compareCount = 0; [self syncToolbarState]; [self loadCurrentPhotoResetZoom:YES]; return YES; }
             if (self.canvasView.zoomScale > 1.05) { [self.canvasView fitToWindow]; return YES; }
             return NO;
         }
@@ -1156,14 +1308,24 @@
         if ([ch isEqualToString:@"3"]) { [self setRating:3]; return YES; }
         if ([ch isEqualToString:@"4"]) { [self setRating:4]; return YES; }
         if ([ch isEqualToString:@"5"]) { [self setRating:5]; return YES; }
+        if ([ch isEqualToString:@"6"]) { [self setColorTag:1]; return YES; }
+        if ([ch isEqualToString:@"7"]) { [self setColorTag:2]; return YES; }
+        if ([ch isEqualToString:@"8"]) { [self setColorTag:3]; return YES; }
+        if ([ch isEqualToString:@"9"]) { [self setColorTag:4]; return YES; }
         if ([ch isEqualToString:@"p"]) { [self togglePick:nil]; return YES; }
         if ([ch isEqualToString:@"f"]) { [self togglePickedFilter:nil]; return YES; }
         if ([ch isEqualToString:@"c"]) { [self toggleCompare:nil]; return YES; }
+        if ([ch isEqualToString:@"j"]) { [self toggleClipping:nil]; return YES; }
+        if ([ch isEqualToString:@"k"]) { [self toggleFocusPeaking:nil]; return YES; }
         if ([ch isEqualToString:@"t"]) { [self toggleFilmstrip:nil]; return YES; }
         if ([ch isEqualToString:@"i"]) { [self toggleInfoPanel:nil]; return YES; }
         if ([ch isEqualToString:@"h"]) { [self toggleHistogram:nil]; return YES; }
         if ([ch isEqualToString:@"r"]) { [self rotateCW:nil]; return YES; }
         if ([ch isEqualToString:@"l"]) { [self rotateCCW:nil]; return YES; }
+    }
+    if (mods == NSEventModifierFlagShift && [ch isEqualToString:@"c"]) {
+        [self toggleCompare4:nil];
+        return YES;
     }
     return NO;
 }

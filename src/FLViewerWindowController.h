@@ -29,10 +29,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Actions callable from menu bar or self-test
 - (void)setRating:(NSInteger)stars;
+- (void)setColorTag:(NSInteger)tag;
 - (void)togglePick:(nullable id)sender;
 - (void)togglePickedFilter:(nullable id)sender;
 - (void)setMinRatingFilter:(NSInteger)minStars;
+- (void)setColorTagFilter:(NSInteger)tag;
 - (void)toggleCompare:(nullable id)sender;
+- (void)toggleCompare4:(nullable id)sender;
+- (void)toggleClipping:(nullable id)sender;
+- (void)toggleFocusPeaking:(nullable id)sender;
 - (void)toggleFilmstrip:(nullable id)sender;
 - (void)setFilmstripDock:(FLDockPosition)dock;
 - (void)toggleInfoPanel:(nullable id)sender;
@@ -40,9 +45,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)toggleSlideshow:(nullable id)sender;
 - (void)rotateCW:(nullable id)sender;
 - (void)rotateCCW:(nullable id)sender;
+- (void)flipHorizontal:(nullable id)sender;
+- (void)flipVertical:(nullable id)sender;
 - (void)saveRotation:(nullable id)sender;
 - (void)exportCurrentDialog:(nullable id)sender;
 - (void)exportFilteredToFolder:(nullable id)sender;
+- (void)batchConvertDialog:(nullable id)sender;
+- (void)setAsWallpaper:(nullable id)sender;
 - (void)printCurrent:(nullable id)sender;
 - (void)trashCurrent:(nullable id)sender;
 - (void)undoTrash:(nullable id)sender;
