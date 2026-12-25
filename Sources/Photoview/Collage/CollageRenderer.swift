@@ -604,8 +604,9 @@ enum CollageRenderer {
                 layer.draw(in: ctx, rect: cgFrame)
             }
         } else if item.isShapeOnly {
-            if let fillHex = item.shapeLayer?.fillHex {
-                ctx.setFillColor(CollageColorHex.color(fillHex).cgColor)
+            if let shape = item.shapeLayer, let fillHex = shape.fillHex, shape.fillOpacity > 0.005 {
+                let fillAlpha = max(0, min(1, shape.fillOpacity))
+                ctx.setFillColor(CollageColorHex.color(fillHex).withAlphaComponent(fillAlpha).cgColor)
                 ctx.fill(cgFrame)
             }
         } else if let img = cgImg {

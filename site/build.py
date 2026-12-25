@@ -3954,6 +3954,13 @@ def render_changelog(lang):
     desc = ("查看 Flipic Lens 更新记录，了解拼图工作台、专业 EXIF、打印等新功能，下载 Mac 最新版或历史版本安装包。" if is_zh
             else "Read about Collage Studio, Pro EXIF, printing and other changes to Flipic Lens. Download current and previous Mac versions.")
     entries_zh = [
+        ("1.2.1", "2026-12-25", [
+            "拼图工作台文字与形状体验升级：字号/字间距/行距/段落间距/描边等数值支持按住左右拖拽调参，字号与行距提供快捷下拉档位；鼠标划过字体列表时左侧画布文字即时预览，不污染撤销栈；矩形等形状支持独立调节填充透明度与一键设为透明填充。",
+            "拼图工作台多页操作与跨页粘贴增强：左侧页面栏支持 ⌘/Ctrl 多选与 Shift 连选、按 Delete 直接删除、⌘C/Ctrl+C 与 ⌘V/Ctrl+V 直接复制粘贴页面；跨页复制文本/照片/形状到另一页时，首次粘贴 100% 保持原位置零错位。",
+            "拼图工作台新增像素标尺与可拖拽参考线（默认关闭，顶栏标尺图标、右侧「标尺与辅助线」面板及 ⌘R 可随时开关并记住偏好）：支持从顶部/左侧标尺拖出参考线并自动磁吸对齐，拖回标尺即可删除，预览和导出自动隐藏；另提供「拖动磁吸对齐」独立开关。",
+            "优化 ⌘W 关闭窗口行为：默认按一次 ⌘W 即直接关闭当前窗口并继续留在后台，设置 › 通用 新增「按 ⌘W 时」二选一（直接关闭窗口 / 先回到开始页），不再停在空白页必须鼠标点关闭。",
+            "常驻后台时每 24 小时自动检查一次更新，更新横幅与检查更新弹窗直接展示本次更新摘要。",
+        ]),
         ("1.2.0", "2026-12-24", [
             "拼图工作台新增 8 种矢量形状工具（矩形、椭圆、拱门、胶囊、菱形、六边形、星形、直线）及一键「空心细线框」：支持独立调节不透明度、填充开关与颜色、描边/线条粗细与虚线、圆角、柔和投影；空心框自动穿透内部空白，不挡住下层照片选中。",
             "拖入照片即变异形相框：把任意照片从照片盒拖进闭合形状（或点击「填入照片…」）即可按该形状裁剪照片，原有框内构图、框外缩放、描边与投影全部无缝继承；已有照片也能在右侧「相框形状」一键切换或还原为空白形状。",
@@ -4214,6 +4221,13 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.2.1", "2026-12-25", [
+            "Collage Studio typography & shape upgrades: scrub-drag numeric fields for font size, tracking, line height, spacing and stroke, with quick preset menus; hovering over fonts live-previews directly on the canvas without polluting Undo; shapes now support independent fill opacity and one-click transparent fill.",
+            "Collage Studio multi-page workflow & in-place cross-page paste: Cmd/Ctrl and Shift multi-select pages in the page strip, delete directly with Delete, and copy/paste pages with Cmd/Ctrl+C/V. Copying text, photos or shapes from one page and pasting onto another lands at the exact original position with zero drift.",
+            "Toggleable pixel rulers & draggable reference guides in Freeform mode (off by default; toggle via toolbar icon, canvas inspector, or ⌘R): drag horizontal/vertical guides from the rulers with automatic magnetic snapping, drag back to delete, never exported. Also adds an independent Magnetic Snap Alignment toggle.",
+            "Streamlined ⌘W behavior: pressing ⌘W now closes the window immediately while keeping Flipic Lens in the background by default, with a new Settings › General radio choice between Close window immediately and Return to start page first.",
+            "Resident 24-hour background update check plus release notes summary right inside the update banner and update check dialog.",
+        ]),
         ("1.2.0", "2026-12-24", [
             "Added 8 vector shape tools (Rectangle, Ellipse, Arch, Capsule, Diamond, Hexagon, Star, Line) plus 1-click Outline Frame in Collage Studio: style opacity, fill on/off, stroke width, color, dashed lines, corner radius and shadows. Hollow frames pass interior clicks through to underlying photos.",
             "Drag any photo onto a closed shape (or click Fill with Photo…) to mask it into an Arch, Circle or Polygon frame while keeping all crop, frame-zoom, border and shadow controls; switch shapes on existing photos or revert back to an empty shape anytime.",

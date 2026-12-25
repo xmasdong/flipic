@@ -9,15 +9,21 @@ enum CollageSnapEngine {
         var length: CGFloat { end - start }
     }
 
-    /// 画布自己的吸附线：中心线和用户设置的页边距（模板里的左右、上下边距，单位是导出像素）。
+    /// 画布自己的吸附线：中心线、页边距，以及用户从标尺拉出的自定义参考线。
     /// 画布四边另有专门的优先吸附，不放在这里。
-    static func canvasLines(axisX: Bool, state: CollageDocumentState) -> [CGFloat] {
+    static func canvasLines(axisX: Bool, state: CollageDocumentState, includeCustomGuides: Bool = true) -> [CGFloat] {
         let px = CollageRenderer.canvasPixelSize(for: state)
         let margin = axisX ? state.templateMarginH : state.templateMarginV
         let size = axisX ? px.width : px.height
         var lines: [CGFloat] = [0.5]
         let m = margin / max(1, size)
         if m > 0.0005 && m < 0.35 { lines += [m, 1 - m] }
+        if includeCustomGuides {
+            let wanted: CollageGuide.Axis = axisX ? .vertical : .horizontal
+            for g in state.customGuides where g.axis == wanted && g.position > 0.001 && g.position < 0.999 {
+                lines.append(g.position)
+            }
+        }
         return lines
     }
 
@@ -129,7 +135,7 @@ enum CollageSnapEngine {
     /// 或让宽（高）与某个邻居相同。等比拖角时只取离得最近的一轴，另一轴跟随。
     static func resizeSnap(rect: CGRect, start: CGRect, left: Bool, top: Bool, changeX: Bool, changeY: Bool,
                            proportional: Bool, viewSize: CGSize, threshold: CGFloat, others: [CGRect],
-                           state: CollageDocumentState) -> ResizeResult {
+                           state: CollageDocumentState, includeCustomGuides: Bool = true) -> ResizeResult {
         let exportPx = CollageRenderer.canvasPixelSize(for: state)
         func best(axisX: Bool) -> (cand: Candidate, dist: CGFloat)? {
             guard axisX ? changeX : changeY else { return nil }
@@ -137,7 +143,7 @@ enum CollageSnapEngine {
             let edge = axisX ? (isLow ? rect.minX : rect.maxX) : (isLow ? rect.minY : rect.maxY)
             let size = axisX ? rect.width : rect.height
             let scale = axisX ? viewSize.width : viewSize.height
-            var targets: [CGFloat] = [0, 1] + canvasLines(axisX: axisX, state: state)
+            var targets: [CGFloat] = [0, 1] + canvasLines(axisX: axisX, state: state, includeCustomGuides: includeCustomGuides)
             for o in others { targets += axisX ? [o.minX, o.midX, o.maxX] : [o.minY, o.midY, o.maxY] }
             var found: (Candidate, CGFloat)?
             func offer(_ c: Candidate) {

@@ -173,6 +173,142 @@ extension CollageSelfTest {
         pages.deletePages(Set(pages.project.pages.map(\.id)))
         check(pages.pageCount == 3, "Pages: the last page cannot be deleted")
 
+        // ---- 5b. 页面条多选（Ctrl/Cmd/Shift）、Delete 删除、Ctrl+C / Ctrl+V 复制粘贴 ----
+        if let list = pages.strip?.listView {
+            func clickPage(_ id: UUID, mods: NSEvent.ModifierFlags = []) {
+                guard let pt = list.center(of: id) else { return }
+                let winPt = list.convert(pt, to: nil)
+                let down = NSEvent.mouseEvent(with: .leftMouseDown, location: winPt, modifierFlags: mods,
+                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                              context: nil, eventNumber: 31, clickCount: 1, pressure: 1)!
+                let up = NSEvent.mouseEvent(with: .leftMouseUp, location: winPt, modifierFlags: mods,
+                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                            context: nil, eventNumber: 32, clickCount: 1, pressure: 0)!
+                if mods.contains(.control) {
+                    check(list.menu(for: down) == nil, "Pages: Ctrl+LeftClick does not hijack context menu")
+                }
+                list.mouseDown(with: down)
+                list.mouseUp(with: up)
+            }
+            func keyEvent(_ keyCode: UInt16, chars: String, mods: NSEvent.ModifierFlags = []) -> NSEvent {
+                NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
+                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                 context: nil, characters: chars, charactersIgnoringModifiers: chars,
+                                 isARepeat: false, keyCode: keyCode)!
+            }
+
+            // 1) 单击聚焦页面条 + Ctrl+点击多选
+            clickPage(first)
+            check(pages.hasPageFocus && pages.selection == [first], "Pages: clicking page strip focuses it for keyboard actions")
+            clickPage(second, mods: [.control])
+            check(pages.selection == [first, second] && pages.hasPageFocus, "Pages: Ctrl+click toggles multi-page selection")
+
+            // 2) Shift 连续多选保持起点锚点：从 first → copyID → second 应选中全部 3 页
+            clickPage(first)
+            clickPage(copyID, mods: [.shift])
+            check(pages.selection == [first, copyID], "Pages: Shift+click selects contiguous range 1..2")
+            clickPage(second, mods: [.shift])
+            check(pages.selection == [first, copyID, second], "Pages: second Shift+click keeps anchor and extends to 1..3")
+            // 拍一张多选高亮截图
+            clickPage(first)
+            clickPage(copyID, mods: [.shift])
+            await spin(0.15)
+            snapshotWindow(window, to: out.appendingPathComponent("pages-multiselect.png"))
+
+            // 3) Ctrl+C / Ctrl+V 复制粘贴选中页面（生成新页且可一步撤销）
+            let countBeforePaste = pages.pageCount
+            let copyEv = keyEvent(8, chars: "c", mods: [.control])
+            let pasteEv = keyEvent(9, chars: "v", mods: [.control])
+            check(ctrl.handleWindowKeyEquivalent(copyEv) && pages.hasCopiedPages, "Pages: Ctrl+C copies selected pages")
+            check(ctrl.handleWindowKeyEquivalent(pasteEv) && pages.pageCount == countBeforePaste + 2 && pages.hasPageFocus,
+                  "Pages: Ctrl+V pastes cloned pages directly and keeps focus (count=\(pages.pageCount))")
+            // 再用 Delete 键直接删掉刚粘贴的 2 页
+            list.keyDown(with: keyEvent(51, chars: "\u{7f}"))
+            check(pages.pageCount == countBeforePaste && pages.hasPageFocus,
+                  "Pages: Delete key deletes multi-selected pages directly from page strip")
+            // 撤销恢复刚删的 2 页，再撤销恢复到粘贴前的 3 页
+            ctrl.performUndo()
+            check(pages.pageCount == countBeforePaste + 2, "Pages: undo restores pages deleted via Delete key")
+            ctrl.performUndo()
+            check(pages.pageCount == countBeforePaste, "Pages: undo removes pages created via Ctrl+V")
+            pages.select(first)
+
+            // 4) 跨页复制文本 → 切到第 2 页粘贴保持原位置零偏移，第二次粘贴再错开
+            let origFrame = CGRect(x: 0.14, y: 0.72, width: 0.62, height: 0.08)
+            var tItem = CollageItem(url: URL(string: "flipic-text://local/" + UUID().uuidString)!, frame: origFrame)
+            tItem.textLayer = CollageTextLayer(text: "STARRYTALE'", fontSize: 120, colorHex: "#FF66B2", lineWidth: 1300, autoWidth: false)
+            var s1 = ctrl.state
+            s1.freeformItems.append(tItem)
+            ctrl.commitState(s1, actionName: "add title")
+            ctrl.selectFreeformItems(ids: [tItem.id])
+            window.makeFirstResponder(ctrl.canvasView)
+            ctrl.copyCollageImage()
+            _ = await wait(10) { !ctrl.copyInProgress }
+            pages.select(second)
+            await spin(0.15)
+            window.makeFirstResponder(ctrl.canvasView)
+            let beforeCrossPaste = ctrl.state.freeformItems.count
+            _ = ctrl.pasteImages(from: ctrl.imagePasteboard)
+            let pasted1 = ctrl.state.freeformItems.last
+            check(ctrl.state.freeformItems.count == beforeCrossPaste + 1 && pasted1?.frame == origFrame,
+                  "Pages: cross-page paste preserves exact original frame (\(String(describing: pasted1?.frame)) vs \(origFrame))")
+            _ = ctrl.pasteImages(from: ctrl.imagePasteboard)
+            let pasted2 = ctrl.state.freeformItems.last
+            check(pasted2 != nil && pasted2!.frame.minX != origFrame.minX,
+                  "Pages: second paste on target page cascades so duplicate is visible")
+            ctrl.performUndo(); ctrl.performUndo()
+            pages.select(first)
+            ctrl.performUndo()
+
+            // 5) 标尺拉出水平与垂直参考线 + 吸附线注册 + 开关隐藏与关闭磁吸 + 拖回标尺删除
+            let cv = ctrl.canvasView
+            let savedRulersPref = UserDefaults.standard.object(forKey: CollageCanvasView.showRulersDefaultsKey)
+            let savedSnapPref = UserDefaults.standard.object(forKey: CollageCanvasView.snapEnabledDefaultsKey)
+            defer {
+                if let savedRulersPref { UserDefaults.standard.set(savedRulersPref, forKey: CollageCanvasView.showRulersDefaultsKey) }
+                else { UserDefaults.standard.removeObject(forKey: CollageCanvasView.showRulersDefaultsKey) }
+                if let savedSnapPref { UserDefaults.standard.set(savedSnapPref, forKey: CollageCanvasView.snapEnabledDefaultsKey) }
+                else { UserDefaults.standard.removeObject(forKey: CollageCanvasView.snapEnabledDefaultsKey) }
+            }
+            cv.showRulers = true
+            let cr = cv.canvasRectInView
+            func dragInCanvas(from p0: NSPoint, to p1: NSPoint) {
+                let w0 = cv.convert(p0, to: nil), w1 = cv.convert(p1, to: nil)
+                let d = NSEvent.mouseEvent(with: .leftMouseDown, location: w0, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 41, clickCount: 1, pressure: 1)!
+                let m = NSEvent.mouseEvent(with: .leftMouseDragged, location: w1, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 42, clickCount: 1, pressure: 1)!
+                let u = NSEvent.mouseEvent(with: .leftMouseUp, location: w1, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 43, clickCount: 1, pressure: 0)!
+                cv.mouseDown(with: d); cv.mouseDragged(with: m); cv.mouseUp(with: u)
+            }
+            dragInCanvas(from: NSPoint(x: cr.midX, y: cv.topRulerRect.midY),
+                         to: NSPoint(x: cr.midX, y: cr.maxY - cr.height * 0.25))
+            dragInCanvas(from: NSPoint(x: cv.leftRulerRect.midX, y: cr.midY),
+                         to: NSPoint(x: cr.minX + cr.width * 0.30, y: cr.midY))
+            check(ctrl.state.customGuides.count == 2, "Guides: dragging from top & left rulers creates 2 guides (\(ctrl.state.customGuides.count))")
+            let hLines = CollageSnapEngine.canvasLines(axisX: false, state: ctrl.state, includeCustomGuides: cv.rulersVisible)
+            let vLines = CollageSnapEngine.canvasLines(axisX: true, state: ctrl.state, includeCustomGuides: cv.rulersVisible)
+            check(hLines.contains { abs($0 - 0.25) < 0.02 } && vLines.contains { abs($0 - 0.30) < 0.02 },
+                  "Guides: custom guides feed directly into snap engine lines")
+            await spin(0.15)
+            snapshotWindow(window, to: out.appendingPathComponent("pages-rulers-guides.png"))
+            // 关闭标尺开关后，参考线不显示也不再隐形吸附；持久化到 UserDefaults
+            ctrl.toggleRulers(nil)
+            check(!cv.showRulers && !cv.rulersVisible && !UserDefaults.standard.bool(forKey: CollageCanvasView.showRulersDefaultsKey),
+                  "Guides: toggleRulers off hides rulers and persists preference")
+            let hHidden = CollageSnapEngine.canvasLines(axisX: false, state: ctrl.state, includeCustomGuides: cv.rulersVisible)
+            check(!hHidden.contains { abs($0 - 0.25) < 0.02 },
+                  "Guides: hidden guides do not ghost-snap when rulers are toggled off")
+            ctrl.toggleRulers(nil)
+            // 拖回顶部标尺删除水平参考线
+            dragInCanvas(from: NSPoint(x: cr.midX, y: cr.maxY - cr.height * 0.25),
+                         to: NSPoint(x: cr.midX, y: cv.topRulerRect.midY))
+            check(ctrl.state.customGuides.count == 1, "Guides: dragging guide back onto ruler deletes it")
+            ctrl.performUndo(); ctrl.performUndo(); ctrl.performUndo()
+            check(ctrl.state.customGuides.isEmpty, "Guides: adding/deleting guides is cleanly undoable")
+            cv.showRulers = false
+            await spin(0.1)
+            snapshotWindow(window, to: out.appendingPathComponent("pages-rulers-off.png"))
+        }
+
         // ---- 6. 模板页 ----
         // 用一张留白的页面做模板页的受体，保证页面自己的内容不遮住模板页。
         pages.select(second)

@@ -224,7 +224,7 @@ Return  Переименовать текущее изображение
 
 
 /* Esc 关闭 */
-"set.escCloses" = "Закрывать окно по Esc или ⌘W";
+"set.escCloses" = "Закрывать окно клавишей Esc";
 "msg.escClosesOn" = "Esc закрывает Flipic, когда фото вписано в окно";
 "msg.escClosesOff" = "Esc больше не закрывает окно";
 "msg.cmdWHint" = "Хотите, чтобы ⌘W сразу закрывал окно? Включите «Закрывать окно по Esc или ⌘W» в настройках.";
@@ -237,8 +237,8 @@ Return  Переименовать текущее изображение
 "set.sort" = "Сортировка:";
 "set.paging" = "Листание:";
 "set.slideInterval" = "Интервал слайд-шоу:";
-"set.esc" = "Esc / ⌘W:";
-"set.escNote" = "Если фото открыто из Finder, одно нажатие закрывает окно, как в Быстром просмотре. При увеличении Esc сначала вписывает фото в окно. Если открыта папка, ⌘W сначала возвращает на стартовую страницу, чтобы можно было сменить папку.";
+"set.esc" = "Esc:";
+"set.escNote" = "Закрывает окно как Быстрый просмотр, если фото вписано в окно; при увеличении сначала возвращает масштаб.";
 "set.editor" = "Фоторедактор:";
 "set.editorNote" = "«Открыть в редакторе» открывает текущее фото в этом приложении. Если рядом есть RAW с тем же именем, откроется RAW.";
 "set.editorNone" = "Не выбран";
@@ -2599,3 +2599,33 @@ Return  Переименовать текущее изображение
 "collage.text.backdropOpacity" = "Прозр. подложки";
 "collage.text.backdropRadius" = "Скругление";
 "collage.drop.fillShape" = "Отпустите, чтобы заполнить фигуру";
+"collage.shape.overallOpacity" = "Общая непрозрачность";
+"collage.shape.transparent" = "Прозрачный (только рамка)";
+"collage.shape.fillOpacity" = "Непрозрачность заливки";
+"collage.text.sizePresets" = "Частые размеры";
+"collage.text.lineHeightPresets" = "Частые интервалы";
+"collage.pages.selectedCount" = "Выбрано %d/%d";
+"collage.pages.keepOne" = "Должна остаться хотя бы 1 страница";
+"collage.pages.copiedOne" = "Страница скопирована — ⌘V для вставки";
+"collage.pages.copiedMany" = "Скопировано стр.: %d — ⌘V для вставки";
+"collage.pages.copy" = "Копировать страницу";
+"collage.pages.paste" = "Вставить страницу";
+"collage.pages.undoPaste" = "Вставка страниц";
+"collage.guides.releaseDelete" = "Отпустите, чтобы удалить";
+"collage.guides.delete" = "Удалить направляющую";
+"collage.guides.clearAll" = "Очистить все направляющие";
+"collage.guides.hideRulers" = "Скрыть линейки (⌘R)";
+"collage.guides.add" = "Добавить направляющую";
+"collage.guides.move" = "Переместить направляющую";
+"collage.guides.shown" = "Линейки и направляющие показаны";
+"collage.guides.hidden" = "Линейки и направляющие скрыты";
+"collage.guides.section" = "Линейки и направляющие";
+"collage.guides.toggleLabel" = "Показать линейки и направляющие (⌘R)";
+"collage.guides.tooltip" = "Показать/скрыть линейки и направляющие (⌘R)";
+"collage.guides.snapToggle" = "Магнитная привязка";
+"collage.guides.clearCount" = "Удалить все направляющие (%d)";
+"collage.guides.showRulers" = "Показать линейки (⌘R)";
+"set.cmdW" = "При нажатии ⌘W:";
+"set.cmdW.close" = "Сразу закрывать окно";
+"set.cmdW.start" = "Сначала на стартовый экран (повторное нажатие закроет окно)";
+"set.cmdWNote" = "При закрытии окна приложение останется в фоне, если ниже включена опция «Фоновый режим».";

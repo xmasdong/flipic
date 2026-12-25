@@ -693,6 +693,8 @@ private final class GeneralSettingsPane: NSViewController, SettingsPane {
     private let autoUpdate = NSButton(checkboxWithTitle: L10n.t("set.autoUpdate", "自动检查更新（每天一次）"), target: nil, action: nil)
     /// App Store 版没有这个功能，行是隐藏的
     private let crashAsk = NSButton(checkboxWithTitle: L10n.t("set.crashAsk", "意外退出后，问我要不要发送崩溃报告"), target: nil, action: nil)
+    private let cmdWClose = NSButton(radioButtonWithTitle: L10n.t("set.cmdW.close", "直接关闭窗口"), target: nil, action: nil)
+    private let cmdWStart = NSButton(radioButtonWithTitle: L10n.t("set.cmdW.start", "先回到开始页（再按一次关闭窗口）"), target: nil, action: nil)
     private let keepRunning = NSButton(checkboxWithTitle: L10n.t("set.keepRunning", "关掉窗口后留在后台，再打开图片更快"), target: nil, action: nil)
     private let themePopup = NSPopUpButton()
     private let editorName = NSTextField(labelWithString: "")
@@ -708,6 +710,11 @@ private final class GeneralSettingsPane: NSViewController, SettingsPane {
         for key in SortKey.menuOrder { sortPopup.addItem(withTitle: key.title); sortPopup.lastItem?.tag = key.rawValue }
         sortPopup.target = self; sortPopup.action = #selector(sortChanged)
         descending.target = self; descending.action = #selector(sortChanged)
+        for b in [cmdWClose, cmdWStart] { b.target = self; b.action = #selector(cmdWChanged(_:)) }
+        let cmdWRadios = NSStackView(views: [cmdWClose, cmdWStart])
+        cmdWRadios.orientation = .vertical
+        cmdWRadios.alignment = .leading
+        cmdWRadios.spacing = 6
         keepRunning.target = self; keepRunning.action = #selector(keepRunningChanged)
         for (m, title) in [(Theme.Mode.dark, L10n.t("set.theme.dark", "深色")), (.light, L10n.t("set.theme.light", "浅色")),
                            (.system, L10n.t("set.theme.system", "跟随系统"))] {
@@ -752,14 +759,16 @@ private final class GeneralSettingsPane: NSViewController, SettingsPane {
             spacerRow(note(L10n.t("set.editorNote", "「在后期软件中编辑」用它打开当前照片，同名 RAW 也在时打开 RAW。"))),
             [label(L10n.t("set.appearance", "外观：")), themePopup],
             spacerRow(note(L10n.t("set.appearanceNote", "工作台、设置等窗口跟着变；看图窗口一直是深色，方便看曝光和颜色。"))),
+            [label(L10n.t("set.cmdW", "按 ⌘W 时：")), cmdWRadios],
+            spacerRow(note(L10n.t("set.cmdWNote", "选「直接关闭窗口」后，按 ⌘W 会直接关掉当前窗口；勾选下方「后台」时软件会继续留在后台。"))),
             [label(L10n.t("set.background", "后台：")), keepRunning],
             [label(L10n.t("set.update", "更新：")), updateRow],
             spacerRow(note(L10n.t("set.updateNote", "默认每天自动检查一次。每次只发送：软件版本号、安装了多久（不到 7 天、7–29 天、30 天或以上三档之一）、Pro 是否已激活。不含任何能识别你的信息。"))),
             [label(L10n.t("set.crash", "崩溃报告：")), crashAsk],
             spacerRow(note(L10n.t("set.crashNote", "只有你点「发送」才会发出，不会自动上传。内容是崩在哪里、软件和系统版本、Mac 型号，不含照片、文件名和路径，发送前可以先看到完整内容。"))),
         ])
-        // 行号：0 默认看图 1 说明 2 打开照片 3 贴合 4 说明 5 排序 6 说明 7 后期软件 8 说明 9 外观 10 说明 11 后台 12 更新 13 说明 14 崩溃报告 15 说明
-        for r in [1, 4, 6, 8, 10, 13, 15] { g.row(at: r).topPadding = -4 }
+        // 行号：0 默认看图 1 说明 2 打开照片 3 贴合 4 说明 5 排序 6 说明 7 后期软件 8 说明 9 外观 10 说明 11 ⌘W 12 说明 13 后台 14 更新 15 说明 16 崩溃报告 17 说明
+        for r in [1, 4, 6, 8, 10, 12, 15, 17] { g.row(at: r).topPadding = -4 }
         view = host(g)
         reload()
         NotificationCenter.default.addObserver(self, selector: #selector(defaultViewerChanged),
@@ -775,6 +784,9 @@ private final class GeneralSettingsPane: NSViewController, SettingsPane {
         sortPopup.selectItem(withTag: follows ? -1 : UserDefaults.standard.integer(forKey: "sortKey"))
         descending.state = UserDefaults.standard.bool(forKey: "sortReversed") ? .on : .off
         descending.isEnabled = !follows   // 跟随访达时方向也跟访达
+        let cmdW = ViewerViewController.cmdWAction
+        cmdWClose.state = cmdW == .closeWindow ? .on : .off
+        cmdWStart.state = cmdW == .returnToStart ? .on : .off
         keepRunning.state = AppDelegate.keepRunning ? .on : .off
         themePopup.selectItem(withTag: Theme.mode.rawValue)
         openPeek.state = ViewerViewController.openInPeek ? .on : .off
@@ -853,6 +865,9 @@ private final class GeneralSettingsPane: NSViewController, SettingsPane {
     @objc private func newWindowChanged() { AppDelegate.openInNewWindow = newWindow.state == .on }
     @objc private func openPeekChanged() { ViewerViewController.openInPeek = openPeek.state == .on }
     @objc private func peekKeepChanged() { ViewerViewController.peekKeepsPosition = peekKeep.state == .on }
+    @objc private func cmdWChanged(_ sender: NSButton) {
+        ViewerViewController.cmdWAction = (sender === cmdWStart) ? .returnToStart : .closeWindow
+    }
     @objc private func keepRunningChanged() { AppDelegate.keepRunning = keepRunning.state == .on }
 
     @objc private func chooseEditorApp() {
@@ -888,7 +903,7 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
     private let thumbPosPopup = NSPopUpButton()
     private let slideFade = NSButton(checkboxWithTitle: L10n.t("set.slideFade", "切换时渐变"), target: nil, action: nil)
     private let fadePopup = NSPopUpButton()
-    private let escCloses = NSButton(checkboxWithTitle: L10n.t("set.escCloses", "按 Esc 或 ⌘W 关闭窗口"), target: nil, action: nil)
+    private let escCloses = NSButton(checkboxWithTitle: L10n.t("set.escCloses", "按 Esc 关闭窗口"), target: nil, action: nil)
     private let hdr = NSButton(checkboxWithTitle: L10n.t("set.hdrCheck", "显示 HDR 照片的高光"), target: nil, action: nil)
     private let hdrNote = note("")
     private let extCacheCheck = NSButton(checkboxWithTitle: L10n.t("set.extCacheCheck", "外接硬盘照片缓存到本机 SSD（翻图更快）"), target: nil, action: nil)
@@ -1080,8 +1095,8 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
             spacerRow(hdrNote),
             [label(L10n.t("set.extCache", "外接盘加速：")), extCacheBox],
             spacerRow(note(L10n.t("set.extCacheNote", "把外接硬盘、存储卡、网络盘上的预览图与缩略图缓存到 Mac 内置 SSD（上限 500 MB，自动清理最旧的）。再次打开或重插同一块硬盘时翻图接近本地速度；原图改过会自动更新，放大到 100% 仍读原图。"))),
-            [label(L10n.t("set.esc", "Esc / ⌘W：")), escCloses],
-            spacerRow(note(L10n.t("set.escNote", "从访达打开照片时，按一下就关掉窗口，像快速查看一样；放大时 Esc 先恢复到适应窗口。打开的是文件夹时，⌘W 先回到开始页，方便换文件夹。"))),
+            [label(L10n.t("set.esc", "Esc：")), escCloses],
+            spacerRow(note(L10n.t("set.escNote", "适应窗口时按 Esc 直接关闭窗口，像快速查看一样；放大时先恢复到适应窗口。"))),
             [label(L10n.t("set.slideInterval", "幻灯片间隔：")), intervalPopup],
             [label(L10n.t("set.slideFadeLabel", "幻灯片渐变：")), slideFadeRow],
         ]
@@ -1114,7 +1129,7 @@ private final class ViewingSettingsPane: NSViewController, SettingsPane {
                 spacerRow(note(L10n.t("set.ocr.note", "下载一个约 12 MB 的识别模型后，复制截图、文档、表格里的文字会准很多，表格可以直接粘贴到表格软件。照片照旧用系统识别。全部在本机完成，不上传图片。"))),
             ]
         }
-        rows.insert(contentsOf: textRows, at: rows.firstIndex { $0.first is NSTextField && ($0.first as? NSTextField)?.stringValue == L10n.t("set.esc", "Esc / ⌘W：") } ?? rows.count)
+        rows.insert(contentsOf: textRows, at: rows.firstIndex { $0.first is NSTextField && ($0.first as? NSTextField)?.stringValue == L10n.t("set.esc", "Esc：") } ?? rows.count)
         let g = grid(rows)
         // 说明行紧贴上一行
         for (i, r) in rows.enumerated() where r.first === NSGridCell.emptyContentView && i > 0 && !(r.last is NSStackView) {

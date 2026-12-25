@@ -224,7 +224,7 @@ Return  إعادة تسمية الصورة الحالية
 
 
 /* Esc 关闭 */
-"set.escCloses" = "إغلاق النافذة بـ Esc أو ⌘W";
+"set.escCloses" = "إغلاق النافذة بزر Esc";
 "msg.escClosesOn" = "يغلق Esc الآن Flipic عندما تكون الصورة ملائمة للنافذة";
 "msg.escClosesOff" = "لم يعد Esc يغلق النافذة";
 "msg.cmdWHint" = "هل تريد أن يغلق ⌘W النافذة مباشرة؟ فعّل «إغلاق النافذة بـ Esc أو ⌘W» في الإعدادات.";
@@ -237,8 +237,8 @@ Return  إعادة تسمية الصورة الحالية
 "set.sort" = "الترتيب حسب:";
 "set.paging" = "التنقل:";
 "set.slideInterval" = "مدة كل شريحة:";
-"set.esc" = "Esc / ⌘W:";
-"set.escNote" = "عند فتح صورة من Finder، يغلق ضغطة واحدة النافذة مثل النظرة السريعة. عند التكبير يعيد Esc الصورة أولًا إلى حجم النافذة. عند فتح مجلد، يعود ⌘W أولًا إلى صفحة البداية لتتمكن من تغيير المجلد.";
+"set.esc" = "Esc:";
+"set.escNote" = "يغلق النافذة مثل المعاينة السريعة عند ملاءمة الإطار؛ وعند التكبير يعيد الملاءمة أولاً.";
 "set.editor" = "محرر الصور:";
 "set.editorNote" = "«التحرير في محرر الصور» يفتح الصورة الحالية في هذا التطبيق. إذا وُجد ملف RAW بالاسم نفسه يُفتح RAW.";
 "set.editorNone" = "غير محدد";
@@ -2599,3 +2599,33 @@ Return  إعادة تسمية الصورة الحالية
 "collage.text.backdropOpacity" = "شفافية الخلفية";
 "collage.text.backdropRadius" = "استدارة الخلفية";
 "collage.drop.fillShape" = "أفلت لتعبئة الشكل";
+"collage.shape.overallOpacity" = "الشفافية الكلية";
+"collage.shape.transparent" = "شفاف (إطار فقط)";
+"collage.shape.fillOpacity" = "شفافية التعبئة";
+"collage.text.sizePresets" = "أحجام شائعة";
+"collage.text.lineHeightPresets" = "تباعد أسطر شائع";
+"collage.pages.selectedCount" = "محدد %d/%d";
+"collage.pages.keepOne" = "يجب الإبقاء على صفحة واحدة على الأقل";
+"collage.pages.copiedOne" = "تم نسخ الصفحة — اضغط ⌘V للصق صفحة جديدة";
+"collage.pages.copiedMany" = "تم نسخ %d صفحات — اضغط ⌘V للصق";
+"collage.pages.copy" = "نسخ الصفحة";
+"collage.pages.paste" = "لصق الصفحة";
+"collage.pages.undoPaste" = "لصق الصفحات";
+"collage.guides.releaseDelete" = "أفلت لحذف خط الإرشاد";
+"collage.guides.delete" = "حذف خط الإرشاد";
+"collage.guides.clearAll" = "مسح جميع خطوط الإرشاد";
+"collage.guides.hideRulers" = "إخفاء المساطر (⌘R)";
+"collage.guides.add" = "إضافة خط إرشاد";
+"collage.guides.move" = "تحريك خط الإرشاد";
+"collage.guides.shown" = "تم إظهار المساطر وخطوط الإرشاد";
+"collage.guides.hidden" = "تم إخفاء المساطر وخطوط الإرشاد";
+"collage.guides.section" = "المساطر وخطوط الإرشاد";
+"collage.guides.toggleLabel" = "إظهار المساطر وخطوط الإرشاد (⌘R)";
+"collage.guides.tooltip" = "إظهار/إخفاء المساطر وخطوط الإرشاد (⌘R)";
+"collage.guides.snapToggle" = "محاذاة مغناطيسية عند السحب";
+"collage.guides.clearCount" = "مسح جميع خطوط الإرشاد (%d)";
+"collage.guides.showRulers" = "إظهار المساطر (⌘R)";
+"set.cmdW" = "عند الضغط على ⌘W:";
+"set.cmdW.close" = "إغلاق النافذة مباشرة";
+"set.cmdW.start" = "العودة لصفحة البداية أولاً (اضغط مجدداً للإغلاق)";
+"set.cmdWNote" = "عند إغلاق النافذة مباشرة، يبقى التطبيق في الخلفية إذا كان خيار الخلفية أدناه مفعلاً.";

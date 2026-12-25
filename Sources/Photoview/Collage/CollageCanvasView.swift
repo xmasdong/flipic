@@ -174,6 +174,45 @@ final class CollageCanvasView: NSView {
         case reorderStrip(fromIndex: Int, currentCanvasPt: CGPoint)
         /// 拖旋转手柄。center 是选区外框中心（视图坐标），startRotation 仅单选时有值。
         case rotateSelection(itemIDs: Set<UUID>, center: CGPoint, startAngle: CGFloat, startRotation: CGFloat?)
+        /// 从标尺拉出或拖动已有的自定义参考线。
+        case dragGuide(id: UUID, axis: CollageGuide.Axis, position: CGFloat, isNew: Bool, willDelete: Bool, cursorPt: NSPoint)
+    }
+
+    static let showRulersDefaultsKey = "flipic.collage.showRulers"
+    static let snapEnabledDefaultsKey = "flipic.collage.snapEnabled"
+
+    /// 是否显示顶部/左侧像素标尺与参考线（默认关闭，按需在顶栏 / 画布面板 / ⌘R 开启并持久记忆）。
+    var showRulers: Bool = UserDefaults.standard.bool(forKey: CollageCanvasView.showRulersDefaultsKey) {
+        didSet {
+            if !showRulers { hoveredGuideID = nil }
+            UserDefaults.standard.set(showRulers, forKey: Self.showRulersDefaultsKey)
+            rulersChanged?(showRulers)
+            needsDisplay = true
+        }
+    }
+    var rulersChanged: ((Bool) -> Void)?
+
+    /// 拖动/缩放时是否启用磁吸对齐与参考线吸附（默认开启，可随时关闭并持久记忆）。
+    var snapEnabled: Bool = (UserDefaults.standard.object(forKey: CollageCanvasView.snapEnabledDefaultsKey) as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(snapEnabled, forKey: Self.snapEnabledDefaultsKey)
+            if !snapEnabled {
+                snapLinesX = []
+                snapLinesY = []
+                spacingGuides = []
+                needsDisplay = true
+            }
+            snapChanged?(snapEnabled)
+        }
+    }
+    var snapChanged: ((Bool) -> Void)?
+    var hoveredGuideID: UUID?
+
+    func activeGuideDragInfo() -> (id: UUID, axis: CollageGuide.Axis, position: CGFloat, willDelete: Bool, cursorPt: NSPoint)? {
+        if case .dragGuide(let id, let axis, let pos, _, let del, let pt) = dragOp {
+            return (id, axis, pos, del, pt)
+        }
+        return nil
     }
 
     /// ⇧ 拖动时自由移动的方向。
@@ -474,8 +513,8 @@ final class CollageCanvasView: NSView {
                 let tol = max(10, strokePx * 0.5 + 8)
                 return local.x >= r.minX - 6 && local.x <= r.maxX + 6 && abs(local.y - r.midY) <= tol
             }
-            if shape.fillHex == nil && !allowHollowInterior {
-                // 空心框只在边框附近命中，内部空白穿透到下层照片（避免大外框挡住里面的照片）
+            if shape.isFillVisiblyTransparent && !allowHollowInterior {
+                // 空心框（无填充或填充透明度为 0）只在边框附近命中，内部空白穿透到下层照片（避免大外框挡住里面的照片）
                 let bandW = max(18, strokePx + 12)
                 guard r.insetBy(dx: -bandW, dy: -bandW).contains(local) else { return false }
                 let cornerR = max(0, min(min(r.width, r.height) * 0.48, item.cornerRadius * pxScale))
@@ -956,6 +995,10 @@ final class CollageCanvasView: NSView {
         // 间距胶囊画在选中控制柄之后，并主动避开柄，不被缩放手柄盖住
         drawSpacingGuides(in: ctx, canvasRect: cr)
 
+        // 用户自定义参考线与顶部/左侧像素标尺
+        drawCustomGuides(in: ctx, canvasRect: cr)
+        drawRulers(in: ctx, canvasRect: cr)
+
         // 框选矩形（Marquee）
         if case .marquee(let sPt, let cPt, _) = dragOp {
             let mr = CGRect(x: min(sPt.x, cPt.x), y: min(sPt.y, cPt.y),
@@ -1370,6 +1413,36 @@ final class CollageCanvasView: NSView {
             return
         }
         let pt = convert(event.locationInWindow, from: nil)
+        if rulersVisible {
+            if topRulerRect.contains(pt) {
+                if hoveredGuideID != nil { hoveredGuideID = nil; needsDisplay = true }
+                NSCursor.resizeUpDown.set()
+                return
+            }
+            if leftRulerRect.contains(pt) {
+                if hoveredGuideID != nil { hoveredGuideID = nil; needsDisplay = true }
+                NSCursor.resizeLeftRight.set()
+                return
+            }
+            if rulerCornerRect.contains(pt) {
+                if hoveredGuideID != nil { hoveredGuideID = nil; needsDisplay = true }
+                NSCursor.pointingHand.set()
+                return
+            }
+            let hitGuide = hitTestGuide(at: pt)
+            if hitGuide?.id != hoveredGuideID {
+                hoveredGuideID = hitGuide?.id
+                needsDisplay = true
+            }
+            if let hitGuide {
+                let cpt = viewToCanvasTopLeft(pt)
+                let onHandle = (state.mode == .freeform && !isEditingContent && selectedUnionCanvasRect().flatMap { hitTestHandle(atCanvasPt: cpt, frameRect: $0) } != nil)
+                if !onHandle {
+                    (hitGuide.axis == .horizontal ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight).set()
+                    return
+                }
+            }
+        }
         let cpt = viewToCanvasTopLeft(pt)
         let newHover = hitTestItemIndex(atCanvasPt: cpt)
         if newHover != hoveredIndex {
@@ -1380,7 +1453,11 @@ final class CollageCanvasView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
-        if hoveredIndex != nil { hoveredIndex = nil; needsDisplay = true }
+        if hoveredIndex != nil || hoveredGuideID != nil {
+            hoveredIndex = nil
+            hoveredGuideID = nil
+            needsDisplay = true
+        }
         if !isSpaceHeld { NSCursor.arrow.set() }
     }
 
@@ -1445,6 +1522,34 @@ final class CollageCanvasView: NSView {
             return
         }
 
+        // 0.1 从顶部或左侧标尺拖出新参考线
+        if rulersVisible {
+            if topRulerRect.contains(pt) {
+                stateBeforeDrag = state
+                let g = guidePosition(for: .horizontal, viewPt: pt,
+                                      shiftHeld: event.modifierFlags.contains(.shift),
+                                      optionHeld: event.modifierFlags.contains(.option))
+                dragOp = .dragGuide(id: UUID(), axis: .horizontal, position: g.norm, isNew: true, willDelete: g.willDelete, cursorPt: pt)
+                NSCursor.resizeUpDown.set()
+                needsDisplay = true
+                return
+            }
+            if leftRulerRect.contains(pt) {
+                stateBeforeDrag = state
+                let g = guidePosition(for: .vertical, viewPt: pt,
+                                      shiftHeld: event.modifierFlags.contains(.shift),
+                                      optionHeld: event.modifierFlags.contains(.option))
+                dragOp = .dragGuide(id: UUID(), axis: .vertical, position: g.norm, isNew: true, willDelete: g.willDelete, cursorPt: pt)
+                NSCursor.resizeLeftRight.set()
+                needsDisplay = true
+                return
+            }
+            if rulerCornerRect.contains(pt) {
+                if !state.customGuides.isEmpty { ctxClearAllGuides(nil) }
+                return
+            }
+        }
+
         // 0.2 按住 Option (Alt) + 左键在空白画布拖动 = 以画布中心点连续放大 / 缩小
         if event.modifierFlags.contains(.option), hitTestItemIndex(atCanvasPt: cpt, includeLocked: true) == nil {
             let cr = canvasRectInView
@@ -1494,6 +1599,16 @@ final class CollageCanvasView: NSView {
                                       startCanvasPt: cpt, startUnion: startUnion,
                                       startFrames: startFrames, startGroupBounds: startGBounds)
             }
+            return
+        }
+
+        // 1.2 命中已有自定义参考线 → 直接拖动调整位置或拖回标尺删除
+        if rulersVisible, let guide = hitTestGuide(at: pt) {
+            stateBeforeDrag = state
+            hoveredGuideID = guide.id
+            dragOp = .dragGuide(id: guide.id, axis: guide.axis, position: guide.position, isNew: false, willDelete: false, cursorPt: pt)
+            (guide.axis == .horizontal ? NSCursor.resizeUpDown : NSCursor.resizeLeftRight).set()
+            needsDisplay = true
             return
         }
 
@@ -1700,6 +1815,13 @@ final class CollageCanvasView: NSView {
                                 y: startPan.y + (pt.y - startPt.y))
             constrainStripPan()
             needsLayout = true
+            needsDisplay = true
+
+        case .dragGuide(let id, let axis, _, let isNew, _, _):
+            let g = guidePosition(for: axis, viewPt: pt,
+                                  shiftHeld: event.modifierFlags.contains(.shift),
+                                  optionHeld: event.modifierFlags.contains(.option))
+            dragOp = .dragGuide(id: id, axis: axis, position: g.norm, isNew: isNew, willDelete: g.willDelete, cursorPt: pt)
             needsDisplay = true
 
         case .zoomCanvas(let startPt, let startZoom, let center):
@@ -1994,6 +2116,28 @@ final class CollageCanvasView: NSView {
         switch dragOp {
         case .none, .panCanvas, .zoomCanvas, .marquee:
             return
+        case .dragGuide(let id, let axis, let pos, let isNew, let willDelete, _):
+            guard let b = before else { return }
+            var list = state.customGuides
+            if willDelete {
+                if !isNew {
+                    list.removeAll { $0.id == id }
+                    state.guides = list.isEmpty ? nil : list
+                    delegate?.canvasDidCommitState(from: b, to: state, actionName: L10n.t("collage.guides.delete", "删除参考线"))
+                }
+            } else {
+                if let idx = list.firstIndex(where: { $0.id == id }) {
+                    list[idx].position = pos
+                } else {
+                    list.append(CollageGuide(id: id, axis: axis, position: pos))
+                }
+                state.guides = list
+                if b != state {
+                    delegate?.canvasDidCommitState(from: b, to: state,
+                                                   actionName: isNew ? L10n.t("collage.guides.add", "添加参考线")
+                                                                     : L10n.t("collage.guides.move", "移动参考线"))
+                }
+            }
         case .moveSelection:
             if let ids = pendingShiftDeselect {
                 selectedIDs.subtract(ids)
@@ -2367,6 +2511,25 @@ final class CollageCanvasView: NSView {
         if state.mode == .freeform && event.type == .leftMouseDown && event.modifierFlags.contains(.control) { return nil }
         if isPreviewingFinal { return nil }
         let pt = convert(event.locationInWindow, from: nil)
+        // 右键标尺或参考线：快速删除/清除参考线或开关标尺
+        if rulersVisible {
+            if let g = hitTestGuide(at: pt) {
+                let gm = NSMenu()
+                let del = NSMenuItem(title: L10n.t("collage.guides.delete", "删除参考线"), action: #selector(ctxDeleteGuide(_:)), keyEquivalent: "")
+                del.target = self; del.representedObject = g.id; gm.addItem(del)
+                let clear = NSMenuItem(title: L10n.t("collage.guides.clearAll", "清除全部参考线"), action: #selector(ctxClearAllGuides(_:)), keyEquivalent: "")
+                clear.target = self; gm.addItem(clear)
+                return gm
+            }
+            if topRulerRect.contains(pt) || leftRulerRect.contains(pt) || rulerCornerRect.contains(pt) {
+                let rm = NSMenu()
+                let clear = NSMenuItem(title: L10n.t("collage.guides.clearAll", "清除全部参考线"), action: #selector(ctxClearAllGuides(_:)), keyEquivalent: "")
+                clear.target = self; clear.isEnabled = !state.customGuides.isEmpty; rm.addItem(clear)
+                let hide = NSMenuItem(title: L10n.t("collage.guides.hideRulers", "隐藏标尺 (⌘R)"), action: #selector(ctxToggleRulers(_:)), keyEquivalent: "")
+                hide.target = self; rm.addItem(hide)
+                return rm
+            }
+        }
         let cpt = viewToCanvasTopLeft(pt)
         if state.masterLayer != nil, state.mode == .freeform, let provider = masterMenuProvider,
            hitTestItemIndex(atCanvasPt: cpt, includeLocked: true) == nil, let menu = provider(normalizedCanvasPoint(pt)) {
@@ -2397,6 +2560,21 @@ final class CollageCanvasView: NSView {
             if !canvasRectInView.contains(pt) {
                 if !m.items.isEmpty { m.addItem(.separator()) }
                 m.addItem(CollagePasteboard.makeMenuItem(target: self, action: #selector(setPasteboardColor(_:))))
+                if state.mode == .freeform {
+                    m.addItem(.separator())
+                    let toggleTitle = showRulers
+                        ? L10n.t("collage.guides.hideRulers", "隐藏标尺 (⌘R)")
+                        : L10n.t("collage.guides.showRulers", "显示标尺 (⌘R)")
+                    add(toggleTitle, #selector(ctxToggleRulers(_:)))
+                    let snapItem = NSMenuItem(title: L10n.t("collage.guides.snapToggle", "拖动磁吸对齐"),
+                                              action: #selector(ctxToggleSnap(_:)), keyEquivalent: "")
+                    snapItem.target = self
+                    snapItem.state = snapEnabled ? .on : .off
+                    m.addItem(snapItem)
+                    if !state.customGuides.isEmpty {
+                        add(L10n.t("collage.guides.clearAll", "清除全部参考线"), #selector(ctxClearAllGuides(_:)))
+                    }
+                }
                 return m
             }
             return locked ? m : nil
@@ -2616,6 +2794,12 @@ final class CollageCanvasView: NSView {
         canvasSize: CGSize,
         freeAxis: MoveAxis? = nil
     ) -> CGRect {
+        guard snapEnabled else {
+            snapLinesX = []
+            snapLinesY = []
+            spacingGuides = []
+            return frame
+        }
         let exportSize = CollageRenderer.canvasPixelSize(for: state)
         let thresholds = (x: 7.5 / max(1, canvasSize.width), y: 7.5 / max(1, canvasSize.height))
         var out = frame
@@ -2645,7 +2829,7 @@ final class CollageCanvasView: NSView {
             }
 
             var regular: (d: CGFloat, line: CGFloat)?
-            var targets = CollageSnapEngine.canvasLines(axisX: axisX, state: state)
+            var targets = CollageSnapEngine.canvasLines(axisX: axisX, state: state, includeCustomGuides: rulersVisible)
             for o in others { targets += axisX ? [o.minX, o.midX, o.maxX] : [o.minY, o.midY, o.maxY] }
             for t in targets {
                 for e in [lo, (lo + hi) / 2, hi] {
@@ -2680,7 +2864,7 @@ final class CollageCanvasView: NSView {
         snapLinesX = []
         snapLinesY = []
         spacingGuides = []
-        guard event.modifierFlags.intersection([.option, .command]).isEmpty else { return rect }
+        guard snapEnabled, event.modifierFlags.intersection([.option, .command]).isEmpty else { return rect }
         let others = state.mode == .freeform
             ? state.freeformItems.compactMap { excluding.contains($0.id) ? nil : state.visualFrame(of: $0) } : []
         let result = CollageSnapEngine.resizeSnap(
@@ -2690,7 +2874,7 @@ final class CollageCanvasView: NSView {
             changeX: handle != .top && handle != .bottom,
             changeY: handle != .left && handle != .right,
             proportional: proportional, viewSize: canvasRectInView.size, threshold: 7.5,
-            others: others, state: state)
+            others: others, state: state, includeCustomGuides: rulersVisible)
         snapLinesX = result.linesX
         snapLinesY = result.linesY
         spacingGuides = result.guides

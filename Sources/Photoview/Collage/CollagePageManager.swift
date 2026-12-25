@@ -19,6 +19,12 @@ final class CollagePageManager {
     private(set) var histories: [UUID: CollagePageHistory] = [:]
     /// 页面条里选中的页面（可多选）。当前页总在其中；模板页不参与。
     private(set) var selection: Set<UUID>
+    /// Shift 连选的起点锚点（普通点击或 Cmd/Ctrl 切换时更新，Shift 扩展时保持不变）。
+    private var selectionAnchorID: UUID?
+    /// 页面剪贴板（在页面条按 ⌘C/Ctrl+C 拷贝，⌘V/Ctrl+V 直接生成新页面）。
+    private var copiedPages: [CollagePage] = []
+    private var copiedMaster: CollagePage?
+    private var copiedPasteboardChangeCount: Int = -1
     private var undoTokens: [CollageUndoToken] = []
     private var redoTokens: [CollageUndoToken] = []
     private var recording = true
@@ -61,6 +67,15 @@ final class CollagePageManager {
     var hasMultiplePages: Bool { project.pages.count > 1 || !project.masters.isEmpty }
     var editingMaster: Bool { project.currentIsMaster }
     var currentPageIndex: Int? { project.pageIndex(project.currentID) }
+    /// 当前焦点是否在左侧页面条或「全部页面」总览里。
+    var hasPageFocus: Bool {
+        guard let fr = c.window?.firstResponder else { return false }
+        return fr === strip?.listView || fr === overview?.gridView
+    }
+    /// 是否存在尚未被外部复制覆盖的已拷贝页面。
+    var hasCopiedPages: Bool {
+        (!copiedPages.isEmpty || copiedMaster != nil) && NSPasteboard.general.changeCount == copiedPasteboardChangeCount
+    }
 
     /// 窗口控制器每次给 state 赋值后调用：把改动同步进项目里的当前条目。
     func currentStateChanged() {
@@ -129,6 +144,10 @@ final class CollagePageManager {
         project = CollageProject(state: c.state)
         histories.removeAll()
         selection = [project.currentID]
+        selectionAnchorID = project.currentID
+        copiedPages.removeAll()
+        copiedMaster = nil
+        copiedPasteboardChangeCount = -1
         undoTokens.removeAll()
         redoTokens.removeAll()
         masterLayers.removeAll()
@@ -173,6 +192,7 @@ final class CollagePageManager {
         let isPage = project.pageIndex(id) != nil
         if isPage {
             if toggle {
+                selectionAnchorID = id
                 if selection.contains(id), selection.count > 1 {
                     selection.remove(id)
                     if id == project.currentID, let other = project.pages.map(\.id).first(where: { selection.contains($0) }) {
@@ -182,19 +202,35 @@ final class CollagePageManager {
                     reloadUI(); return
                 }
                 selection.insert(id)
-            } else if extend, let cur = project.pageIndex(project.currentID), let target = project.pageIndex(id) {
-                let range = min(cur, target)...max(cur, target)
+            } else if extend,
+                      let anchor = (selectionAnchorID.flatMap(project.pageIndex) ?? project.pageIndex(project.currentID)),
+                      let target = project.pageIndex(id) {
+                if selectionAnchorID == nil { selectionAnchorID = project.pages[anchor].id }
+                let range = min(anchor, target)...max(anchor, target)
                 selection = Set(project.pages[range].map(\.id))
             } else {
+                selectionAnchorID = id
                 selection = [id]
             }
         }
         switchTo(id, keepSelection: isPage)
     }
 
+    func selectAllPages() {
+        guard !project.pages.isEmpty else { return }
+        selection = Set(project.pages.map(\.id))
+        if editingMaster {
+            let target = returnPageID.flatMap { project.pageIndex($0) != nil ? $0 : nil } ?? project.pages[0].id
+            switchTo(target, keepSelection: true)
+            return
+        }
+        reloadUI()
+    }
+
     func switchTo(_ id: UUID, keepSelection: Bool = false) {
         guard project.entry(id) != nil else { return }
         if id == project.currentID { reloadUI(); return }
+        let prevPageResponder: NSResponder? = hasPageFocus ? c.window?.firstResponder : nil
         if project.pageIndex(project.currentID) != nil { returnPageID = project.currentID }
         saveHistory()
         project.currentID = id
@@ -208,15 +244,16 @@ final class CollagePageManager {
         }
         c.refreshAllUI()
         c.canvasView.fitCanvasToWindow()
+        if let prevPageResponder { c.window?.makeFirstResponder(prevPageResponder) }
         c.checkpoint()
     }
 
-    /// ⌘↑ / ⌘↓：上一页、下一页。
-    func step(_ delta: Int) {
+    /// ⌘↑ / ⌘↓ 或页面条内 ↑/↓：上一页、下一页（extend=true 时配合 Shift 连选）。
+    func step(_ delta: Int, extend: Bool = false) {
         guard let cur = currentPageIndex ?? returnPageID.flatMap(project.pageIndex) else { return }
         let next = cur + delta
         guard project.pages.indices.contains(next) else { return }
-        select(project.pages[next].id)
+        select(project.pages[next].id, extend: extend)
     }
 
     func leaveMaster() {
@@ -278,6 +315,7 @@ final class CollagePageManager {
     }
 
     private func restore(_ snap: CollageProjectSnapshot) {
+        let prevPageResponder: NSResponder? = hasPageFocus ? c.window?.firstResponder : nil
         let previous = project.currentID
         project = snap.project
         histories = snap.histories
@@ -290,6 +328,7 @@ final class CollagePageManager {
         }
         c.refreshAllUI()
         if previous != project.currentID { c.canvasView.fitCanvasToWindow() }
+        if let prevPageResponder { c.window?.makeFirstResponder(prevPageResponder) }
         c.checkpoint()
         scheduleThumbs()
     }
@@ -338,8 +377,96 @@ final class CollagePageManager {
                 copies.insert(copy.id)
             }
             selection = copies
-            if let firstCopy { switchCore(to: firstCopy) }
+            if let firstCopy {
+                selectionAnchorID = firstCopy
+                switchCore(to: firstCopy)
+            }
         }
+    }
+
+    /// 拷贝当前选中的页面（支持单页与多选），随后按 ⌘V / Ctrl+V 直接生成新页面。
+    func copySelectedPages() {
+        currentStateChanged()
+        if editingMaster, let master = project.entry(project.currentID) {
+            var copy = master
+            copy.state = c.state
+            copy.state.masterLayer = nil
+            copiedMaster = copy
+            copiedPages = []
+            copiedPasteboardChangeCount = NSPasteboard.general.changeCount
+            c.showToast(L10n.t("collage.pages.copiedOne", "已复制页面，按 ⌘V 粘贴生成新页"))
+            return
+        }
+        let targets = project.pages.filter { selection.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        copiedMaster = nil
+        copiedPages = targets.map { src in
+            var copy = src
+            if src.id == project.currentID { copy.state = c.state; copy.state.masterLayer = nil }
+            return copy
+        }
+        copiedPasteboardChangeCount = NSPasteboard.general.changeCount
+        if copiedPages.count == 1 {
+            c.showToast(L10n.t("collage.pages.copiedOne", "已复制页面，按 ⌘V 粘贴生成新页"))
+        } else {
+            c.showToast(L10n.f("collage.pages.copiedMany", "已复制 %d 个页面，按 ⌘V 粘贴", copiedPages.count))
+        }
+    }
+
+    /// 粘贴刚才拷贝的页面，插在当前选中页之后，一次粘贴记为一步撤销。
+    @discardableResult
+    func pasteCopiedPages() -> Bool {
+        guard hasCopiedPages else { return false }
+        if let master = copiedMaster, editingMaster {
+            var copy = master
+            copy.id = UUID()
+            if !copy.name.isEmpty { copy.name = L10n.f("draft.copyName", "%@ 副本", copy.name) }
+            perform(L10n.t("collage.pages.undoPaste", "粘贴页面")) {
+                saveHistory()
+                let at = (project.masterIndex(project.currentID) ?? (project.masters.count - 1)) + 1
+                project.masters.insert(copy, at: min(at, project.masters.count))
+                switchCore(to: copy.id)
+            }
+            return true
+        }
+        guard !copiedPages.isEmpty else { return false }
+        let sources = copiedPages
+        perform(L10n.t("collage.pages.undoPaste", "粘贴页面")) {
+            saveHistory()
+            let lastSelectedIdx = project.pages.indices.last { selection.contains(project.pages[$0].id) }
+            var insertAt = (lastSelectedIdx ?? currentPageIndex ?? (project.pages.count - 1)) + 1
+            var firstPasted: UUID?
+            var pastedIDs = Set<UUID>()
+            for src in sources {
+                var copy = src
+                copy.id = UUID()
+                if !copy.name.isEmpty { copy.name = L10n.f("draft.copyName", "%@ 副本", copy.name) }
+                project.pages.insert(copy, at: min(insertAt, project.pages.count))
+                insertAt += 1
+                firstPasted = firstPasted ?? copy.id
+                pastedIDs.insert(copy.id)
+            }
+            selection = pastedIDs
+            if let firstPasted {
+                selectionAnchorID = firstPasted
+                switchCore(to: firstPasted)
+            }
+        }
+        return true
+    }
+
+    /// 在页面条里按 Delete 键删除选中的页面或当前模板页。
+    func deleteSelectedFromKeyboard() {
+        if editingMaster {
+            deleteMaster(currentID)
+            return
+        }
+        guard selection.count < pageCount else {
+            NSSound.beep()
+            c.showToast(L10n.t("collage.pages.keepOne", "至少保留 1 个页面"))
+            return
+        }
+        deletePages(selection)
     }
 
     func deletePages(_ ids: Set<UUID>) {
@@ -516,6 +643,7 @@ final class CollagePageManager {
 
     /// 不记撤销、不刷新界面的底层切换，供 perform 块内使用。
     private func switchCore(to id: UUID, saving: Bool = true) {
+        let prevPageResponder: NSResponder? = hasPageFocus ? c.window?.firstResponder : nil
         if saving, project.currentID != id { saveHistory() }
         project.currentID = id
         quietly {
@@ -524,6 +652,7 @@ final class CollagePageManager {
             if let entry = project.entry(id) { c.state = entry.state }
         }
         c.canvasView.fitCanvasToWindow()
+        if let prevPageResponder { c.window?.makeFirstResponder(prevPageResponder) }
     }
 
     // MARK: - 撤销与重做（页内编辑与页面级操作共用一条时间线）

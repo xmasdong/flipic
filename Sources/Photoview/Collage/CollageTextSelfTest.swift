@@ -279,6 +279,38 @@ extension CollageSelfTest {
         editor4.fontMenu.rebuild(selecting: "Menlo")
         spin(0.2)
 
+        // 字体菜单悬停实时预览：高亮切换时画布实时变字但不加撤销步骤，关闭取消后还原原字体
+        if let menu = editor4.fontPicker.menu,
+           let hoverItem = menu.items.first(where: { $0.tag == 0 && $0.isEnabled && $0.title == "Georgia" }) {
+            let undoBeforeHover = ctrl.undoCount
+            let checkLoc = editor4.scopeRange?.location ?? 0
+            let fontBeforeHover = ctrl.state.freeformItems.first(where: { $0.id == editor4.itemID })?.textLayer?.style(at: checkLoc).fontName
+            editor4.fontMenu.menuWillOpen(menu)
+            editor4.fontMenu.menu(menu, willHighlight: hoverItem)
+            let previewFont = canvas.state.freeformItems.first(where: { $0.id == editor4.itemID })?.textLayer?.style(at: checkLoc).fontName
+            let previewFamily = previewFont.flatMap { NSFont(name: $0, size: 12)?.familyName }
+            check(previewFamily == "Georgia" && ctrl.undoCount == undoBeforeHover,
+                  "Text: hovering a font in menu live-previews on canvas without adding undo (family=\(previewFamily ?? "-"))")
+            editor4.fontMenu.menuDidClose(menu)
+            spin(0.15)
+            let restoredFont = canvas.state.freeformItems.first(where: { $0.id == editor4.itemID })?.textLayer?.style(at: checkLoc).fontName
+            check(restoredFont == fontBeforeHover && ctrl.undoCount == undoBeforeHover,
+                  "Text: closing font menu without picking restores original font cleanly")
+        }
+
+        // 形状填充独立透明度与向下兼容解码：0% 透明仅留边框、半透明填充与边框独立
+        do {
+            let oldShapeJSON = ##"{"kind":"rectangle","fillHex":"#1F1F1F","strokeWidth":4,"strokeHex":"#FFFFFF","dashed":false}"##
+            let decodedOld = try? JSONDecoder().decode(CollageShapeLayer.self, from: Data(oldShapeJSON.utf8))
+            check(decodedOld?.fillOpacity == 1.0 && decodedOld?.isFillVisiblyTransparent == false,
+                  "Shape: legacy JSON without fillOpacity decodes with fillOpacity=1.0")
+            let semi = CollageShapeLayer(kind: .rectangle, fillHex: "#C84B31", fillOpacity: 0.35, strokeWidth: 6, strokeHex: "#1F1F1F", dashed: false)
+            let rt = (try? JSONEncoder().encode(semi)).flatMap { try? JSONDecoder().decode(CollageShapeLayer.self, from: $0) }
+            check(rt == semi && semi.isFillVisiblyTransparent == false, "Shape: fillOpacity round-trips through Codable")
+            let clearFill = CollageShapeLayer(kind: .rectangle, fillHex: "#1F1F1F", fillOpacity: 0.0, strokeWidth: 4, strokeHex: "#1F1F1F", dashed: false)
+            check(clearFill.isFillVisiblyTransparent, "Shape: 0% fillOpacity reports isFillVisiblyTransparent=true")
+        }
+
         // 画布预览、导出 PNG、复制渲染同一份富文本：逐像素比对
         // 只留文字和纯白底，避免照片预览与导出的重采样差异混进比对。
         var textOnly = ctrl.state

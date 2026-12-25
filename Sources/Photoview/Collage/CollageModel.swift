@@ -1225,6 +1225,15 @@ struct CollagePhotoSlot: Equatable, Codable {
     var monochrome: Bool?
 }
 
+/// 用户从画布顶部/左侧标尺拉出的自定义参考线（归一化坐标 0...1，只参与预览与吸附，绝不导出到成品）。
+struct CollageGuide: Equatable, Codable, Identifiable {
+    enum Axis: String, Codable { case horizontal, vertical }
+    var id: UUID = UUID()
+    var axis: Axis
+    /// horizontal: 距画布顶边的归一化距离 (0...1)；vertical: 距画布左边的归一化距离 (0...1)。
+    var position: CGFloat
+}
+
 /// 完整可撤销的文档快照（所有 px 参数均与 1× 导出像素 1:1 严格一致！）
 struct CollageDocumentState: Equatable, Codable {
     var mode: CollageMode = .template
@@ -1281,6 +1290,9 @@ struct CollageDocumentState: Equatable, Codable {
     var masterLayer: CollageMasterLayer?
     /// 多页项目：此页上已解除锁定的模板页图层 ID。模板页里这些图层在本页不再显示，由页面自己的副本代替。
     var hiddenMasterItems: [UUID]?
+    /// 用户拉出的自定义参考线（nil 兼容旧草稿与模板）。
+    var guides: [CollageGuide]?
+    var customGuides: [CollageGuide] { guides ?? [] }
 
     var activeTemplateSpec: CollageTemplateSpec {
         if useCustomGrid {

@@ -236,7 +236,7 @@ Esc  先关掉右上角的照片信息
 
 
 /* Esc 关闭 */
-"set.escCloses" = "按 Esc 或 ⌘W 关闭窗口";
+"set.escCloses" = "按 Esc 关闭窗口";
 "msg.escClosesOn" = "适应窗口时按 Esc 关闭 Flipic";
 "msg.escClosesOff" = "Esc 不再关闭窗口";
 "msg.cmdWHint" = "想按 ⌘W 直接关掉窗口？可以在设置里打开「按 Esc 或 ⌘W 关闭窗口」。";
@@ -249,8 +249,8 @@ Esc  先关掉右上角的照片信息
 "set.sort" = "排序方式：";
 "set.paging" = "翻页：";
 "set.slideInterval" = "幻灯片间隔：";
-"set.esc" = "Esc / ⌘W：";
-"set.escNote" = "从访达打开照片时，按一下就关掉窗口，像快速查看一样；放大时 Esc 先恢复到适应窗口。打开的是文件夹时，⌘W 先回到开始页，方便换文件夹。";
+"set.esc" = "Esc：";
+"set.escNote" = "适应窗口时按 Esc 直接关闭窗口，像快速查看一样；放大时先恢复到适应窗口。";
 "set.editor" = "后期软件：";
 "set.editorNote" = "「在后期软件中编辑」用它打开当前照片，同名 RAW 也在时打开 RAW。";
 "set.editorNone" = "未设置";
@@ -2614,3 +2614,33 @@ Esc  先关掉右上角的照片信息
 "collage.text.backdropOpacity" = "底框透明";
 "collage.text.backdropRadius" = "底框圆角";
 "collage.drop.fillShape" = "松开填入形状";
+"collage.shape.overallOpacity" = "整体不透明度";
+"collage.shape.transparent" = "透明（仅留边框）";
+"collage.shape.fillOpacity" = "填充不透明度";
+"collage.text.sizePresets" = "常用字号";
+"collage.text.lineHeightPresets" = "常用行距";
+"collage.pages.selectedCount" = "已选 %d/%d";
+"collage.pages.keepOne" = "至少保留 1 个页面";
+"collage.pages.copiedOne" = "已复制页面，按 ⌘V 粘贴生成新页";
+"collage.pages.copiedMany" = "已复制 %d 个页面，按 ⌘V 粘贴";
+"collage.pages.copy" = "拷贝页面";
+"collage.pages.paste" = "粘贴页面";
+"collage.pages.undoPaste" = "粘贴页面";
+"collage.guides.releaseDelete" = "松开删除参考线";
+"collage.guides.delete" = "删除参考线";
+"collage.guides.clearAll" = "清除全部参考线";
+"collage.guides.hideRulers" = "隐藏标尺 (⌘R)";
+"collage.guides.add" = "添加参考线";
+"collage.guides.move" = "移动参考线";
+"collage.guides.shown" = "已显示标尺与参考线";
+"collage.guides.hidden" = "已隐藏标尺与参考线";
+"collage.guides.section" = "标尺与辅助线";
+"collage.guides.toggleLabel" = "显示标尺与参考线 (⌘R)";
+"collage.guides.tooltip" = "显示/隐藏标尺与参考线 (⌘R)";
+"collage.guides.snapToggle" = "拖动磁吸对齐";
+"collage.guides.clearCount" = "清除全部参考线 (%d)";
+"collage.guides.showRulers" = "显示标尺 (⌘R)";
+"set.cmdW" = "按 ⌘W 时：";
+"set.cmdW.close" = "直接关闭窗口";
+"set.cmdW.start" = "先回到开始页（再按一次关闭窗口）";
+"set.cmdWNote" = "选「直接关闭窗口」后，按 ⌘W 会直接关掉当前窗口；勾选下方「后台」时软件会继续留在后台。";

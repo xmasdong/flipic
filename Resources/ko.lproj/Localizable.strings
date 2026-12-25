@@ -224,7 +224,7 @@ Return  현재 이미지 이름 변경
 
 
 /* Esc 关闭 */
-"set.escCloses" = "Esc 또는 ⌘W로 윈도우 닫기";
+"set.escCloses" = "Esc로 창 닫기";
 "msg.escClosesOn" = "윈도우에 맞춤 상태에서 Esc를 누르면 Flipic를 닫습니다";
 "msg.escClosesOff" = "Esc로 더 이상 윈도우를 닫지 않습니다";
 "msg.cmdWHint" = "⌘W로 바로 윈도우를 닫고 싶으신가요? 설정에서 “Esc 또는 ⌘W로 윈도우 닫기”를 켜세요.";
@@ -237,8 +237,8 @@ Return  현재 이미지 이름 변경
 "set.sort" = "정렬 기준:";
 "set.paging" = "넘기기:";
 "set.slideInterval" = "슬라이드쇼 간격:";
-"set.esc" = "Esc / ⌘W:";
-"set.escNote" = "Finder에서 사진을 열었을 때는 한 번 누르면 윈도우가 닫혀 훑어보기처럼 쓸 수 있습니다. 확대 중에는 Esc로 먼저 창에 맞춥니다. 폴더를 열었을 때는 ⌘W가 먼저 시작 페이지로 돌아가 폴더를 바꿀 수 있습니다.";
+"set.esc" = "Esc:";
+"set.escNote" = "창에 맞춘 상태에서 Esc를 누르면 훑어보기처럼 닫히며, 확대 상태에서는 먼저 창에 맞춥니다.";
 "set.editor" = "편집 앱:";
 "set.editorNote" = "'편집 앱에서 편집'을 누르면 현재 사진을 이 앱으로 엽니다. 같은 이름의 RAW가 있으면 RAW를 엽니다.";
 "set.editorNone" = "설정 안 됨";
@@ -2599,3 +2599,33 @@ Return  현재 이미지 이름 변경
 "collage.text.backdropOpacity" = "배경 불투명도";
 "collage.text.backdropRadius" = "배경 모서리 둥글기";
 "collage.drop.fillShape" = "놓아서 도형에 채우기";
+"collage.shape.overallOpacity" = "전체 불투명도";
+"collage.shape.transparent" = "투명 (테두리만)";
+"collage.shape.fillOpacity" = "채우기 불투명도";
+"collage.text.sizePresets" = "자주 쓰는 크기";
+"collage.text.lineHeightPresets" = "자주 쓰는 줄 간격";
+"collage.pages.selectedCount" = "%d/%d 선택됨";
+"collage.pages.keepOne" = "최소 1페이지가 필요합니다";
+"collage.pages.copiedOne" = "페이지 복사됨 — ⌘V로 새 페이지 붙여넣기";
+"collage.pages.copiedMany" = "%d페이지 복사됨 — ⌘V로 붙여넣기";
+"collage.pages.copy" = "페이지 복사";
+"collage.pages.paste" = "페이지 붙여넣기";
+"collage.pages.undoPaste" = "페이지 붙여넣기";
+"collage.guides.releaseDelete" = "놓으면 안내선 삭제";
+"collage.guides.delete" = "안내선 삭제";
+"collage.guides.clearAll" = "모든 안내선 지우기";
+"collage.guides.hideRulers" = "눈금자 가리기 (⌘R)";
+"collage.guides.add" = "안내선 추가";
+"collage.guides.move" = "안내선 이동";
+"collage.guides.shown" = "눈금자 및 안내선 표시";
+"collage.guides.hidden" = "눈금자 및 안내선 숨김";
+"collage.guides.section" = "눈금자 및 가이드";
+"collage.guides.toggleLabel" = "눈금자 및 가이드 표시 (⌘R)";
+"collage.guides.tooltip" = "눈금자 및 가이드 표시/숨기기 (⌘R)";
+"collage.guides.snapToggle" = "드래그 자석 정렬";
+"collage.guides.clearCount" = "모든 가이드 지우기 (%d)";
+"collage.guides.showRulers" = "눈금자 표시 (⌘R)";
+"set.cmdW" = "⌘W 누를 때:";
+"set.cmdW.close" = "창 바로 닫기";
+"set.cmdW.start" = "시작 화면으로 먼저 돌아가기(한 번 더 누르면 닫기)";
+"set.cmdWNote" = "「창 바로 닫기」를 선택하면 아래 「백그라운드」가 켜져 있을 때 앱이 백그라운드에 유지됩니다.";

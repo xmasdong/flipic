@@ -73,21 +73,34 @@ struct CollageSelection {
     }
 
     /// 原样保留层级、分组和网格，不执行会重排照片的「重新应用模板」。
-    func paste(into state: inout CollageDocumentState, index: Int) -> Set<UUID> {
+    /// `inPlace = true` 用于跨页首次粘贴：保持 100% 原始坐标不偏移、不夹回。
+    func paste(into state: inout CollageDocumentState, index: Int, inPlace: Bool = false) -> Set<UUID> {
         let canvas = CollageRenderer.canvasPixelSize(for: state)
         let size = CGSize(width: bounds.width * pixels.width, height: bounds.height * pixels.height)
         let scale: CGFloat = pixels == canvas ? 1 : min(1, canvas.width / size.width, canvas.height / size.height)
         let sx = pixels.width * scale / canvas.width, sy = pixels.height * scale / canvas.height
-        let offset = CGFloat(24 * (index % 8 + 1))
-        func start(_ lo: CGFloat, _ hi: CGFloat, _ edge: CGFloat, _ mid: CGFloat) -> CGFloat {
-            let length = hi - lo
-            let origin = pixels == canvas ? lo : mid - length / 2
-            guard length < 1 else { return pixels == canvas ? lo : (1 - length) / 2 }
-            let delta = offset / edge
-            return max(0, min(1 - length, origin + (origin + length + delta <= 1 ? delta : -delta)))
+        let x: CGFloat
+        let y: CGFloat
+        if inPlace {
+            if pixels == canvas {
+                x = bounds.minX
+                y = bounds.minY
+            } else {
+                x = bounds.midX - (bounds.width * sx) / 2
+                y = bounds.midY - (bounds.height * sy) / 2
+            }
+        } else {
+            let offset = CGFloat(24 * (index % 8 + 1))
+            func start(_ lo: CGFloat, _ hi: CGFloat, _ edge: CGFloat, _ mid: CGFloat) -> CGFloat {
+                let length = hi - lo
+                let origin = pixels == canvas ? lo : mid - length / 2
+                guard length < 1 else { return pixels == canvas ? lo : (1 - length) / 2 }
+                let delta = offset / edge
+                return max(0, min(1 - length, origin + (origin + length + delta <= 1 ? delta : -delta)))
+            }
+            x = start(bounds.minX * sx, bounds.maxX * sx, canvas.width, bounds.midX)
+            y = start(bounds.minY * sy, bounds.maxY * sy, canvas.height, bounds.midY)
         }
-        let x = start(bounds.minX * sx, bounds.maxX * sx, canvas.width, bounds.midX)
-        let y = start(bounds.minY * sy, bounds.maxY * sy, canvas.height, bounds.midY)
         func place(_ r: CGRect) -> CGRect {
             CGRect(x: x + (r.minX - bounds.minX) * sx, y: y + (r.minY - bounds.minY) * sy,
                    width: r.width * sx, height: r.height * sy)
@@ -113,7 +126,9 @@ struct CollageSelection {
             item.sourceSlotID = UUID()
             item.groupID = original.groupID.flatMap { groupsBySource[$0] }
             item.frame = place(original.frame)
-            if item.textLayer == nil {
+            if item.isShapeOnly {
+                item.url = URL(string: "\(CollageItem.shapeScheme)://local/" + item.id.uuidString)!
+            } else if item.textLayer == nil {
                 state.upsertPhotoSlot(slotID: item.sourceSlotID, url: item.url, imageAspect: item.imageAspect,
                                       contentScale: item.contentScale, contentOffset: item.contentOffset,
                                       fitMode: item.fitMode, opacity: item.opacity, monochrome: item.monochrome)
@@ -132,7 +147,9 @@ struct CollageLocalCopy {
     let selection: CollageSelection
     let board: NSPasteboard
     let change: Int
+    let sourcePageID: UUID
     var pastes = 0
+    var pastesByPage: [UUID: Int] = [:]
 
     func matches(_ other: NSPasteboard) -> Bool {
         board.name == other.name && change == other.changeCount

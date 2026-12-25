@@ -17,6 +17,13 @@ enum UpdateChecker {
     struct Release {
         let version: String
         let download: URL
+        let notes: String?
+
+        init(version: String, download: URL, notes: String? = nil) {
+            self.version = version
+            self.download = download
+            self.notes = notes
+        }
     }
 
     enum Result {
@@ -100,6 +107,40 @@ enum UpdateChecker {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
+    /// 从 version.json 的 "notes" 字段取当前语言的简短更新摘要；兼容字典（按语言键）或纯字符串
+    static func localizedNotes(from json: [String: Any],
+                               preferredLanguages: [String] = Bundle.main.preferredLocalizations) -> String? {
+        func clean(_ s: String?) -> String? {
+            guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+            return t
+        }
+        if let plain = json["notes"] as? String { return clean(plain) }
+        guard let map = json["notes"] as? [String: String], !map.isEmpty else { return nil }
+        let lower = Dictionary(map.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
+        for raw in preferredLanguages {
+            let code = raw.lowercased().replacingOccurrences(of: "_", with: "-")
+            if let hit = clean(lower[code]) { return hit }
+            if code.hasPrefix("zh-hant") || code.hasPrefix("zh-tw") || code.hasPrefix("zh-hk") || code.hasPrefix("zh-mo") {
+                if let hit = clean(lower["zh-hant"]) ?? clean(lower["zh-tw"]) { return hit }
+            } else if code.hasPrefix("zh") {
+                if let hit = clean(lower["zh-hans"]) ?? clean(lower["zh"]) { return hit }
+            }
+            if let base = code.split(separator: "-").first.map(String.init), let hit = clean(lower[base]) {
+                return hit
+            }
+        }
+        return clean(lower["en"]) ?? clean(lower["zh-hans"]) ?? clean(lower["zh"])
+    }
+
+    static let checkInterval: TimeInterval = 24 * 3600
+    private static var checkInFlight = false
+
+    static func isDue(lastCheck: Date?, now: Date = Date(), autoCheck: Bool) -> Bool {
+        guard autoCheck else { return false }
+        if let lastCheck, now.timeIntervalSince(lastCheck) < checkInterval { return false }
+        return true
+    }
+
     /// manual：用户自己点「检查更新…」发起的；每天自动查的传 false
     static func check(manual: Bool = true, _ done: @escaping (Result) -> Void) {
         let config = URLSessionConfiguration.ephemeral   // 不存 cookie、不留缓存
@@ -118,8 +159,9 @@ enum UpdateChecker {
                 lastCheck = Date()
                 DispatchQueue.main.async { onFeed?(json) }
                 let download = (json["download"] as? String).flatMap(URL.init(string:)) ?? fallbackDownload
+                let notes = localizedNotes(from: json)
                 result = isNewer(version, than: currentVersion)
-                    ? .newer(Release(version: version, download: download)) : .upToDate(currentVersion)
+                    ? .newer(Release(version: version, download: download, notes: notes)) : .upToDate(currentVersion)
             } else {
                 result = .failed((response as? HTTPURLResponse).map { "HTTP \($0.statusCode)" } ?? "-")
             }
@@ -127,12 +169,13 @@ enum UpdateChecker {
         }.resume()
     }
 
-    /// 启动时调用：打开了自动检查且距上次超过一天才去查；有新版本、且用户没跳过这个版本时才回调
+    /// 启动时及常驻定时调用：打开了自动检查且距上次超过 24 小时才去查；有新版本、且用户没跳过这个版本时才回调
     static func checkIfDue(_ found: @escaping (Release) -> Void) {
         ensureInstallDate()
-        guard autoCheck else { return }
-        if let last = lastCheck, Date().timeIntervalSince(last) < 24 * 3600 { return }
+        guard !checkInFlight, isDue(lastCheck: lastCheck, now: Date(), autoCheck: autoCheck) else { return }
+        checkInFlight = true
         check(manual: false) { result in
+            checkInFlight = false
             if case .newer(let r) = result, r.version != skippedVersion { found(r) }
         }
     }

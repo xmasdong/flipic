@@ -83,6 +83,30 @@ enum UpdateStatSelfTest {
         d.set(false, forKey: UpdateChecker.autoCheckKey)
         check(!UpdateChecker.autoCheckEnabled(d), "autoCheck: false -> off")
 
+        // 24 小时常驻检查冷却
+        check(UpdateChecker.isDue(lastCheck: nil, now: now, autoCheck: true), "isDue: never checked -> due")
+        check(!UpdateChecker.isDue(lastCheck: nil, now: now, autoCheck: false), "isDue: autoCheck off -> not due")
+        check(!UpdateChecker.isDue(lastCheck: now.addingTimeInterval(-23 * 3600 - 3500), now: now, autoCheck: true), "isDue: 23h58m ago -> not due")
+        check(UpdateChecker.isDue(lastCheck: now.addingTimeInterval(-24 * 3600 - 1), now: now, autoCheck: true), "isDue: 24h01s ago -> due")
+
+        // 更新摘要多语种解析
+        let feedDict: [String: Any] = [
+            "version": "9.9.9",
+            "notes": [
+                "zh-Hans": "新增矢量形状与异形模板",
+                "zh-Hant": "新增向量形狀與異形模板",
+                "ja": "ベクター図形とテンプレートを追加",
+                "en": "Added vector shapes and reusable templates",
+            ],
+        ]
+        check(UpdateChecker.localizedNotes(from: feedDict, preferredLanguages: ["zh-Hans"]) == "新增矢量形状与异形模板", "notes: zh-Hans exact")
+        check(UpdateChecker.localizedNotes(from: feedDict, preferredLanguages: ["zh-Hant-TW"]) == "新增向量形狀與異形模板", "notes: zh-Hant-TW -> zh-Hant")
+        check(UpdateChecker.localizedNotes(from: feedDict, preferredLanguages: ["ja-JP"]) == "ベクター図形とテンプレートを追加", "notes: ja-JP -> ja")
+        check(UpdateChecker.localizedNotes(from: feedDict, preferredLanguages: ["de-DE"]) == "Added vector shapes and reusable templates", "notes: unknown locale falls back to en")
+        check(UpdateChecker.localizedNotes(from: ["notes": "  Short summary  "], preferredLanguages: ["en"]) == "Short summary", "notes: plain string trimmed")
+        check(UpdateChecker.localizedNotes(from: ["notes": "   "], preferredLanguages: ["en"]) == nil, "notes: blank string -> nil")
+        check(UpdateChecker.localizedNotes(from: ["version": "9.9.9"], preferredLanguages: ["en"]) == nil, "notes: missing -> nil")
+
         for t in ["fresh", "trial", "last", "both", "future", "auto"] {
             UserDefaults().removePersistentDomain(forName: "com.xmasdong.photoview.updatestattest.\(t)")
         }

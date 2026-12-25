@@ -224,7 +224,7 @@ Return  重新命名目前圖片
 
 
 /* Esc 关闭 */
-"set.escCloses" = "按 Esc 或 ⌘W 關閉視窗";
+"set.escCloses" = "按 Esc 關閉視窗";
 "msg.escClosesOn" = "符合視窗時按 Esc 關閉 Flipic";
 "msg.escClosesOff" = "Esc 不再關閉視窗";
 "msg.cmdWHint" = "想按 ⌘W 直接關掉視窗？可以在設定裡打開「按 Esc 或 ⌘W 關閉視窗」。";
@@ -237,8 +237,8 @@ Return  重新命名目前圖片
 "set.sort" = "排序方式：";
 "set.paging" = "翻頁：";
 "set.slideInterval" = "幻燈片間隔：";
-"set.esc" = "Esc / ⌘W：";
-"set.escNote" = "從 Finder 開啟照片時，按一下就關掉視窗，像快速查看一樣；放大時 Esc 先復原到符合視窗。開啟的是檔案夾時，⌘W 先回到開始頁，方便換檔案夾。";
+"set.esc" = "Esc：";
+"set.escNote" = "符合視窗時按 Esc 直接關閉視窗，像快速查看一樣；放大時先恢復成符合視窗。";
 "set.editor" = "後製軟體：";
 "set.editorNote" = "「在後製軟體中編輯」用它開啟目前的照片，同名 RAW 也在時開啟 RAW。";
 "set.editorNone" = "未設定";
@@ -2602,3 +2602,33 @@ Return  重新命名目前圖片
 "collage.text.backdropOpacity" = "底框透明";
 "collage.text.backdropRadius" = "底框圓角";
 "collage.drop.fillShape" = "鬆開填入形狀";
+"collage.shape.overallOpacity" = "整體不透明度";
+"collage.shape.transparent" = "透明（僅留邊框）";
+"collage.shape.fillOpacity" = "填色不透明度";
+"collage.text.sizePresets" = "常用字級";
+"collage.text.lineHeightPresets" = "常用行距";
+"collage.pages.selectedCount" = "已選 %d/%d";
+"collage.pages.keepOne" = "至少保留 1 個頁面";
+"collage.pages.copiedOne" = "已拷貝頁面，按 ⌘V 貼上建立新頁";
+"collage.pages.copiedMany" = "已拷貝 %d 個頁面，按 ⌘V 貼上";
+"collage.pages.copy" = "拷貝頁面";
+"collage.pages.paste" = "貼上頁面";
+"collage.pages.undoPaste" = "貼上頁面";
+"collage.guides.releaseDelete" = "放開刪除參考線";
+"collage.guides.delete" = "刪除參考線";
+"collage.guides.clearAll" = "清除全部參考線";
+"collage.guides.hideRulers" = "隱藏尺規 (⌘R)";
+"collage.guides.add" = "新增參考線";
+"collage.guides.move" = "移動參考線";
+"collage.guides.shown" = "已顯示尺規與參考線";
+"collage.guides.hidden" = "已隱藏尺規與參考線";
+"collage.guides.section" = "尺規與輔助線";
+"collage.guides.toggleLabel" = "顯示尺規與參考線 (⌘R)";
+"collage.guides.tooltip" = "顯示/隱藏尺規與參考線 (⌘R)";
+"collage.guides.snapToggle" = "拖動磁吸對齊";
+"collage.guides.clearCount" = "清除全部參考線 (%d)";
+"collage.guides.showRulers" = "顯示尺規 (⌘R)";
+"set.cmdW" = "按 ⌘W 時：";
+"set.cmdW.close" = "直接關閉視窗";
+"set.cmdW.start" = "先回到開始頁（再按一次關閉視窗）";
+"set.cmdWNote" = "選「直接關閉視窗」後，按 ⌘W 會直接關閉目前視窗；勾選下方「背景」時軟體會繼續留在背景。";

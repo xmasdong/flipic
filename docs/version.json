@@ -1,12 +1,12 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "download": "https://github.com/xmasdong/flipic/releases/latest/download/Flipic.dmg",
   "notes": {
-    "zh-Hans": "拼图工作台新增 8 种矢量形状、形状照片蒙版、海报文字预设与 .flipiclayout 异形模板导出",
-    "zh-Hant": "拼貼工作台新增 8 種向量形狀、形狀照片遮罩、海報文字預設與 .flipiclayout 異形模板匯出",
-    "en": "Collage Studio adds 8 vector shapes, photo-in-shape masks, poster text presets, and .flipiclayout templates",
-    "ja": "コラージュに8種のベクター図形・図形マスク・ポスター文字プリセット・.flipiclayout テンプレートを追加",
-    "ko": "콜라주에 벡터 도형 8종, 도형 사진 마스크, 포스터 텍스트 프리셋 및 .flipiclayout 템플릿 추가"
+    "zh-Hans": "拼图工作台新增字体悬停预览、标尺与可拖拽参考线、跨页原位粘贴、页面多选复制删除、形状填充透明；⌘W 支持直接关窗常驻后台；常驻自动检查更新",
+    "zh-Hant": "拼貼工作台新增字體懸停預覽、尺規與可拖曳參考線、跨頁原位貼上、頁面多選複製刪除、形狀填色透明；⌘W 支援直接關窗常駐背景；常駐自動檢查更新",
+    "en": "Collage Studio adds live font hover preview, toggleable rulers & guides, in-place cross-page paste, multi-page select/copy/delete & shape fill opacity; ⌘W now closes window directly (configurable in Settings)",
+    "ja": "コラージュにフォントのホバープレビュー・定規とガイド・ページ間同位置ペースト・複数ページ選択/複製/削除・塗り透明度を追加。⌘W の動作設定と常駐自動更新チェックにも対応",
+    "ko": "콜라주에 글꼴 호버 미리보기, 눈금자/가이드, 페이지 간 제자리 붙여넣기, 다중 페이지 선택/복사/삭제, 채우기 투명도 추가 및 ⌘W 동작 설정 지원"
   },
   "revoked": []
 }

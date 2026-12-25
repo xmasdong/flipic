@@ -11,7 +11,7 @@ final class CollageNumericField: NSTextField, NSTextFieldDelegate {
     private let step: CGFloat
     private let decimals: Int
     private(set) var number: CGFloat
-    private let onChange: (CGFloat, Bool) -> Void
+    var onChange: (CGFloat, Bool) -> Void
     private var typing = false
     private var dirty = false
     private var baseline: CGFloat
@@ -145,7 +145,7 @@ final class CollageNumericField: NSTextField, NSTextFieldDelegate {
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\u{2212}", with: "-")
             .replacingOccurrences(of: ",", with: ".")
-        let pattern = "^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))\\s*(?:px|pt|像素|%|°|度)?$"
+        let pattern = "^([+-]?(?:\\d+\\.?\\d*|\\.\\d+))\\s*(?:px|pt|像素|%|°|度|×|x)?$"
         guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let r = Range(m.range(at: 1), in: text), let d = Double(text[r]), d.isFinite else { return nil }

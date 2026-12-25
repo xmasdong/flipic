@@ -2082,11 +2082,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 检查更新
 
-    /// 打开了自动检查才会联网；启动几秒后再查，不和打开图片抢时间
+    private var autoUpdateTimer: Timer?
+    private var autoUpdateObserversInstalled = false
+    private var pendingAutoUpdate: UpdateChecker.Release?
+
+    private func presentPendingUpdateIfPossible() {
+        guard let release = pendingAutoUpdate else { return }
+        if release.version == UpdateChecker.skippedVersion {
+            pendingAutoUpdate = nil
+            return
+        }
+        guard let viewer = activeViewer else { return }
+        pendingAutoUpdate = nil
+        viewer.showUpdateBanner(release)
+    }
+
+    private func checkAutoUpdateIfDue() {
+        presentPendingUpdateIfPossible()
+        UpdateChecker.checkIfDue { [weak self] release in
+            guard let self else { return }
+            if let viewer = self.activeViewer {
+                viewer.showUpdateBanner(release)
+            } else {
+                self.pendingAutoUpdate = release
+            }
+        }
+    }
+
+    /// 打开了自动检查才会联网；启动 5 秒后查一次，之后常驻不退出时也会按 24 小时冷却自动检查（每小时轻量轮询 + 回到前台/唤醒时复查）
     private func scheduleAutoUpdateCheck() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            UpdateChecker.checkIfDue { release in
-                self?.activeViewer?.showUpdateBanner(release)
+            self?.checkAutoUpdateIfDue()
+        }
+        if autoUpdateTimer == nil {
+            let timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+                self?.checkAutoUpdateIfDue()
+            }
+            timer.tolerance = 600
+            autoUpdateTimer = timer
+        }
+        if !autoUpdateObserversInstalled {
+            autoUpdateObserversInstalled = true
+            NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.checkAutoUpdateIfDue()
+            }
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                    self?.checkAutoUpdateIfDue()
+                }
             }
         }
     }
@@ -2097,7 +2140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch result {
             case .newer(let r):
                 alert.messageText = L10n.f("update.available", "Flipic %@ 可以更新了", r.version)
-                alert.informativeText = L10n.f("update.availableInfoAuto", "你现在用的是 %@。点「立即更新」会自动下载、校验并替换，完成后重新打开，设置都会保留。", UpdateChecker.currentVersion)
+                let baseInfo = L10n.f("update.availableInfoAuto", "你现在用的是 %@。点「立即更新」会自动下载、校验并替换，完成后重新打开，设置都会保留。", UpdateChecker.currentVersion)
+                alert.informativeText = r.notes.map { "\($0)\n\n\(baseInfo)" } ?? baseInfo
                 alert.addButton(withTitle: L10n.t("update.now", "立即更新"))
                 alert.addButton(withTitle: L10n.t("update.later", "以后再说"))
                 if alert.runModal() == .alertFirstButtonReturn { Updater.shared.install(r) }

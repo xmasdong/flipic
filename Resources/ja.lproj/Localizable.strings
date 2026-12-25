@@ -224,7 +224,7 @@ Return  表示中の画像を名称変更
 
 
 /* Esc 关闭 */
-"set.escCloses" = "Esc または ⌘W でウインドウを閉じる";
+"set.escCloses" = "Esc でウィンドウを閉じる";
 "msg.escClosesOn" = "ウインドウに合わせた状態で Esc を押すと Flipic を閉じます";
 "msg.escClosesOff" = "Esc でウインドウを閉じなくなりました";
 "msg.cmdWHint" = "⌘W ですぐにウインドウを閉じたいですか？設定で「Esc または ⌘W でウインドウを閉じる」をオンにしてください。";
@@ -237,8 +237,8 @@ Return  表示中の画像を名称変更
 "set.sort" = "並べ替え：";
 "set.paging" = "ページ送り：";
 "set.slideInterval" = "スライドショーの間隔：";
-"set.esc" = "Esc / ⌘W：";
-"set.escNote" = "Finder から写真を開いたときは、1 回押すだけでウインドウが閉じ、クイックルックのように使えます。拡大中は Esc でまずウインドウに合わせます。フォルダを開いたときは、⌘W でまず開始ページに戻るので、フォルダを切り替えられます。";
+"set.esc" = "Esc：";
+"set.escNote" = "ウィンドウに収まっている状態で Esc を押すとクイックルックのように閉じます。拡大中は先に全体表示に戻ります。";
 "set.editor" = "編集アプリ：";
 "set.editorNote" = "「編集アプリで編集」で現在の写真をこのアプリで開きます。同名の RAW があれば RAW を開きます。";
 "set.editorNone" = "未設定";
@@ -2599,3 +2599,33 @@ Return  表示中の画像を名称変更
 "collage.text.backdropOpacity" = "背景の不透明度";
 "collage.text.backdropRadius" = "背景の角丸";
 "collage.drop.fillShape" = "ドロップして図形に収める";
+"collage.shape.overallOpacity" = "全体の不透明度";
+"collage.shape.transparent" = "透明（枠線のみ）";
+"collage.shape.fillOpacity" = "塗りの不透明度";
+"collage.text.sizePresets" = "よく使うサイズ";
+"collage.text.lineHeightPresets" = "よく使う行間";
+"collage.pages.selectedCount" = "%d/%d 選択中";
+"collage.pages.keepOne" = "少なくとも1ページ必要です";
+"collage.pages.copiedOne" = "ページをコピーしました（⌘Vで貼り付け）";
+"collage.pages.copiedMany" = "%dページをコピーしました（⌘Vで貼り付け）";
+"collage.pages.copy" = "ページをコピー";
+"collage.pages.paste" = "ページを貼り付け";
+"collage.pages.undoPaste" = "ページを貼り付け";
+"collage.guides.releaseDelete" = "離すとガイドを削除";
+"collage.guides.delete" = "ガイドを削除";
+"collage.guides.clearAll" = "すべてのガイドを消去";
+"collage.guides.hideRulers" = "ルーラーを隠す (⌘R)";
+"collage.guides.add" = "ガイドを追加";
+"collage.guides.move" = "ガイドを移動";
+"collage.guides.shown" = "ルーラーとガイドを表示";
+"collage.guides.hidden" = "ルーラーとガイドを非表示";
+"collage.guides.section" = "定規とガイド";
+"collage.guides.toggleLabel" = "定規とガイドを表示 (⌘R)";
+"collage.guides.tooltip" = "定規とガイドの表示/非表示 (⌘R)";
+"collage.guides.snapToggle" = "ドラッグ時のスナップ整列";
+"collage.guides.clearCount" = "すべてのガイドを消去 (%d)";
+"collage.guides.showRulers" = "定規を表示 (⌘R)";
+"set.cmdW" = "⌘W を押したとき：";
+"set.cmdW.close" = "すぐにウィンドウを閉じる";
+"set.cmdW.start" = "最初にスタート画面へ戻る（もう一度押すと閉じる）";
+"set.cmdWNote" = "「すぐにウィンドウを閉じる」の場合、下の「バックグラウンド」がオンならアプリはバックグラウンドで待機します。";

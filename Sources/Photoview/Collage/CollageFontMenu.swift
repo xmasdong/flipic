@@ -94,6 +94,15 @@ final class CollageFontMenuController: NSObject, NSMenuDelegate {
     private weak var popup: NSPopUpButton?
     private var styled = false
     private var shownRecent: [String] = []
+    private var menuOpen = false
+    private var committedThisOpen = false
+
+    /// 展开/悬停/关闭回调：用于在菜单打开浏览字体时实时预览画布上的文字。
+    var onMenuWillOpen: (() -> Void)?
+    var onHoverFamily: ((_ family: String?, _ isSystem: Bool) -> Void)?
+    var onMenuDidClose: ((_ committed: Bool) -> Void)?
+
+    func markCommitted() { committedThisOpen = true }
 
     func attach(to popup: NSPopUpButton) {
         self.popup = popup
@@ -160,5 +169,63 @@ final class CollageFontMenuController: NSObject, NSMenuDelegate {
         guard !styled else { return }
         styled = true
         for item in menu.items { applyStyle(to: item) }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        menuOpen = true
+        committedThisOpen = false
+        onMenuWillOpen?()
+    }
+
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        guard menuOpen, let item, item.isEnabled, !item.isSeparatorItem, item.tag != Self.headerTag else { return }
+        if item.tag == Self.systemTag {
+            onHoverFamily?(nil, true)
+        } else {
+            onHoverFamily?(item.title, false)
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        menuOpen = false
+        // NSPopUpButton 的 action 在 menuDidClose 之后触发，延后一个主队列循环以区分「选中」与「取消」
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let committed = self.committedThisOpen
+            self.committedThisOpen = false
+            self.onMenuDidClose?(committed)
+        }
+    }
+}
+
+/// 通用菜单悬停预览代理：用于字形、字号快捷菜单、行距快捷菜单等。
+final class CollageHoverMenuDelegate: NSObject, NSMenuDelegate {
+    private var isOpen = false
+    private var committed = false
+    var onWillOpen: (() -> Void)?
+    var onHighlight: ((NSMenuItem) -> Void)?
+    var onDidClose: ((Bool) -> Void)?
+
+    func markCommitted() { committed = true }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        isOpen = true
+        committed = false
+        onWillOpen?()
+    }
+
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        guard isOpen, let item, item.isEnabled, !item.isSeparatorItem else { return }
+        onHighlight?(item)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isOpen = false
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let ok = self.committed
+            self.committed = false
+            self.onDidClose?(ok)
+        }
     }
 }

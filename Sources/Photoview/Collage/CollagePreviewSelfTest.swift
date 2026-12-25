@@ -204,7 +204,8 @@ extension CollageSelfTest {
 
         // 7. 画布外背景：持久化、真正画出、右键菜单
         let freeCR = canvas.canvasRectInView
-        let corner = CGPoint(x: 3, y: 3)
+        let rulerInset = canvas.rulersVisible ? CollageCanvasView.rulerThickness : 0
+        let corner = CGPoint(x: rulerInset + 6, y: 6)
         let cornerFree = !freeCR.insetBy(dx: -6, dy: -6).contains(corner)
         for option in CollagePasteboard.allCases {
             CollagePasteboard.current = option
@@ -229,7 +230,7 @@ extension CollageSelfTest {
         snapshotWindow(window, to: out.appendingPathComponent("preview-4-selected-dark.png"))
 
         let freeCR2 = canvas.canvasRectInView
-        let outsideEmpty = CGPoint(x: 3, y: freeCR2.minY - 3 > 0 ? 3 : canvas.bounds.height - 3)
+        let outsideEmpty = CGPoint(x: rulerInset + 6, y: freeCR2.minY - 6 > 6 ? 6 : canvas.bounds.height - rulerInset - 6)
         if !freeCR2.contains(outsideEmpty), let w = ctrl.window,
            let ev = NSEvent.mouseEvent(with: .rightMouseDown, location: canvas.convert(outsideEmpty, to: nil), modifierFlags: [],
                                        timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {

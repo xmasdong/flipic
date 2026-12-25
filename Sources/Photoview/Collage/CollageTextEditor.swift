@@ -9,9 +9,14 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     let fontPicker = NSPopUpButton()
     private let face = NSPopUpButton()
     let fontMenu = CollageFontMenuController()
-    let size = NSTextField()
-    let paragraph = NSTextField()
-    let indent = NSTextField()
+    private let faceMenuDelegate = CollageHoverMenuDelegate()
+    private let sizePresetDelegate = CollageHoverMenuDelegate()
+    private let lineHeightPresetDelegate = CollageHoverMenuDelegate()
+    private var sizePresetButton: NSButton?
+    private var lineHeightPresetButton: NSButton?
+    let size: CollageNumericField
+    let paragraph: CollageNumericField
+    let indent: CollageNumericField
     let color = NSColorWell()
     let hexField = NSTextField()
     let align = NSSegmentedControl(frame: .zero)
@@ -32,6 +37,8 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     private let backdropColor = NSColorWell()
     private(set) var backdropOpacityField: CollageNumericField?
     private(set) var backdropRadiusField: CollageNumericField?
+    private weak var backdropOpacityRow: NSView?
+    private weak var backdropRadiusRow: NSView?
     private let scopeLabel = NSTextField(labelWithString: "")
     private let recentBox = NSStackView()
     private let savedBox = NSStackView()
@@ -48,8 +55,11 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     /// 以 "~" 开头的键在 1.5 秒内合并成一步撤销（输入、拖数值），其余每次操作一步。
     var undoKey = "~text"
     var onChange: ((CollageTextLayer) -> Void)?
+    /// 菜单悬停实时预览：不入撤销栈，菜单关闭取消时传 nil 恢复原状。
+    var onPreview: ((CollageTextLayer?) -> Void)?
     var onFinish: ((Bool) -> Void)?
     var onBreakCoalescing: (() -> Void)?
+    private var hoverSnapshot: (doc: CollageTextLayer, postScriptName: String)?
     /// 画布原位编辑框（双击文字时出现）与它的显示比例。
     weak var overlayView: CollageRichTextView? {
         didSet { if overlayView != nil { refreshViews() } }
@@ -63,6 +73,12 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         doc = model
         postScriptName = model.fontName
         panelWidth = width
+        size = CollageNumericField(title: L10n.t("collage.edit.fontSize", "字号"), value: model.fontSize,
+                                   range: 8...500, unit: "px", step: 1, decimals: 0, width: 74) { _, _ in }
+        paragraph = CollageNumericField(title: L10n.t("collage.edit.spacing", "段落间距"), value: model.paragraphSpacing,
+                                        range: 0...500, unit: "px", step: 1, decimals: 0, width: 74) { _, _ in }
+        indent = CollageNumericField(title: L10n.t("collage.edit.indent", "首行缩进"), value: model.firstLineIndent,
+                                     range: 0...700, unit: "px", step: 1, decimals: 0, width: 74) { _, _ in }
         super.init(frame: .zero)
         orientation = .vertical
         alignment = .leading
@@ -104,37 +120,75 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let lineHeightLabel = L10n.t("collage.text.lineHeight", "行距")
         let spacingLabel = L10n.t("collage.edit.spacing", "段落间距")
         let indentLabel = L10n.t("collage.edit.indent", "首行缩进")
-        // 对齐数值输入栏。长标签用掉单位右侧的空余空间，字体菜单仍保留完整宽度。
-        let longest = [sizeLabel, trackingLabel, lineHeightLabel, spacingLabel, indentLabel].map {
+        // 统一两列网格：左侧标签对齐，右侧所有控件左右齐平到 panelWidth（避免每行右边缘参差不齐）。
+        let longest = [sizeLabel, trackingLabel, lineHeightLabel, spacingLabel, indentLabel,
+                       L10n.t("collage.text.arc", "弧形"),
+                       L10n.t("collage.text.stroke", "字形描边"),
+                       L10n.t("collage.text.backdropOpacity", "底框透明"),
+                       L10n.t("collage.text.backdropRadius", "底框圆角")].map {
             ceil(($0 as NSString).size(withAttributes: [.font: labelFont]).width) + 4
         }.max() ?? 86
-        let numberLabelWidth = min(width - 102, max(86, longest))
-        func add(_ name: String, _ control: NSView, _ suffix: String = "") {
-            let label = NSTextField(labelWithString: name)
+        let colLabelW = min(width - 122, max(86, longest))
+        let colGap: CGFloat = 6
+        let colCtrlW = width - colLabelW - colGap
+        let presetBtnW: CGFloat = 24
+        let presetGap: CGFloat = 3
+        let comboFieldW = colCtrlW - presetBtnW - presetGap
+
+        // 更新预创建的三个数值框宽度，与统一右栏对齐
+        for f in [size, paragraph, indent] {
+            for c in f.constraints where c.firstAttribute == .width { c.isActive = false }
+        }
+        size.widthAnchor.constraint(equalToConstant: comboFieldW).isActive = true
+        paragraph.widthAnchor.constraint(equalToConstant: colCtrlW).isActive = true
+        indent.widthAnchor.constraint(equalToConstant: colCtrlW).isActive = true
+
+        @discardableResult
+        func add(_ name: String, _ control: NSView,
+                 scrubField: CollageNumericField? = nil, trailing: NSView? = nil, trailingGap: CGFloat = 4) -> NSStackView {
+            let cleanName = name.trimmingCharacters(in: CharacterSet(charactersIn: ":： "))
+            let label: NSTextField
+            if let scrubField {
+                label = CollageScrubLabel(title: cleanName, field: scrubField)
+                label.textColor = .labelColor
+            } else {
+                label = NSTextField(labelWithString: cleanName)
+            }
             label.font = labelFont
             label.lineBreakMode = .byTruncatingTail
-            label.toolTip = name
+            label.toolTip = cleanName
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            label.widthAnchor.constraint(equalToConstant: suffix.isEmpty ? 86 : numberLabelWidth).isActive = true
+            label.widthAnchor.constraint(equalToConstant: colLabelW).isActive = true
             let row = NSStackView(views: [label, control])
+            row.alignment = .centerY
             (control as? NSControl)?.controlSize = .small
-            control.setAccessibilityLabel(name)
-            row.spacing = 6
-            if !suffix.isEmpty {
-                let unit = NSTextField(labelWithString: suffix)
-                unit.font = labelFont
-                row.addArrangedSubview(unit)
+            control.setAccessibilityLabel(cleanName)
+            row.spacing = colGap
+            if let trailing {
+                row.addArrangedSubview(trailing)
+                row.setCustomSpacing(trailingGap, after: control)
             }
             addArrangedSubview(row)
+            return row
         }
         fontMenu.attach(to: fontPicker)
         fontMenu.rebuild(selecting: NSFont(name: model.fontName, size: model.fontSize)?.familyName)
+        fontMenu.onMenuWillOpen = { [weak self] in self?.beginHoverPreview() }
+        fontMenu.onHoverFamily = { [weak self] family, isSystem in self?.previewFontFamily(family, isSystem: isSystem) }
+        fontMenu.onMenuDidClose = { [weak self] committed in self?.endHoverPreview(committed: committed) }
         fontPicker.target = self
         fontPicker.action = #selector(familyChanged)
         face.target = self
         face.action = #selector(faceChanged)
+        face.menu?.delegate = faceMenuDelegate
+        faceMenuDelegate.onWillOpen = { [weak self] in self?.beginHoverPreview() }
+        faceMenuDelegate.onHighlight = { [weak self] item in
+            guard let ps = item.representedObject as? String else { return }
+            self?.previewPostScriptFont(ps)
+        }
+        faceMenuDelegate.onDidClose = { [weak self] committed in self?.endHoverPreview(committed: committed) }
         for popup in [fontPicker, face] {
-            popup.widthAnchor.constraint(equalToConstant: width-92).isActive = true
+            popup.widthAnchor.constraint(equalToConstant: colCtrlW).isActive = true
             popup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             popup.cell?.lineBreakMode = .byTruncatingTail
         }
@@ -165,28 +219,48 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let quickRow = NSStackView(views: [boldBtn, italicBtn, underlineBtn, uppercaseBtn])
         quickRow.distribution = .fillEqually
         quickRow.spacing = 4
-        quickRow.widthAnchor.constraint(equalToConstant: width - 92).isActive = true
+        quickRow.widthAnchor.constraint(equalToConstant: colCtrlW).isActive = true
         add(L10n.t("collage.text.quickStyle", "样式"), quickRow)
 
-        func number(_ name: String, _ field: NSTextField, _ v: CGFloat) {
-            field.integerValue = Int(v)
-            field.widthAnchor.constraint(equalToConstant: 74).isActive = true
-            field.delegate = self
-            add(name, field, "px")
+        func makePresetChevron(tip: String, action: Selector) -> NSButton {
+            let b = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: tip) ?? NSImage(),
+                             target: self, action: action)
+            b.isBordered = false
+            b.wantsLayer = true
+            b.layer?.cornerRadius = 4
+            b.layer?.borderWidth = 1
+            b.layer?.borderColor = NSColor(white: 1, alpha: 0.14).cgColor
+            b.layer?.backgroundColor = NSColor(white: 1, alpha: 0.06).cgColor
+            b.contentTintColor = .secondaryLabelColor
+            b.imageScaling = .scaleProportionallyDown
+            b.toolTip = tip
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.widthAnchor.constraint(equalToConstant: presetBtnW).isActive = true
+            b.heightAnchor.constraint(equalToConstant: 20).isActive = true
+            return b
         }
-        number(sizeLabel, size, model.fontSize)
+
+        size.onChange = { [weak self] value, done in
+            guard let self else { return }
+            self.setStyle(.fontSize(value), key: "~size")
+            if done { self.onBreakCoalescing?() }
+        }
+        let sizeBtn = makePresetChevron(tip: L10n.t("collage.text.sizePresets", "常用字号"), action: #selector(showSizePresets(_:)))
+        sizePresetButton = sizeBtn
+        add(sizeLabel, size, scrubField: size, trailing: sizeBtn, trailingGap: presetGap)
+
         let tracker = CollageNumericField(title: trackingLabel, value: model.tracking, range: -50...300, unit: "px",
-                                          step: 0.5, decimals: 1, width: 74) { [weak self] value, done in
+                                          step: 0.5, decimals: 1, width: colCtrlW) { [weak self] value, done in
             guard let self else { return }
             self.setStyle(.tracking(value), key: "~tracking")
             if done { self.onBreakCoalescing?() }
         }
         trackingField = tracker
-        add(trackingLabel, tracker, "px")
+        add(trackingLabel, tracker, scrubField: tracker)
 
         let lhInit = model.lineHeightMultiple > 0.01 ? model.lineHeightMultiple : 1.0
         let lhControl = CollageNumericField(title: lineHeightLabel, value: lhInit, range: 0.8...2.5, unit: "×",
-                                            step: 0.05, decimals: 2, width: 74) { [weak self] value, done in
+                                            step: 0.05, decimals: 2, width: comboFieldW) { [weak self] value, done in
             guard let self else { return }
             self.syncTextFromViews()
             self.doc.lineHeightMultiple = abs(value - 1.0) < 0.01 ? 0 : value
@@ -194,27 +268,46 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
             if done { self.onBreakCoalescing?() }
         }
         lineHeightField = lhControl
-        add(lineHeightLabel, lhControl)
-        number(spacingLabel, paragraph, model.paragraphSpacing)
-        number(indentLabel, indent, model.firstLineIndent)
+        let lhBtn = makePresetChevron(tip: L10n.t("collage.text.lineHeightPresets", "常用行距"), action: #selector(showLineHeightPresets(_:)))
+        lineHeightPresetButton = lhBtn
+        add(lineHeightLabel, lhControl, scrubField: lhControl, trailing: lhBtn, trailingGap: presetGap)
 
+        paragraph.onChange = { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            self.doc.paragraphSpacing = value
+            self.commit(key: "~paragraph")
+            if done { self.onBreakCoalescing?() }
+        }
+        add(spacingLabel, paragraph, scrubField: paragraph)
+
+        indent.onChange = { [weak self] value, done in
+            guard let self else { return }
+            self.syncTextFromViews()
+            self.doc.firstLineIndent = value
+            self.commit(key: "~indent")
+            if done { self.onBreakCoalescing?() }
+        }
+        add(indentLabel, indent, scrubField: indent)
+
+        let halfSegW = floor((colCtrlW - 4) / 2)
         widthMode.segmentCount = 2
         widthMode.setLabel(L10n.t("collage.text.widthAuto", "自动"), forSegment: 0)
         widthMode.setLabel(L10n.t("collage.text.widthFixed", "固定"), forSegment: 1)
-        widthMode.setWidth(64, forSegment: 0)
-        widthMode.setWidth(64, forSegment: 1)
+        widthMode.setWidth(halfSegW, forSegment: 0)
+        widthMode.setWidth(halfSegW, forSegment: 1)
         widthMode.selectedSegment = model.autoWidth ? 0 : 1
         widthMode.target = self
         widthMode.action = #selector(widthModeChanged)
         widthMode.toolTip = L10n.t("collage.text.widthHint", "自动：不换行，框随文字变宽。拖文字框左右边柄会变成固定宽度并换行。")
-        add(L10n.t("collage.edit.width", "文字宽度"), widthMode)
-        widthLabel = (arrangedSubviews.last as? NSStackView)?.arrangedSubviews.first as? NSTextField
+        let widthRow = add(L10n.t("collage.edit.width", "文字宽度"), widthMode)
+        widthLabel = widthRow.arrangedSubviews.first as? NSTextField
 
         orientationMode.segmentCount = 2
         orientationMode.setLabel(L10n.t("collage.text.orientH", "横排"), forSegment: 0)
         orientationMode.setLabel(L10n.t("collage.text.orientV", "竖排"), forSegment: 1)
-        orientationMode.setWidth(64, forSegment: 0)
-        orientationMode.setWidth(64, forSegment: 1)
+        orientationMode.setWidth(halfSegW, forSegment: 0)
+        orientationMode.setWidth(halfSegW, forSegment: 1)
         orientationMode.selectedSegment = model.vertical ? 1 : 0
         orientationMode.target = self
         orientationMode.action = #selector(orientationChanged)
@@ -222,26 +315,28 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
 
         let arcLabel = L10n.t("collage.text.arc", "弧形")
         let arcControl = CollageNumericField(title: arcLabel, value: model.arc, range: -100...100, unit: "%",
-                                             step: 1, decimals: 0, width: 74) { [weak self] value, done in
+                                             step: 1, decimals: 0, width: colCtrlW) { [weak self] value, done in
             self?.setArc(value, done: done)
         }
         arcField = arcControl
         arcControl.toolTip = L10n.t("collage.text.arcHint", "弧形：正值向上拱，负值向下弯，0 为直排。多行文字按同心弧各排一行。仅横排可用；双击编辑时按直排显示。")
-        add(arcLabel, arcControl, "%")
+        add(arcLabel, arcControl, scrubField: arcControl)
 
+        let thirdSegW = floor((colCtrlW - 6) / 3)
         align.segmentCount = 3
         for (i, symbol) in ["text.alignleft","text.aligncenter","text.alignright"].enumerated() {
             align.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), forSegment: i)
-            align.setWidth(38, forSegment: i)
+            align.setWidth(thirdSegW, forSegment: i)
         }
         align.selectedSegment = model.alignment
         align.target = self
         align.action = #selector(alignChanged)
         add(L10n.t("collage.edit.align", "文字对齐"), align)
 
-        // 颜色：色块 + #RRGGBB 输入框
+        // 颜色：色块 + #RRGGBB 输入框（与右侧边界齐平）
         color.color = CollageColorHex.color(model.colorHex)
-        color.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        color.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        color.heightAnchor.constraint(equalToConstant: 20).isActive = true
         color.target = self
         color.action = #selector(wellChanged)
         color.isContinuous = true
@@ -253,8 +348,9 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         hexField.delegate = self
         hexField.identifier = NSUserInterfaceItemIdentifier("collage.text.hex")
         hexField.setAccessibilityLabel(L10n.t("collage.color.hex", "色值"))
-        hexField.widthAnchor.constraint(equalToConstant: 78).isActive = true
+        hexField.widthAnchor.constraint(equalToConstant: colCtrlW - 42).isActive = true
         let colorRow = NSStackView(views: [color, hexField])
+        colorRow.alignment = .centerY
         colorRow.spacing = 6
         add(L10n.t("border.color", "颜色"), colorRow)
 
@@ -269,7 +365,7 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
 
         let strokeCtrl = CollageNumericField(title: L10n.t("collage.text.stroke", "字形描边"),
                                              value: model.textStrokeWidth, range: 0...12, unit: "px",
-                                             step: 0.5, decimals: 1, width: 58) { [weak self] value, done in
+                                             step: 0.5, decimals: 1, width: colCtrlW - 42) { [weak self] value, done in
             guard let self else { return }
             self.syncTextFromViews()
             self.doc.textStrokeWidth = value
@@ -278,7 +374,7 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         }
         textStrokeField = strokeCtrl
         textStrokeColor.color = CollageColorHex.color(model.textStrokeHex)
-        textStrokeColor.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        textStrokeColor.widthAnchor.constraint(equalToConstant: 36).isActive = true
         textStrokeColor.heightAnchor.constraint(equalToConstant: 20).isActive = true
         textStrokeColor.isContinuous = true
         textStrokeColor.target = self
@@ -286,7 +382,7 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let strokeRow = NSStackView(views: [strokeCtrl, textStrokeColor])
         strokeRow.alignment = .centerY
         strokeRow.spacing = 6
-        add(L10n.t("collage.text.stroke", "字形描边"), strokeRow)
+        add(L10n.t("collage.text.stroke", "字形描边"), strokeRow, scrubField: strokeCtrl)
 
         backdropCheck.title = L10n.t("collage.text.backdrop", "文字底框")
         backdropCheck.font = labelFont
@@ -294,20 +390,21 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         backdropCheck.state = model.backdropHex != nil ? .on : .off
         backdropCheck.target = self
         backdropCheck.action = #selector(toggledBackdrop)
+        backdropCheck.widthAnchor.constraint(equalToConstant: colLabelW).isActive = true
         backdropColor.color = CollageColorHex.color(model.backdropHex ?? "#141414")
-        backdropColor.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        backdropColor.widthAnchor.constraint(equalToConstant: 36).isActive = true
         backdropColor.heightAnchor.constraint(equalToConstant: 20).isActive = true
         backdropColor.isContinuous = true
         backdropColor.target = self
         backdropColor.action = #selector(backdropColorChanged)
         let bdHeader = NSStackView(views: [backdropCheck, backdropColor])
         bdHeader.alignment = .centerY
-        bdHeader.spacing = 6
+        bdHeader.spacing = colGap
         addArrangedSubview(bdHeader)
 
         let bdOpCtrl = CollageNumericField(title: L10n.t("collage.text.backdropOpacity", "底框透明"),
                                            value: model.backdropOpacity * 100, range: 10...100, unit: "%",
-                                           step: 5, decimals: 0, width: 74) { [weak self] value, done in
+                                           step: 5, decimals: 0, width: colCtrlW) { [weak self] value, done in
             guard let self else { return }
             self.syncTextFromViews()
             if self.doc.backdropHex == nil { self.doc.backdropHex = CollageColorHex.hex(of: self.backdropColor.color) }
@@ -318,7 +415,7 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         backdropOpacityField = bdOpCtrl
         let bdRadCtrl = CollageNumericField(title: L10n.t("collage.text.backdropRadius", "底框圆角"),
                                             value: model.backdropCornerRadius, range: 0...120, unit: "px",
-                                            step: 2, decimals: 0, width: 74) { [weak self] value, done in
+                                            step: 2, decimals: 0, width: colCtrlW) { [weak self] value, done in
             guard let self else { return }
             self.syncTextFromViews()
             if self.doc.backdropHex == nil { self.doc.backdropHex = CollageColorHex.hex(of: self.backdropColor.color) }
@@ -327,8 +424,8 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
             if done { self.onBreakCoalescing?() }
         }
         backdropRadiusField = bdRadCtrl
-        add(L10n.t("collage.text.backdropOpacity", "底框透明"), bdOpCtrl)
-        add(L10n.t("collage.text.backdropRadius", "底框圆角"), bdRadCtrl)
+        backdropOpacityRow = add(L10n.t("collage.text.backdropOpacity", "底框透明"), bdOpCtrl, scrubField: bdOpCtrl)
+        backdropRadiusRow = add(L10n.t("collage.text.backdropRadius", "底框圆角"), bdRadCtrl, scrubField: bdRadCtrl)
 
         let more = NSButton(title: L10n.t("collage.color.more", "更多颜色…"), target: self, action: #selector(openColorPanel))
         more.controlSize = .small
@@ -442,25 +539,148 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         face.toolTip = face.titleOfSelectedItem
     }
 
-    @objc private func familyChanged() {
-        let family = fontPicker.titleOfSelectedItem ?? ""
+    private func resolvePostScriptName(family: String?, isSystem: Bool) -> String? {
+        if isSystem {
+            return NSFont.systemFont(ofSize: 24, weight: .semibold).fontName
+        }
+        guard let family, !family.isEmpty else { return nil }
         let manager = NSFontManager.shared
-        if fontMenu.isSystemSelected {
-            postScriptName = NSFont.systemFont(ofSize: 24, weight: .semibold).fontName
-        } else if let font = manager.font(withFamily: family, traits: [], weight: 5, size: 24) {
-            postScriptName = font.fontName
-        } else if let name = manager.availableMembers(ofFontFamily: family)?.first?.first as? String {
-            postScriptName = name
+        if let font = manager.font(withFamily: family, traits: [], weight: 5, size: 24) {
+            return font.fontName
+        }
+        return manager.availableMembers(ofFontFamily: family)?.first?.first as? String
+    }
+
+    // MARK: 悬停实时预览（字体 / 字形 / 常用字号 / 常用行距）
+
+    private func beginHoverPreview() {
+        syncTextFromViews()
+        hoverSnapshot = (doc, postScriptName)
+    }
+
+    private func applyHoverPreviewDoc(_ preview: CollageTextLayer) {
+        doc = preview
+        refreshViews()
+        onPreview?(preview)
+    }
+
+    private func previewFontFamily(_ family: String?, isSystem: Bool) {
+        guard let snap = hoverSnapshot,
+              let ps = resolvePostScriptName(family: family, isSystem: isSystem) else { return }
+        var preview = snap.doc
+        preview.apply(.fontName(ps), to: scopeRange)
+        applyHoverPreviewDoc(preview)
+    }
+
+    private func previewPostScriptFont(_ ps: String) {
+        guard let snap = hoverSnapshot else { return }
+        var preview = snap.doc
+        preview.apply(.fontName(ps), to: scopeRange)
+        applyHoverPreviewDoc(preview)
+    }
+
+    private func endHoverPreview(committed: Bool) {
+        guard let snap = hoverSnapshot else { return }
+        hoverSnapshot = nil
+        if !committed {
+            doc = snap.doc
+            postScriptName = snap.postScriptName
+            refreshViews()
+            onPreview?(nil)
+        }
+    }
+
+    @objc private func familyChanged() {
+        fontMenu.markCommitted()
+        if let snap = hoverSnapshot {
+            doc = snap.doc
+            hoverSnapshot = nil
+        }
+        let family = fontPicker.titleOfSelectedItem ?? ""
+        if let ps = resolvePostScriptName(family: family, isSystem: fontMenu.isSystemSelected) {
+            postScriptName = ps
         }
         populateFaces()
         setStyle(.fontName(postScriptName), key: "!font-" + UUID().uuidString)
     }
 
     @objc private func faceChanged() {
+        faceMenuDelegate.markCommitted()
+        if let snap = hoverSnapshot {
+            doc = snap.doc
+            hoverSnapshot = nil
+        }
         guard let name = face.selectedItem?.representedObject as? String else { return }
         postScriptName = name
         face.toolTip = face.titleOfSelectedItem
         setStyle(.fontName(name), key: "!face-" + UUID().uuidString)
+    }
+
+    private static let commonFontSizes: [CGFloat] = [24, 36, 48, 64, 72, 96, 120, 160, 200, 260, 320]
+    private static let commonLineHeights: [CGFloat] = [0.9, 1.0, 1.15, 1.3, 1.5, 1.8, 2.0]
+
+    @objc private func showSizePresets(_ sender: NSButton) {
+        let menu = NSMenu()
+        menu.delegate = sizePresetDelegate
+        let cur = currentStyle.fontSize.rounded()
+        for v in Self.commonFontSizes {
+            let item = NSMenuItem(title: "\(Int(v)) px", action: #selector(pickSizePreset(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = NSNumber(value: Double(v))
+            if abs(cur - v) < 0.5 { item.state = .on }
+            menu.addItem(item)
+        }
+        sizePresetDelegate.onWillOpen = { [weak self] in self?.beginHoverPreview() }
+        sizePresetDelegate.onHighlight = { [weak self] item in
+            guard let self, let snap = self.hoverSnapshot, let n = item.representedObject as? NSNumber else { return }
+            var preview = snap.doc
+            preview.apply(.fontSize(CGFloat(n.doubleValue)), to: self.scopeRange)
+            self.applyHoverPreviewDoc(preview)
+        }
+        sizePresetDelegate.onDidClose = { [weak self] committed in self?.endHoverPreview(committed: committed) }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 2), in: sender)
+    }
+
+    @objc private func pickSizePreset(_ sender: NSMenuItem) {
+        sizePresetDelegate.markCommitted()
+        if let snap = hoverSnapshot { doc = snap.doc; hoverSnapshot = nil }
+        guard let n = sender.representedObject as? NSNumber else { return }
+        setStyle(.fontSize(CGFloat(n.doubleValue)), key: "!size-" + UUID().uuidString)
+    }
+
+    @objc private func showLineHeightPresets(_ sender: NSButton) {
+        let menu = NSMenu()
+        menu.delegate = lineHeightPresetDelegate
+        let cur = doc.lineHeightMultiple > 0.01 ? doc.lineHeightMultiple : 1.0
+        for v in Self.commonLineHeights {
+            let label = CollageNumericField.format(v, 2) + " ×"
+            let item = NSMenuItem(title: label, action: #selector(pickLineHeightPreset(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = NSNumber(value: Double(v))
+            if abs(cur - v) < 0.02 { item.state = .on }
+            menu.addItem(item)
+        }
+        lineHeightPresetDelegate.onWillOpen = { [weak self] in self?.beginHoverPreview() }
+        lineHeightPresetDelegate.onHighlight = { [weak self] item in
+            guard let self, let snap = self.hoverSnapshot, let n = item.representedObject as? NSNumber else { return }
+            var preview = snap.doc
+            let v = CGFloat(n.doubleValue)
+            preview.lineHeightMultiple = abs(v - 1.0) < 0.01 ? 0 : v
+            self.applyHoverPreviewDoc(preview)
+        }
+        lineHeightPresetDelegate.onDidClose = { [weak self] committed in self?.endHoverPreview(committed: committed) }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 2), in: sender)
+    }
+
+    @objc private func pickLineHeightPreset(_ sender: NSMenuItem) {
+        lineHeightPresetDelegate.markCommitted()
+        if let snap = hoverSnapshot { doc = snap.doc; hoverSnapshot = nil }
+        guard let n = sender.representedObject as? NSNumber else { return }
+        let v = CGFloat(n.doubleValue)
+        syncTextFromViews()
+        doc.lineHeightMultiple = abs(v - 1.0) < 0.01 ? 0 : v
+        commit(key: "!lineHeight-" + UUID().uuidString)
+        updateControlsFromSelection()
     }
 
     @objc private func alignChanged() {
@@ -644,7 +864,9 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         postScriptName = style.fontName
         fontMenu.select(family: NSFont(name: style.fontName, size: style.fontSize)?.familyName)
         populateFaces()
-        if window?.firstResponder !== size.currentEditor() { size.integerValue = Int(style.fontSize.rounded()) }
+        size.displayValue(style.fontSize)
+        paragraph.displayValue(doc.paragraphSpacing)
+        indent.displayValue(doc.firstLineIndent)
         trackingField?.displayValue(style.tracking)
         lineHeightField?.displayValue(doc.lineHeightMultiple > 0.01 ? doc.lineHeightMultiple : 1.0)
         let curFont = NSFont(name: style.fontName, size: style.fontSize) ?? NSFont.systemFont(ofSize: style.fontSize)
@@ -658,13 +880,12 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         textStrokeColor.color = CollageColorHex.color(doc.textStrokeHex)
         let hasBackdrop = doc.backdropHex != nil
         backdropCheck.state = hasBackdrop ? .on : .off
+        backdropColor.isHidden = !hasBackdrop
         if let bgHex = doc.backdropHex { backdropColor.color = CollageColorHex.color(bgHex) }
         backdropOpacityField?.displayValue(doc.backdropOpacity * 100)
-        backdropOpacityField?.isEnabled = hasBackdrop
-        backdropOpacityField?.alphaValue = hasBackdrop ? 1 : 0.45
         backdropRadiusField?.displayValue(doc.backdropCornerRadius)
-        backdropRadiusField?.isEnabled = hasBackdrop
-        backdropRadiusField?.alphaValue = hasBackdrop ? 1 : 0.45
+        backdropOpacityRow?.isHidden = !hasBackdrop
+        backdropRadiusRow?.isHidden = !hasBackdrop
         if hexField.currentEditor() == nil { hexField.stringValue = style.colorHex.uppercased() }
         color.color = CollageColorHex.color(style.colorHex)
         widthMode.selectedSegment = doc.autoWidth ? 0 : 1
@@ -691,14 +912,14 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
         let scope = scopeRange
         let current = scope.map { result.style(at: $0.location) } ?? result.baseStyle
         if postScriptName != current.fontName { result.apply(.fontName(postScriptName), to: scope) }
-        let wantedSize = CGFloat(min(500, max(8, size.integerValue)))
+        let wantedSize = CGFloat(min(500, max(8, size.number.rounded())))
         if wantedSize != current.fontSize.rounded() { result.apply(.fontSize(wantedSize), to: scope) }
         let wantedHex = CollageColorHex.hex(of: color.color)
         if wantedHex != current.colorHex.uppercased() { result.apply(.colorHex(wantedHex), to: scope) }
         if let t = trackingField?.number, t != current.tracking { result.apply(.tracking(t), to: scope) }
         result.alignment = max(0, align.selectedSegment)
-        result.paragraphSpacing = CGFloat(min(500, max(0, paragraph.integerValue)))
-        result.firstLineIndent = CGFloat(min(700, max(0, indent.integerValue)))
+        result.paragraphSpacing = CGFloat(min(500, max(0, paragraph.number)))
+        result.firstLineIndent = CGFloat(min(700, max(0, indent.number)))
         guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return result
     }
@@ -722,20 +943,11 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     func controlTextDidChange(_ notification: Notification) {
         guard let field = notification.object as? NSTextField else { return }
         if field === hexField { return }
-        guard Int(field.stringValue) != nil else { return }
-        if field === size {
-            setStyle(.fontSize(CGFloat(min(500, max(8, size.integerValue)))), key: "~size")
-        } else {
-            update()
-        }
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
         guard let field = notification.object as? NSTextField else { return }
         if field === hexField { commitHex(); return }
-        let limit = field === indent ? 700 : 500
-        field.integerValue = min(limit, max(field === size ? 8 : 0, field.integerValue))
-        update()
     }
 
     private func commitHex() {

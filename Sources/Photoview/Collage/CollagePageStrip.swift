@@ -194,10 +194,17 @@ final class CollagePageStripView: NSView {
 
     func reload() {
         let pages = manager.project.pages.count
-        deleteButton.isEnabled = manager.editingMaster || pages > manager.selectedPageCount
+        let selCount = manager.selectedPageCount
+        deleteButton.isEnabled = manager.editingMaster || pages > selCount
         duplicateButton.toolTip = manager.editingMaster ? L10n.t("collage.pages.duplicateMaster", "复制模板页") : L10n.t("collage.pages.duplicate", "复制页面")
         deleteButton.toolTip = manager.editingMaster ? L10n.t("collage.pages.deleteMaster", "删除模板页") : L10n.t("collage.pages.delete", "删除页面")
-        titleLabel.stringValue = L10n.f("collage.pages.titleCount", "页面 · %d", pages)
+        if !manager.editingMaster && selCount > 1 {
+            titleLabel.stringValue = L10n.f("collage.pages.selectedCount", "已选 %d/%d", selCount, pages)
+            titleLabel.textColor = .controlAccentColor
+        } else {
+            titleLabel.stringValue = L10n.f("collage.pages.titleCount", "页面 · %d", pages)
+            titleLabel.textColor = NSColor(white: 0.74, alpha: 1)
+        }
         let index = (manager.currentPageIndex ?? 0) + 1
         collapsedLabel.stringValue = manager.editingMaster ? "M" : "\(index)\n/\(pages)"
         collapsedLabel.maximumNumberOfLines = 2
@@ -225,7 +232,7 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
     private var editingID: UUID?
 
     override var isFlipped: Bool { true }
-    override var acceptsFirstResponder: Bool { false }
+    override var acceptsFirstResponder: Bool { true }
 
     init(manager: CollagePageManager) {
         self.manager = manager
@@ -345,13 +352,13 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
         let selected = !master && manager.selection.contains(page.id)
         if selected || current {
             let bg = NSBezierPath(roundedRect: r.insetBy(dx: 5, dy: 2), xRadius: 6, yRadius: 6)
-            (current ? NSColor.controlAccentColor.withAlphaComponent(0.22) : NSColor(white: 1, alpha: 0.08)).setFill()
+            (current ? NSColor.controlAccentColor.withAlphaComponent(0.28)
+                     : NSColor.controlAccentColor.withAlphaComponent(0.16)).setFill()
             bg.fill()
-            if current {
-                NSColor.controlAccentColor.withAlphaComponent(0.9).setStroke()
-                bg.lineWidth = 1.5
-                bg.stroke()
-            }
+            (current ? NSColor.controlAccentColor.withAlphaComponent(0.95)
+                     : NSColor.controlAccentColor.withAlphaComponent(0.62)).setStroke()
+            bg.lineWidth = current ? 1.75 : 1.15
+            bg.stroke()
         }
         let box = NSRect(x: r.minX + 14, y: r.minY + 8, width: r.width - 28, height: 76)
         pageThumbnail(manager.thumbs[page.id], in: box, ctx: ctx, emptyFill: NSColor(white: 1, alpha: 0.08))
@@ -362,8 +369,8 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
             draw(text: letter, in: badge.offsetBy(dx: 0, dy: 1), font: .systemFont(ofSize: 10, weight: .bold), color: .white, align: .center)
         }
         let label = NSRect(x: r.minX + 8, y: r.minY + 88, width: r.width - 16, height: 16)
-        draw(text: title, in: label, font: .systemFont(ofSize: 11, weight: current ? .semibold : .regular),
-             color: current ? .white : NSColor(white: 0.78, alpha: 1), align: .center)
+        draw(text: title, in: label, font: .systemFont(ofSize: 11, weight: current ? .semibold : (selected ? .medium : .regular)),
+             color: (current || selected) ? .white : NSColor(white: 0.78, alpha: 1), align: .center)
     }
 
     private func project(masterBadge page: CollagePage) -> String? {
@@ -405,10 +412,37 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
             return
         }
         pressed = (id, p, isMaster)
-        if mods.contains(.command) { manager.select(id, toggle: true) }
+        if mods.contains(.command) || mods.contains(.control) { manager.select(id, toggle: true) }
         else if mods.contains(.shift) { manager.select(id, extend: true) }
         else if !(manager.selection.contains(id) && manager.selection.count > 1 && !isMaster) { manager.select(id) }
         else { manager.switchTo(id, keepSelection: true) }
+        // 放在 select/switchTo 之后，避免 fitCanvasToWindow 把焦点抢回画布
+        window?.makeFirstResponder(self)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if event.keyCode == 51 || event.keyCode == 117 {
+            manager.deleteSelectedFromKeyboard()
+            return
+        }
+        if event.keyCode == 126 || event.keyCode == 125 {
+            let delta = event.keyCode == 126 ? -1 : 1
+            if mods.isEmpty || mods == .shift {
+                manager.step(delta, extend: mods == .shift)
+                return
+            }
+        }
+        if event.keyCode == 53 {
+            if manager.selection.count > 1 { manager.select(manager.currentID) }
+            else { window?.makeFirstResponder(manager.c.canvasView) }
+            return
+        }
+        if event.keyCode == 36 {
+            window?.makeFirstResponder(manager.c.canvasView)
+            return
+        }
+        super.keyDown(with: event)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -432,7 +466,7 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
         guard dragging, let pressed, let dropIndex else {
             // 多选后在其中一页上单击松开：收成单选。
             if let pressed, !pressed.master, !dragging, manager.selection.count > 1,
-               event.modifierFlags.intersection([.command, .shift]).isEmpty {
+               event.modifierFlags.intersection([.command, .control, .shift]).isEmpty {
                 manager.select(pressed.id)
             }
             return
@@ -486,6 +520,8 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
     // MARK: 右键菜单
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        // 允许 Ctrl+左键 用于多选页面，右键 / 双指点按正常弹菜单
+        if event.type == .leftMouseDown && event.modifierFlags.contains(.control) { return nil }
         let p = convert(event.locationInWindow, from: nil)
         guard let i = rowIndex(at: p), let id = entryID(rows[i]) else { return nil }
         if case .master = rows[i] { return masterMenu(id) }
@@ -522,6 +558,8 @@ final class CollagePageListView: NSView, NSTextFieldDelegate {
         })
         menu.addItem(.separator())
         menu.addItem(PageMenuItem(L10n.t("collage.pages.add", "新建页面")) { m.addPage() })
+        menu.addItem(PageMenuItem(L10n.t("collage.pages.copy", "拷贝页面")) { m.copySelectedPages() })
+        menu.addItem(PageMenuItem(L10n.t("collage.pages.paste", "粘贴页面"), enabled: m.hasCopiedPages) { _ = m.pasteCopiedPages() })
         menu.addItem(PageMenuItem(L10n.t("collage.pages.duplicate", "复制页面")) { m.duplicatePages(ids) })
         menu.addItem(PageMenuItem(L10n.t("collage.pages.saveAsMaster", "存为模板页"), enabled: ids.count == 1) {
             if let id = ids.first { m.newMaster(from: id) }
@@ -723,13 +761,13 @@ final class CollageOverviewGrid: NSView {
             let frame = tile.rect.insetBy(dx: -6, dy: -5)
             if current || selected {
                 let bg = NSBezierPath(roundedRect: frame, xRadius: 8, yRadius: 8)
-                (current ? NSColor.controlAccentColor.withAlphaComponent(0.2) : NSColor(white: 1, alpha: 0.07)).setFill()
+                (current ? NSColor.controlAccentColor.withAlphaComponent(0.26)
+                         : NSColor.controlAccentColor.withAlphaComponent(0.15)).setFill()
                 bg.fill()
-                if current {
-                    NSColor.controlAccentColor.setStroke()
-                    bg.lineWidth = 1.5
-                    bg.stroke()
-                }
+                (current ? NSColor.controlAccentColor
+                         : NSColor.controlAccentColor.withAlphaComponent(0.62)).setStroke()
+                bg.lineWidth = current ? 1.75 : 1.15
+                bg.stroke()
             }
             let box = NSRect(x: tile.rect.minX, y: tile.rect.minY, width: tile.rect.width, height: thumbH)
             pageThumbnail(manager.thumbs[tile.id], in: box, ctx: ctx, emptyFill: NSColor(white: 1, alpha: 0.07))
@@ -753,18 +791,24 @@ final class CollageOverviewGrid: NSView {
         guard let tile = tiles.first(where: { $0.rect.insetBy(dx: -6, dy: -5).contains(p) }) else { return }
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if event.clickCount >= 2 { onOpen?(tile.id); return }
-        if mods.contains(.command) { manager.select(tile.id, toggle: true) }
+        if mods.contains(.command) || mods.contains(.control) { manager.select(tile.id, toggle: true) }
         else if mods.contains(.shift) { manager.select(tile.id, extend: true) }
         else { manager.select(tile.id) }
+        window?.makeFirstResponder(self)
     }
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == 51 || event.keyCode == 117 {
+            manager.deleteSelectedFromKeyboard()
+            return
+        }
         if event.keyCode == 53 { (superview?.superview?.superview as? CollageOverviewView)?.close() }
         else if event.keyCode == 36, !tiles.isEmpty { onOpen?(manager.currentID) }
         else { super.keyDown(with: event) }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        if event.type == .leftMouseDown && event.modifierFlags.contains(.control) { return nil }
         let p = convert(event.locationInWindow, from: nil)
         guard let tile = tiles.first(where: { $0.rect.contains(p) }) else { return nil }
         if tile.master { return manager.strip?.listView.masterMenu(tile.id) }

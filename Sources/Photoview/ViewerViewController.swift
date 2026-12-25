@@ -5445,9 +5445,30 @@ final class ViewerViewController: NSViewController {
         banner.translatesAutoresizingMaskIntoConstraints = false
         let text = NSTextField(labelWithString: L10n.f("update.available", "Flipic %@ 可以更新了", release.version))
         text.font = .systemFont(ofSize: 12.5, weight: .medium)
+        text.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let leadingView: NSView
+        if let notes = release.notes, !notes.isEmpty {
+            let sub = NSTextField(wrappingLabelWithString: notes)
+            sub.font = .systemFont(ofSize: 11.5)
+            sub.textColor = .secondaryLabelColor
+            sub.usesSingleLineMode = false
+            sub.maximumNumberOfLines = 2
+            sub.lineBreakMode = .byWordWrapping
+            sub.cell?.truncatesLastVisibleLine = true
+            sub.preferredMaxLayoutWidth = 420
+            sub.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            let col = NSStackView(views: [text, sub])
+            col.orientation = .vertical
+            col.alignment = .leading
+            col.spacing = 3
+            leadingView = col
+        } else {
+            leadingView = text
+        }
         let download = NSButton(title: L10n.t("update.now", "立即更新"), target: self, action: #selector(updateBannerDownload(_:)))
         download.bezelStyle = .rounded
         download.controlSize = .small
+        download.setContentCompressionResistancePriority(.required, for: .horizontal)
         download.identifier = NSUserInterfaceItemIdentifier(release.download.absoluteString)
         pendingRelease = release
         let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: L10n.t("update.skip", "不再提醒这个版本"))!,
@@ -5456,19 +5477,21 @@ final class ViewerViewController: NSViewController {
         close.contentTintColor = .secondaryLabelColor
         close.toolTip = L10n.t("update.skip", "不再提醒这个版本")
         close.identifier = NSUserInterfaceItemIdentifier(release.version)
-        let stack = NSStackView(views: [text, download, close])
-        stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 6, left: 14, bottom: 6, right: 10)
+        let stack = NSStackView(views: [leadingView, download, close])
+        stack.alignment = .centerY
+        stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         banner.addSubview(stack)
         view.addSubview(banner)
+        let vPad: CGFloat = release.notes == nil ? 7 : 10
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: banner.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: banner.bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: banner.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: banner.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: banner.topAnchor, constant: vPad),
+            stack.bottomAnchor.constraint(equalTo: banner.bottomAnchor, constant: -vPad),
+            stack.leadingAnchor.constraint(equalTo: banner.leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: banner.trailingAnchor, constant: -10),
             banner.centerXAnchor.constraint(equalTo: imageView.centerXAnchor),
-            banner.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
+            banner.topAnchor.constraint(equalTo: view.topAnchor, constant: 36),
+            banner.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32),
         ])
         updateBanner = banner
     }
@@ -5572,41 +5595,37 @@ final class ViewerViewController: NSViewController {
         return out.makeImage()
     }
 
-    // MARK: - ⌘W：打开的是文件夹时先回开始页，再关窗口
+    // MARK: - ⌘W：直接关闭窗口 或 先回到开始页（设置 › 通用 可二选一）
 
-    /// 看照片时按 ⌘W 回到开始页，换个文件夹不用关窗口；已经在开始页时才关窗口。
-    /// 例外：窗口是从访达双击打开照片的（openedFile），并且设置里开了「按 Esc 关闭窗口」，说明用户习惯一下关掉，
-    /// 这时 ⌘W 和 Esc 一样一步关窗口。没开这个设置时，访达打开的也先回开始页
-    /// （以前一律直接关，用户以为软件退出了，1.0.48 反馈；1.0.51 改回先回开始页）。打开的是文件夹时不受设置影响，始终先回开始页
+    enum CmdWAction: Int, CaseIterable {
+        /// 直接关闭窗口（默认；配合「关掉窗口后留在后台」实现关窗不退出）
+        case closeWindow = 0
+        /// 先回到开始页，方便直接换文件夹；再按一次 ⌘W 关闭窗口
+        case returnToStart = 1
+    }
+
+    static var cmdWAction: CmdWAction {
+        get {
+            guard let raw = UserDefaults.standard.object(forKey: "cmdWAction") as? Int,
+                  let mode = CmdWAction(rawValue: raw) else {
+                return .closeWindow
+            }
+            return mode
+        }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "cmdWAction") }
+    }
+
     @objc func closePhotosOrWindow(_ sender: Any?) {
         guard let w = view.window else { return }
         if let cleanup {
             cleanup.finish(nil)
             return
         }
-        if openedFile && Self.escCloses {
+        if Self.cmdWAction == .closeWindow || folder.totalCount == 0 {
             w.performClose(nil)
             return
         }
-        guard folder.totalCount > 0 else {
-            w.performClose(nil)
-            return
-        }
-        let fromPhoto = openedFile && !Self.escCloses
         showStartPage()
-        if fromPhoto { showCmdWHintIfNeeded() }
-    }
-
-    /// 自测用：⌘W 提示显示过几次（本进程内）
-    static var debugCmdWHintCount = 0
-
-    /// 从访达打开照片、没开「按 Esc 或 ⌘W 关闭窗口」时，第一次 ⌘W 回到开始页后提示一次，之后不再出现
-    private func showCmdWHintIfNeeded() {
-        let d = UserDefaults.standard
-        guard !Self.escCloses, !d.bool(forKey: "cmdWHintShown") else { return }
-        d.set(true, forKey: "cmdWHintShown")
-        Self.debugCmdWHintCount += 1
-        flash(L10n.t("msg.cmdWHint", "想按 ⌘W 直接关掉窗口？可以在设置里打开「按 Esc 或 ⌘W 关闭窗口」。"), seconds: 6)
     }
 
     func showStartPage() {
@@ -9781,7 +9800,9 @@ extension ViewerViewController: NSMenuItemValidation {
             menuItem.state = compareSynced ? .on : .off
             return compareView != nil
         } else if menuItem.action == #selector(closePhotosOrWindow(_:)) {
-            menuItem.title = folder.totalCount > 0 ? L10n.t("menu.closePhotos", "关闭照片") : L10n.t("menu.close", "关闭窗口")
+            menuItem.title = (Self.cmdWAction == .returnToStart && folder.totalCount > 0)
+                ? L10n.t("menu.closePhotos", "关闭照片")
+                : L10n.t("menu.close", "关闭窗口")
         } else if menuItem.action == #selector(togglePinned(_:)) {
             menuItem.state = isPinned ? .on : .off
         } else if menuItem.action == #selector(shareCurrent(_:)) {

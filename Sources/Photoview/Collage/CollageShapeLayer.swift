@@ -172,6 +172,8 @@ struct CollageShapeLayer: Equatable, Codable {
     var kind: CollageShapeKind
     /// 填充色（#RRGGBB）；nil 表示无填充（透明空心框）。仅纯形状时生效，拖入照片后由照片填充。
     var fillHex: String? = "#1F1F1F"
+    /// 填充色独立不透明度（0...1），与图层整体 `item.opacity` 相互独立（0 表示透明填充仅留边框）。
+    var fillOpacity: CGFloat = 1.0
     /// 描边宽度（真实 1× 导出像素，0...48）。直线模式下表示线条粗细。
     var strokeWidth: CGFloat = 0
     /// 描边 / 直线颜色（#RRGGBB）。
@@ -179,15 +181,45 @@ struct CollageShapeLayer: Equatable, Codable {
     /// 虚线样式（直线或空心框描边）。
     var dashed: Bool = false
 
+    /// 填充是否完全透明（无填充或填充不透明度为 0）。
+    var isFillVisiblyTransparent: Bool {
+        fillHex == nil || fillOpacity <= 0.005
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, fillHex, fillOpacity, strokeWidth, strokeHex, dashed
+    }
+
+    init(kind: CollageShapeKind, fillHex: String? = "#1F1F1F", fillOpacity: CGFloat = 1.0,
+         strokeWidth: CGFloat = 0, strokeHex: String = "#1F1F1F", dashed: Bool = false) {
+        self.kind = kind
+        self.fillHex = fillHex
+        self.fillOpacity = max(0, min(1, fillOpacity))
+        self.strokeWidth = strokeWidth
+        self.strokeHex = strokeHex
+        self.dashed = dashed
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(CollageShapeKind.self, forKey: .kind)
+        fillHex = try c.decodeIfPresent(String.self, forKey: .fillHex)
+        let rawOp = try c.decodeIfPresent(CGFloat.self, forKey: .fillOpacity) ?? 1.0
+        fillOpacity = max(0, min(1, rawOp))
+        strokeWidth = try c.decodeIfPresent(CGFloat.self, forKey: .strokeWidth) ?? 0
+        strokeHex = try c.decodeIfPresent(String.self, forKey: .strokeHex) ?? "#1F1F1F"
+        dashed = try c.decodeIfPresent(Bool.self, forKey: .dashed) ?? false
+    }
+
     /// 便捷预设：实心色块 / 柔光半透明底板 / 空心细线框 / 装饰分割线
     static func defaultLayer(for kind: CollageShapeKind, hollow: Bool = false) -> CollageShapeLayer {
         if kind == .line {
-            return CollageShapeLayer(kind: .line, fillHex: nil, strokeWidth: 4, strokeHex: "#1F1F1F", dashed: false)
+            return CollageShapeLayer(kind: .line, fillHex: nil, fillOpacity: 0, strokeWidth: 4, strokeHex: "#1F1F1F", dashed: false)
         }
         if hollow {
-            return CollageShapeLayer(kind: kind, fillHex: nil, strokeWidth: 4, strokeHex: "#1F1F1F", dashed: false)
+            return CollageShapeLayer(kind: kind, fillHex: nil, fillOpacity: 0, strokeWidth: 4, strokeHex: "#1F1F1F", dashed: false)
         }
-        return CollageShapeLayer(kind: kind, fillHex: "#1F1F1F", strokeWidth: 0, strokeHex: "#1F1F1F", dashed: false)
+        return CollageShapeLayer(kind: kind, fillHex: "#1F1F1F", fillOpacity: 1.0, strokeWidth: 0, strokeHex: "#1F1F1F", dashed: false)
     }
 }
 
