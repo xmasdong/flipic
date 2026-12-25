@@ -51,11 +51,18 @@ LITE_LOCALE_MODULES = [
 
 
 def load_lite_locales(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> list[dict]:
+    from locales.lite_expansion import load_lite_expansion
+    expansion = load_lite_expansion(SHOTS)
     packs = []
     for code, mod_name in LITE_LOCALE_MODULES:
         mod = import_module(mod_name)
         pack = mod.get_locale(SIZE, UPDATED, SHOTS, STORE_NAME)
         if pack.get("code") != code:
             raise ValueError(f"Lite locale code mismatch in {mod_name}: {pack.get('code')} != {code}")
+        seen = {g["path"] for g in pack["GUIDES"]}
+        for g in expansion.get(code, []):
+            if g["path"] not in seen:
+                pack["GUIDES"].append(g)
+                seen.add(g["path"])
         packs.append(pack)
     return packs

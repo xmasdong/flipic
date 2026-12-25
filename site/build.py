@@ -16,7 +16,7 @@ REPO = ROOT.parent
 DOCS = REPO / "docs"
 OUT = ROOT / "public"
 BASE = "https://flipic.app"
-UPDATED = "2026-12-24"
+UPDATED = "2026-12-25"
 # 水印功能 1.0.43 发布后改成 True；False 时站点里不出现任何水印文字和图片
 SHOW_WATERMARK = True
 # Windows 版候补名单：首页的留邮箱区块、首屏的「用 Windows？」链接、隐私政策里的说明。False 时三处都不生成（Worker 的 /api/waitlist 不受影响）
@@ -101,6 +101,16 @@ LITE_EN_PATHS = {
     "/en/guides/canva-vs-local-collage-maker-mac/",
     "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
     "/en/guides/honeyview-bandiview-alternative-mac/",
+    "/en/guides/irfanview-for-mac/",
+    "/en/guides/fastrawviewer-alternative-mac/",
+    "/en/guides/xnview-mp-alternative-mac/",
+    "/en/guides/adobe-bridge-alternative-mac/",
+    "/en/guides/photo-mechanic-alternative-mac/",
+    "/en/guides/flowvision-alternative/",
+    "/en/guides/cull-before-lightroom/",
+    "/en/guides/compare-photos-side-by-side-mac/",
+    "/en/guides/check-shutter-count-serial-copyright-proof-mac/",
+    "/en/guides/exif-photo-frame-mac/",
 }
 MULTI_LOCALE_EN_PATHS = {
     "/en/",
@@ -247,13 +257,17 @@ for _zh_p, _en_p in PAIRS.items():
     for _p in _grp.values():
         ALT_MAP[_p] = _grp
 
-# 仅有英文 + 六大语种（无简体中文对等页）的多语种组
-for _en_p in MULTI_LOCALE_EN_PATHS:
+# 仅有英文 + 多语种（无简体中文对等页）的多语种组
+for _en_p in MULTI_LOCALE_EN_PATHS | LITE_EN_PATHS:
     if _en_p not in ALT_MAP:
         _grp = {"en": _en_p}
         _suffix = _en_p[len("/en"):]
-        for _loc in EXTRA_LOCALES:
-            _grp[_loc] = f"/{_loc}{_suffix}"
+        if _en_p in MULTI_LOCALE_EN_PATHS:
+            for _loc in EXTRA_LOCALES:
+                _grp[_loc] = f"/{_loc}{_suffix}"
+        if _en_p in LITE_EN_PATHS:
+            for _loc in LITE_LOCALES:
+                _grp[_loc] = f"/{_loc}{_suffix}"
         for _p in _grp.values():
             ALT_MAP[_p] = _grp
 
