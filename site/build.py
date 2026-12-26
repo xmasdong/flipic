@@ -446,7 +446,7 @@ def head(lang, path, title, desc, schema, og_type="website"):
 <link rel="apple-touch-icon" href="/icon-256.png">
 <meta name="theme-color" content="#f5f2ea">
 <meta property="og:type" content="{og_type}">
-<meta property="og:site_name" content="Flipic Lens for Mac">
+<meta property="og:site_name" content="Flipic Lens">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:image" content="{og_img}">
@@ -545,15 +545,48 @@ def footer(lang):
     nav = "".join(f'<a href="{p}">{esc(n)}</a>' for p, n in links)
     pre = t.get("legal_prefix", "" if lang == "zh" else "/en")
     changelog_path = t.get("changelog_path", f"{pre}/changelog/")
+    footer_line = t['footer_line'].format(v=VERSION)
+    if footer_line.startswith("Flipic Lens"):
+        footer_line = f'<a href="{t["home"]}">Flipic Lens</a>' + footer_line[len("Flipic Lens"):]
     return f"""<footer class="wrap">
   <nav>{nav}</nav>
-  <p>{t['footer_line'].format(v=VERSION)} · <a href="{GITHUB}">{t['src']}</a> · <a href="{GITHUB}/issues">{t['feedback']}</a> · <a href="{changelog_path}">{t['releases']}</a>{legal_links(lang)}</p>
+  <p>{footer_line} · <a href="{GITHUB}">{t['src']}</a> · <a href="{GITHUB}/issues">{t['feedback']}</a> · <a href="{changelog_path}">{t['releases']}</a>{legal_links(lang)}</p>
   <p>{t['footer_credit']}</p>
 </footer>
 <script src="/site.js?v={ASSET_V}" defer></script>
 </body>
 </html>
 """
+
+
+def org_schema():
+    return {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": f"{BASE}/#organization",
+        "name": "Flipic Lens",
+        "alternateName": ["Flipic", "Flipic Lens for Mac"],
+        "url": f"{BASE}/",
+        "logo": {"@type": "ImageObject", "url": f"{BASE}/icon-256.png", "width": 256, "height": 256},
+        "sameAs": [
+            APP_STORE_URL,
+            GITHUB,
+            "https://github.com/xmasdong/homebrew-flipic",
+        ],
+    }
+
+
+def website_schema(lang):
+    return {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": f"{BASE}/#website",
+        "name": "Flipic Lens",
+        "alternateName": ["Flipic", "Flipic Lens for Mac"],
+        "url": f"{BASE}/",
+        "publisher": {"@id": f"{BASE}/#organization"},
+        "inLanguage": T[lang]["lang"],
+    }
 
 
 def app_schema(lang, desc):
@@ -582,10 +615,14 @@ def app_schema(lang, desc):
     pre = t.get("legal_prefix", "" if lang == "zh" else "/en")
     changelog_path = t.get("changelog_path", f"{pre}/changelog/")
     return {
-        "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Flipic Lens",
+        "@context": "https://schema.org", "@type": "SoftwareApplication", "@id": f"{BASE}/#software",
+        "name": "Flipic Lens",
         # 「Flipic Lens」这个词常被当成拼错的 flip icon / flipaclip，写全称帮搜索引擎认出是哪个软件
         "alternateName": ["Flipic", "PixDeck", "Flipic for Mac", "Flipic Lens for Mac", "Flipic Image Viewer", "Flipic Lens Image Viewer", "Flipic 看图", "Flipic Lens 看图"],
-        "sameAs": [GITHUB, f"{GITHUB}/releases"],
+        "sameAs": [APP_STORE_URL, GITHUB, f"{GITHUB}/releases", "https://github.com/xmasdong/homebrew-flipic"],
+        "author": {"@id": f"{BASE}/#organization"},
+        "publisher": {"@id": f"{BASE}/#organization"},
+        "mainEntityOfPage": f"{BASE}{t['home']}",
         "operatingSystem": "macOS 12+", "applicationCategory": "MultimediaApplication",
         "softwareVersion": VERSION, "fileSize": SIZE.replace(" ", ""),
         "releaseNotes": f"{BASE}{changelog_path}",
@@ -3295,8 +3332,8 @@ def render_home(lang):
         if lang == "zh" else
         "38-second real-UI overview: double-click to arrow through 20+ camera RAW formats, hold 0 for 100% focus, 1–5★ XMP ratings for Lightroom, free H/J/K/A inspection overlays, on-device blink cleanup, Pro Workbench multi-compare, film/LUTs and EXIF photo frames."
     )
-    schema = [app_schema(lang, h["desc"]), faq_schema(h["faq"] + (h["wm_faq"] if SHOW_WATERMARK else []), lang),
-              {"@context": "https://schema.org", "@type": "WebSite", "name": "Flipic Lens", "url": f"{BASE}{path}", "inLanguage": t["lang"]},
+    schema = [org_schema(), website_schema(lang), app_schema(lang, h["desc"]),
+              faq_schema(h["faq"] + (h["wm_faq"] if SHOW_WATERMARK else []), lang),
               {"@context": "https://schema.org", "@type": "VideoObject", "name": video_name, "description": video_desc,
                "thumbnailUrl": f"{BASE}{poster_url}", "contentUrl": f"{BASE}{mp4_url}",
                "uploadDate": f"{UPDATED}T00:00:00+08:00", "duration": "PT38S", "inLanguage": t["lang"]}]
@@ -3309,10 +3346,10 @@ def render_home(lang):
         "38s real-UI overview: instant RAW paging, hold 0 for 100% focus, free H/J/K/A overlays, on-device blink cleanup, Pro Workbench, film/LUTs & EXIF frames (unmute for subtle key clicks)."
     )
     stage_label = t.get("stage_label") or ("产品演示" if lang == "zh" else "Product demo")
+    kicker_txt = h["eyebrow"] if "flipic lens" in h["eyebrow"].lower() else f"Flipic Lens · {h['eyebrow']}"
     out += f"""<main id="main">
 <section class="wrap hero">
-  <p class="eyebrow rise">{h['eyebrow']}</p>
-  <h1 class="rise">{h['h1']}</h1>
+  <h1 class="rise"><span class="h1-kicker">{kicker_txt}</span> <span class="h1-main">{h['h1']}</span></h1>
   <p class="lede rise">{h['lede']}</p>
   <div class="rise">{download_block(lang, brew=True, win=SHOW_WINDOWS_WAITLIST)}</div>
 </section>
@@ -3386,8 +3423,10 @@ def render_guide(lang, g):
     schema = [crumbs_schema(lang, g["title"], g["path"]),
               {"@context": "https://schema.org", "@type": "Article", "headline": g["title"], "description": g["desc"],
                "inLanguage": t["lang"], "datePublished": g["published"], "dateModified": g["updated"], "image": og_image_url(lang),
-               "mainEntityOfPage": f"{BASE}{g['path']}", "author": {"@type": "Organization", "name": "Flipic Lens"},
-               "publisher": {"@type": "Organization", "name": "Flipic Lens", "logo": {"@type": "ImageObject", "url": f"{BASE}/icon-256.png"}}}]
+               "mainEntityOfPage": f"{BASE}{g['path']}",
+               "author": {"@type": "Organization", "@id": f"{BASE}/#organization", "name": "Flipic Lens", "url": f"{BASE}/"},
+               "publisher": {"@type": "Organization", "@id": f"{BASE}/#organization", "name": "Flipic Lens", "url": f"{BASE}/",
+                             "logo": {"@type": "ImageObject", "url": f"{BASE}/icon-256.png"}}}]
     if g["howto"]:
         schema.append({"@context": "https://schema.org", "@type": "HowTo", "name": g["title"], "inLanguage": t["lang"],
                        "tool": [{"@type": "HowToTool", "name": "Flipic Lens"}],
@@ -3739,6 +3778,8 @@ def render_pro(lang):
         "applicationCategory": "MultimediaApplication", "softwareVersion": VERSION,
         "url": f"{BASE}{path}", "inLanguage": t["lang"], "image": og_image_url(lang),
         "description": p["desc"],
+        "isPartOf": {"@id": f"{BASE}/#software"},
+        "publisher": {"@id": f"{BASE}/#organization"},
         "offers": {"@type": "Offer", "price": str(value), "priceCurrency": currency,
                    "availability": "https://schema.org/InStock", "url": PRO_BUY_URL},
     }
@@ -3764,6 +3805,7 @@ def render_pro(lang):
     price_tag = f'<p class="pro-price">{esc(price)}</p>' if price else ""
     out += f"""<main id="main" class="pro">
 <section class="wrap pro-hero">
+  <p class="crumbs"><a href="{t['home']}">{t['crumbs_home']}</a> › Pro</p>
   <p class="eyebrow rise">{p['eyebrow']}</p>
   <h1 class="rise">{p['h1']}</h1>
   <p class="lede rise">{p['lede']}</p>
@@ -3944,7 +3986,7 @@ def render_legal(lang, page):
          "url": f"{BASE}{path}", "inLanguage": T[lang]["lang"]},
     ]
     out = head(lang, path, title + (" | Flipic Lens"), desc, schema) + header(lang, path)
-    return out + f'<main id="main" class="narrow article">\n<h1>{title}</h1>{body}\n</main>\n' + footer(lang)
+    return out + f'<main id="main" class="narrow article">\n<p class="crumbs"><a href="{T[lang]["home"]}">{T[lang]["crumbs_home"]}</a> › {esc(title)}</p>\n<h1>{title}</h1>{body}\n</main>\n' + footer(lang)
 
 
 def render_changelog(lang):
@@ -4506,7 +4548,7 @@ def render_changelog(lang):
          "url": f"{BASE}{path}", "inLanguage": T[lang]["lang"], "dateModified": rows[0][1]},
     ]
     out = head(lang, path, title + " | Flipic Lens", desc, schema) + header(lang, path)
-    return (out + f'<main id="main" class="narrow article">\n<h1>{title}</h1>\n<div class="prose">{intro}{history}</div>\n'
+    return (out + f'<main id="main" class="narrow article">\n<p class="crumbs"><a href="{T[lang]["home"]}">{T[lang]["crumbs_home"]}</a> › {esc(title)}</p>\n<h1>{title}</h1>\n<div class="prose">{intro}{history}</div>\n'
             f'<div class="cta"><p>{T[lang]["cta"]}</p>{download_block(lang)}</div>\n</main>\n' + footer(lang))
 
 

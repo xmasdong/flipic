@@ -443,9 +443,18 @@ def home_features_cta(lang):
 def render_features_page(lang, *, path, head, header, footer, download_block, shot, crumbs_schema, app_schema, alt_map):
     data = MODULES.get(lang) or MODULES["en"]
     use_zh_img = lang in ("zh", "zh-hant")
+    home_href = "/" if lang == "zh" else f"/{lang}/"
     schema = [
         crumbs_schema(lang, data["crumb"], path, parent_guides=False),
-        app_schema(lang, data["desc"]),
+        {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            "name": data["title"],
+            "description": data["desc"],
+            "url": f"https://flipic.app{path}",
+            "about": {"@id": "https://flipic.app/#software"},
+            "isPartOf": {"@id": "https://flipic.app/#website"},
+        },
     ]
     out = head(lang, path, data["title"], data["desc"], schema) + header(lang, path)
 
@@ -492,6 +501,7 @@ def render_features_page(lang, *, path, head, header, footer, download_block, sh
 
     out += f"""<main id="main" class="features-page">
 <section class="wrap hero features-hero">
+  <p class="crumbs"><a href="{home_href}">Flipic Lens</a> › {_esc(data['crumb'])}</p>
   <p class="eyebrow rise">{_esc(data['eyebrow'])}</p>
   <h1 class="rise">{data['h1']}</h1>
   <p class="lede rise">{_esc(data['lede'])}</p>

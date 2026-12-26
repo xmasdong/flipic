@@ -97,6 +97,11 @@ img { display: block; max-width: 100%; height: auto; }
 .hero { padding-block: clamp(2.5rem, 8vw, 6rem) clamp(2rem, 5vw, 3.5rem); }
 .eyebrow { font-size: .875rem; color: var(--accent); letter-spacing: .08em; margin: 0 0 1.1rem; }
 h1 { font-size: clamp(1.85rem, 7.2vw, 4.6rem); line-height: 1.12; letter-spacing: -.01em; margin: 0; max-width: 14em; }
+.hero h1 .h1-kicker {
+  display: block; font-family: var(--body); font-weight: 600; font-size: .875rem;
+  line-height: 1.5; color: var(--accent); letter-spacing: .04em; margin-bottom: .95rem;
+}
+.hero h1 .h1-main { display: block; }
 .lede { max-width: var(--measure); margin: 1.5rem 0 0; color: var(--ink-2); font-size: clamp(1.0625rem, 1.6vw, 1.2rem); }
 .get { margin-top: 2.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; }
 .btn {
