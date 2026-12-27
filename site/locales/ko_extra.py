@@ -966,8 +966,8 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
             "title": "맥 꿀뷰(Honeyview) · IrfanView 무료 대안 3종",
             "title_suffix": False,
             "desc": (
-                "꿀뷰(Honeyview)와 IrfanView는 Windows 전용입니다. "
-                "방향키 넘기기와 휠 확대를 지원하는 맥 무료 대안 3종(Flipic Lens, XnView MP, qView) 비교."
+                "꿀뷰·IrfanView는 Windows 전용입니다. "
+                "방향키 넘기기와 휠 확대를 지원하는 맥 무료 대안 3종(Flipic Lens·XnView MP·qView) 비교."
             ),
             "summary": "맥용 공식 버전은 없습니다 — 꿀뷰·윈도우 사진 뷰어 조작감별 네이티브 대안 선택법",
             "published": "2026-12-13",
