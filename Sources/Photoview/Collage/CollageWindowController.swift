@@ -1360,7 +1360,8 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
     private func refreshTray() {
         trayDock.emptyFrameCount = pages.project.emptyFrameCount
         trayDock.update(photoURLs: photoBoxURLs, outputs: CollageOutputStore.shared.entries,
-                        canvas: currentCanvasPhotoURLs(), selectionCount: canvasSelectionCount)
+                        canvas: currentCanvasPhotoURLs(), projectUsed: allProjectUsedPhotoURLs(),
+                        selectionCount: canvasSelectionCount)
     }
 
     // MARK: - 状态提交与精确原子撤销重做栈（修复 Bug 4）
@@ -1381,6 +1382,7 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
         if undoStack.count > 60 { undoStack.removeFirst() }
         redoStack.removeAll()
         state = cleaned
+        pages.syncGuidesIfNeeded(from: before, to: cleaned)
         checkpoint()
         refreshAllUI()
         CollageOutputStore.shared.purgeUnreferencedDeferred(keepingInUsePaths: allProtectedFilePaths())
@@ -1417,8 +1419,10 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
     /// 只撤销当前页自己的一步编辑。
     func stepUndo() {
         guard let prev = undoStack.popLast() else { return }
-        redoStack.append(state)
+        let before = state
+        redoStack.append(before)
         state = prev
+        pages.syncGuidesIfNeeded(from: before, to: state)
         sliderDragStartState = nil
         checkpoint()
         refreshAllUI()
@@ -1426,8 +1430,10 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
 
     func stepRedo() {
         guard let next = redoStack.popLast() else { return }
-        undoStack.append(state)
+        let before = state
+        undoStack.append(before)
         state = next
+        pages.syncGuidesIfNeeded(from: before, to: state)
         sliderDragStartState = nil
         checkpoint()
         refreshAllUI()
@@ -3583,6 +3589,14 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
             }
             rightStack.addArrangedSubview(snapCheck)
 
+            let shareGuidesCheck = NSButton(checkboxWithTitle: L10n.t("collage.guides.shareAllPages", "所有页面共用参考线"), target: nil, action: nil)
+            shareGuidesCheck.state = pages.sharesGuidesAcrossPages ? .on : .off
+            shareGuidesCheck.font = .systemFont(ofSize: 12)
+            shareGuidesCheck.onClick { [weak self] btn in
+                self?.pages.setSharesGuidesAcrossPages(btn.state == .on)
+            }
+            rightStack.addArrangedSubview(shareGuidesCheck)
+
             if !state.customGuides.isEmpty {
                 let clearBtn = makeMiniActionButton(
                     L10n.f("collage.guides.clearCount", "清除全部参考线 (%d)", state.customGuides.count),
@@ -4083,12 +4097,28 @@ final class CollageWindowController: NSWindowController, CollageCanvasViewDelega
         else { CollageProGate.require(in: window, apply) }
     }
 
-    private func currentCanvasPhotoURLs() -> [URL] {
-        switch state.mode {
-        case .template: return state.templateItems.compactMap { $0 }.filter { !$0.isPlaceholder }.map(\.url)
-        case .freeform: return state.freeformItems.filter { $0.isPhotoItem }.map(\.url)
-        case .strip:    return state.stripItems.filter { !$0.isPlaceholder }.map(\.url)
+    private static func canvasPhotoURLs(in doc: CollageDocumentState) -> [URL] {
+        switch doc.mode {
+        case .template: return doc.templateItems.compactMap { $0 }.filter { !$0.isPlaceholder }.map(\.url)
+        case .freeform: return doc.freeformItems.filter { $0.isPhotoItem }.map(\.url)
+        case .strip:    return doc.stripItems.filter { !$0.isPlaceholder }.map(\.url)
         }
+    }
+
+    private func currentCanvasPhotoURLs() -> [URL] {
+        Self.canvasPhotoURLs(in: state)
+    }
+
+    /// 统计整个多页项目（当前页 + 其他页面 + 模板页）已放进画布的所有照片 URL，切页后照片盒依然准确标出「已使用」。
+    private func allProjectUsedPhotoURLs() -> Set<URL> {
+        var used = Set(currentCanvasPhotoURLs())
+        for page in pages.project.pages where page.id != pages.project.currentID {
+            used.formUnion(Self.canvasPhotoURLs(in: page.state))
+        }
+        for master in pages.project.masters where master.id != pages.project.currentID {
+            used.formUnion(Self.canvasPhotoURLs(in: master.state))
+        }
+        return used
     }
 
     private func importPhotosIntoBox() {

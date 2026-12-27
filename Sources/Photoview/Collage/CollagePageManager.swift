@@ -231,6 +231,8 @@ final class CollagePageManager {
         guard project.entry(id) != nil else { return }
         if id == project.currentID { reloadUI(); return }
         let prevPageResponder: NSResponder? = hasPageFocus ? c.window?.firstResponder : nil
+        let prevMode = c.state.mode
+        let prevSize = CollageRenderer.canvasPixelSize(for: c.state)
         if project.pageIndex(project.currentID) != nil { returnPageID = project.currentID }
         saveHistory()
         project.currentID = id
@@ -240,12 +242,67 @@ final class CollagePageManager {
         quietly {
             loadHistory(id)
             c.clearEditingForPageSwitch()
-            c.state = project.entry(id)?.state ?? c.state
+            if var next = project.entry(id)?.state {
+                if project.sharesGuides { next.guides = project.sharedGuides }
+                c.state = next
+            }
         }
         c.refreshAllUI()
-        c.canvasView.fitCanvasToWindow()
+        let nextSize = CollageRenderer.canvasPixelSize(for: c.state)
+        let canvasChanged = prevMode != c.state.mode
+            || abs(prevSize.width - nextSize.width) > 1
+            || abs(prevSize.height - nextSize.height) > 1
+        if canvasChanged {
+            c.canvasView.fitCanvasToWindow()
+        }
         if let prevPageResponder { c.window?.makeFirstResponder(prevPageResponder) }
         c.checkpoint()
+    }
+
+    var sharesGuidesAcrossPages: Bool { project.sharesGuides }
+
+    /// 切换「所有页面共用参考线」：打开时把当前页参考线同步到全项目所有页面；关闭时后续拉线仅作用于当前页。
+    func setSharesGuidesAcrossPages(_ on: Bool) {
+        guard project.sharesGuides != on else { return }
+        project.shareGuidesAcrossPages = on
+        if on {
+            let guides = c.state.guides
+            project.sharedGuides = guides
+            propagateSharedGuides(guides)
+        }
+        c.checkpoint()
+        c.refreshAllUI()
+    }
+
+    /// 参考线变化时（拖拉/移动/删除/清空/撤销重做），在「共用参考线」开启下即时同步到项目所有页面。
+    func syncGuidesIfNeeded(from before: CollageDocumentState, to after: CollageDocumentState) {
+        guard project.sharesGuides, before.guides != after.guides else { return }
+        project.sharedGuides = after.guides
+        propagateSharedGuides(after.guides)
+    }
+
+    private func propagateSharedGuides(_ guides: [CollageGuide]?) {
+        func patch(_ states: [CollageDocumentState]) -> [CollageDocumentState] {
+            states.map { var s = $0; s.guides = guides; return s }
+        }
+        for i in project.pages.indices where project.pages[i].id != project.currentID {
+            let id = project.pages[i].id
+            project.pages[i].state.guides = guides
+            if var h = histories[id] {
+                h.undo = patch(h.undo)
+                h.redo = patch(h.redo)
+                histories[id] = h
+            }
+        }
+        for i in project.masters.indices where project.masters[i].id != project.currentID {
+            let id = project.masters[i].id
+            project.masters[i].state.guides = guides
+            if var h = histories[id] {
+                h.undo = patch(h.undo)
+                h.redo = patch(h.redo)
+                histories[id] = h
+            }
+        }
     }
 
     /// ⌘↑ / ⌘↓ 或页面条内 ↑/↓：上一页、下一页（extend=true 时配合 Shift 连选）。
@@ -350,7 +407,9 @@ final class CollagePageManager {
     func addPage() {
         let baseEntry = project.entry(project.currentID)
         let base = c.state
-        var page = CollagePage(state: blankState(like: base))
+        var blank = blankState(like: base)
+        if project.sharesGuides { blank.guides = project.sharedGuides ?? base.guides }
+        var page = CollagePage(state: blank)
         if let entry = baseEntry, project.pageIndex(entry.id) != nil { page.masterID = entry.masterID }
         perform(L10n.t("collage.pages.undoAdd", "新建页面")) {
             let at = (currentPageIndex ?? project.pages.count - 1) + 1

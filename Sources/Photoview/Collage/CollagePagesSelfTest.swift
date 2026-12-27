@@ -284,6 +284,34 @@ extension CollageSelfTest {
             dragInCanvas(from: NSPoint(x: cv.leftRulerRect.midX, y: cr.midY),
                          to: NSPoint(x: cr.minX + cr.width * 0.30, y: cr.midY))
             check(ctrl.state.customGuides.count == 2, "Guides: dragging from top & left rulers creates 2 guides (\(ctrl.state.customGuides.count))")
+            // 5b.1 共享参考线：切到另一页同样可见；同比例切页保持画布缩放；跨页已使用角标 + 只看未用过滤
+            let otherPageID = pages.project.pages.first { $0.id != pages.currentID }!.id
+            let originPageID = pages.currentID
+            check(pages.sharesGuidesAcrossPages, "Guides: shared across all pages by default")
+            pages.select(otherPageID)
+            check(ctrl.state.customGuides.count == 2,
+                  "Guides: shared guides appear on other pages immediately (\(ctrl.state.customGuides.count))")
+            pages.select(originPageID)
+            cv.setCanvasZoom(1.6)
+            let zoomedBefore = cv.canvasZoom
+            pages.select(otherPageID)
+            check(abs(cv.canvasZoom - zoomedBefore) < 0.01,
+                  "Pages: switching between same-size pages preserves canvas zoom (\(cv.canvasZoom) vs \(zoomedBefore))")
+            pages.select(originPageID)
+            cv.fitCanvasToWindow()
+            if let usedPhoto = ctrl.state.freeformItems.first(where: { $0.isPhotoItem })?.url {
+                pages.select(otherPageID)
+                check(ctrl.trayDock.debugIsUsed(usedPhoto),
+                      "Tray: photo placed on page 1 remains marked used when viewing page 2")
+                let totalBefore = ctrl.trayDock.photoURLs.count
+                ctrl.trayDock.setHideUsed(true)
+                check(!ctrl.trayDock.photoURLs.contains(usedPhoto) && ctrl.trayDock.photoURLs.count < totalBefore,
+                      "Tray: hideUsed filters out photos placed on other pages")
+                ctrl.trayDock.setHideUsed(false)
+                check(ctrl.trayDock.photoURLs.count == totalBefore,
+                      "Tray: disabling hideUsed restores all tray photos")
+                pages.select(originPageID)
+            }
             let hLines = CollageSnapEngine.canvasLines(axisX: false, state: ctrl.state, includeCustomGuides: cv.rulersVisible)
             let vLines = CollageSnapEngine.canvasLines(axisX: true, state: ctrl.state, includeCustomGuides: cv.rulersVisible)
             check(hLines.contains { abs($0 - 0.25) < 0.02 } && vLines.contains { abs($0 - 0.30) < 0.02 },
@@ -304,6 +332,17 @@ extension CollageSelfTest {
             check(ctrl.state.customGuides.count == 1, "Guides: dragging guide back onto ruler deletes it")
             ctrl.performUndo(); ctrl.performUndo(); ctrl.performUndo()
             check(ctrl.state.customGuides.isEmpty, "Guides: adding/deleting guides is cleanly undoable")
+            pages.select(otherPageID)
+            check(ctrl.state.customGuides.isEmpty, "Guides: undoing shared guides clears them across pages")
+            pages.select(originPageID)
+            pages.setSharesGuidesAcrossPages(false)
+            dragInCanvas(from: NSPoint(x: cr.midX, y: cv.topRulerRect.midY),
+                         to: NSPoint(x: cr.midX, y: cr.maxY - cr.height * 0.25))
+            pages.select(otherPageID)
+            check(ctrl.state.customGuides.isEmpty, "Guides: per-page mode isolates new guides to active page")
+            pages.select(originPageID)
+            ctrl.performUndo()
+            pages.setSharesGuidesAcrossPages(true)
             cv.showRulers = false
             await spin(0.1)
             snapshotWindow(window, to: out.appendingPathComponent("pages-rulers-off.png"))

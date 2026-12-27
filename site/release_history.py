@@ -29,6 +29,19 @@ COPY = {
 # snapshot as the installer links. Existing translated entries take priority.
 RECENT = {
     "zh-hant": {
+        "1.2.2": [
+            "拼貼工作台多頁排版升級：參考線預設「所有頁面共用」（任一頁拖拉、移動、刪除或復原，全畫冊同步對齊；可在右側「尺規與輔助線」隨時切回單頁）。",
+            "照片盒支援跨頁「已使用」標記與一鍵「只看未用」過濾，避免多頁畫冊誤放重複照片；同尺寸頁面切換時自動保持目前的畫布縮放倍率與捲動位置。",
+            "Pro 工作台星級膠囊（★1–★5）支援多選疊加（如同時選出 1★+2★ 匯出），下拉選單新增「★★ / ★★★ / ★★★★ 及以下（含星級）」並同步高亮對應膠囊；新增彩色圓點顏色標籤多選篩選。",
+            "全域新增「按星級排序」（高星在前）；單圖看圖器「只看星級」同步補齊「≤ N★（含星級）」「僅 ★N」與「未評分」。",
+        ],
+        "1.2.1": [
+            "拼貼工作台新增字體懸停即時預覽、可拖曳數值調參與快捷字號/行距選單、形狀獨立填充透明度；支援側欄多選/複製/刪除頁面與跨頁原位貼上零錯位。",
+            "自由拼貼新增可開關像素尺規與可拖曳參考線（⌘R）及獨立「拖曳磁吸對齊」開關；⌘W 支援在設定中選擇直接關窗常駐背景，常駐每 24 小時自動檢查更新。",
+        ],
+        "1.2.0": [
+            "拼貼工作台新增 8 種向量形狀工具與「空心細線框」，拖入照片即可裁切為拱門、圓形等異形相框；升級海報文字樣式與 4 套字組範本，存為範本全面保留形狀與文字。",
+        ],
         "1.1.1": [
             "在看圖視窗和工作台按 ⇧⌘E 開啟「匯出到資料夾」，預設只處理目前照片或選取的多張照片。要整批匯出，可在「輸出範圍」選擇「目前篩選結果」或「整個檔案夾」。",
             "在大圖或底部縮圖上按右鍵，可將原檔拷貝或移動到最近使用的 5 個目的地。原檔保留畫質和檔名，遇到同名檔案會自動加上編號。轉換格式或調整畫質可用「匯出為」。",
@@ -75,6 +88,19 @@ RECENT = {
         "1.0.88": ["可在設定中啟用彩色格式標記，並調整顯示位置。Finder 也會依照片格式顯示不同的檔案圖像。"],
     },
     "ja": {
+        "1.2.2": [
+            "コラージュの複数ページ編集を強化：ガイドラインが初期設定で「全ページ共有」になり、どのページで追加・移動・削除・取り消ししても全ページに同期します（右側パネルで単一ページ切替可）。",
+            "写真ボックスの使用済みバッジが全ページ横断になり、「未使用のみ」フィルタを追加して重複配置を防止。同サイズページ間の移動では現在のズーム倍率と表示位置を維持します。",
+            "Pro ワークベンチの星評価チップ（★1〜★5）が複数選択に対応し、メニューに「★★〜★★★★以下（評価済み）」を追加。カラータグの複数選択フィルタも新設しました。",
+            "ビューアとワークベンチ双方に「星評価順ソート」を追加し、単体ビューアの星絞り込みにも「N★以下（評価済み）」「N★のみ」「未評価」を揃えました。",
+        ],
+        "1.2.1": [
+            "コラージュにフォントのホバープレビュー、ドラッグ数値調整、図形の塗り透明度、複数ページ選択/複製/削除、ページ間同位置ペーストを追加。",
+            "フリー配置に切替可能なピクセル定規・ガイド（⌘R）とマグネット吸着スイッチを追加。⌘W の動作設定と 24 時間常駐自動更新チェックにも対応しました。",
+        ],
+        "1.2.0": [
+            "コラージュに 8 種類のベクター図形ツールと細線フレームを追加（写真をドラッグしてアーチや円形にトリミング可能）。ポスター文字機能と 4 種のテンプレートプリセットも刷新しました。",
+        ],
         "1.1.1": [
             "ビューアとワークベンチの「フォルダに書き出す」（⇧⌘E）では、現在の写真、または複数選択した写真が初期設定の対象になります。「書き出す範囲」で「現在の絞り込み結果」や「フォルダ全体」も選べます。",
             "写真や下部のサムネイルを右クリックすると、最近使った 5 つの保存先に元のファイルをコピーまたは移動できます。画質とファイル名はそのままで、同名のファイルがある場合だけ番号が付きます。形式や画質を変えるには「書き出し」を使います。",
@@ -121,6 +147,19 @@ RECENT = {
         "1.0.88": ["設定で形式別のカラーバッジを有効にし、位置を変更できます。Finder にも形式別のアイコンを追加しました。"],
     },
     "ko": {
+        "1.2.2": [
+            "콜라주 다중 페이지 편집 강화: 안내선이 기본으로 '모든 페이지 공유'로 동작해 어느 페이지에서 추가·이동·삭제·실행 취소해도 전체 페이지에 동기화됩니다(오른쪽 패널에서 개별 페이지 전환 가능).",
+            "사진 상자의 '사용됨' 배지가 모든 페이지를 기준으로 표시되며 '미사용만' 필터를 추가해 중복 배치를 방지합니다. 같은 크기의 페이지 전환 시 현재 캔버스 확대 배율과 위치를 유지합니다.",
+            "Pro 작업대 별점 칩(★1–★5) 다중 선택과 '★★~★★★★ 이하(별점 포함)' 필터, 색상 태그 다중 선택 필터를 추가했습니다.",
+            "뷰어와 작업대 모두에 '별점순 정렬'을 추가하고, 기본 뷰어의 별점 필터에도 '이하(별점 포함)', '★N만', '미평가'를 지원합니다.",
+        ],
+        "1.2.1": [
+            "콜라주 글꼴 호버 실시간 미리보기, 드래그 수치 조절, 도형 채우기 투명도, 다중 페이지 선택/복사/삭제, 페이지 간 제자리 붙여넣기를 추가했습니다.",
+            "자유 배치에 픽셀 눈금자·안내선(⌘R) 및 자석 스냅 스위치를 추가하고, ⌘W 창 닫기 설정과 24시간 자동 업데이트 확인을 지원합니다.",
+        ],
+        "1.2.0": [
+            "콜라주에 8종 벡터 도형 및 빈 테두리 프레임(사진 드래그로 아치·원형 등 모양 자르기)과 포스터 텍스트 스타일 및 4종 프리셋을 추가했습니다.",
+        ],
         "1.1.1": [
             "뷰어와 작업대에서 ‘폴더로 내보내기’(⇧⌘E)를 열면 현재 사진 한 장 또는 선택한 여러 장이 기본으로 지정됩니다. 한꺼번에 내보내려면 ‘내보내기 범위’에서 ‘현재 필터 결과’ 또는 ‘전체 폴더’를 선택하세요.",
             "큰 사진이나 하단 썸네일을 오른쪽 클릭하면 최근 사용한 대상 폴더 5개 중 하나로 원본을 복사하거나 이동할 수 있습니다. 원래 화질과 파일 이름을 유지하며, 이름이 겹칠 때만 번호를 붙입니다. 형식이나 화질을 바꾸려면 ‘다른 이름으로 내보내기’를 사용하세요.",
@@ -167,6 +206,19 @@ RECENT = {
         "1.0.88": ["설정에서 파일 형식별 색상 배지를 켜고 위치를 바꿀 수 있습니다. Finder에도 형식별 아이콘을 추가했습니다."],
     },
     "de": {
+        "1.2.2": [
+            "Mehrseiten-Collagen verbessert: Hilfslinien gelten standardmäßig für alle Seiten (Erstellen, Verschieben, Löschen und Widerrufen synchronisieren sich sofort; im rechten Panel umschaltbar).",
+            "Die „Verwendet“-Markierung in der Fotobox prüft jetzt alle Seiten des Projekts, plus neuer „Unbenutzt“-Filter gegen doppelte Fotos; beim Wechsel zwischen gleich großen Seiten bleiben Zoom und Ausschnitt erhalten.",
+            "Pro-Arbeitsbereich: ★1–★5-Chips lassen sich mehrfach auswählen (z. B. 1★ + 2★ zusammen exportieren), das Menü ergänzt „★★–★★★★ & weniger (bewertet)“, und Farb-Tags unterstützen jetzt Mehrfachfilterung.",
+            "Neu in Bildbetrachter und Arbeitsbereich: Sortierung nach Bewertung sowie vollständige Bewertungsfilter („≤ N★ bewertet“, „Nur ★N“, „Unbewertet“).",
+        ],
+        "1.2.1": [
+            "Collage-Studio erhält Live-Schriftvorschau beim Überfahren, Zieh-Regler für Zahlen, unabhängige Fülltransparenz für Formen, Seiten-Mehrfachauswahl und punktgenaues Einfügen über Seiten hinweg.",
+            "Zuschaltbare Pixellineale & Hilfslinien (⌘R) mit Magnet-Schalter; ⌘W-Verhalten in den Einstellungen wählbar und automatische 24-Stunden-Updateprüfung.",
+        ],
+        "1.2.0": [
+            "8 Vektorformen und hohle Rahmen im Collage-Studio (Fotos per Drag-and-drop in Bögen, Kreise u. a. maskieren) sowie erweiterte Poster-Typografie und 4 Text-Vorlagen.",
+        ],
         "1.1.1": [
             "„In Ordner exportieren“ (⇧⌘E) übernimmt in der Bildansicht und im Arbeitsbereich standardmäßig das aktuelle Foto oder die ausgewählten Fotos. Unter „Exportumfang“ kannst du auch „Aktuelle Filterergebnisse“ oder „Gesamter Ordner“ wählen.",
             "Klicke mit der rechten Maustaste auf ein Foto oder eine Miniatur im Filmstreifen, um die Originale in einen der fünf zuletzt verwendeten Zielordner zu kopieren oder zu verschieben. Bildqualität und Dateinamen bleiben erhalten. Bei Namenskonflikten fügt Flipic eine Nummer hinzu. Format und Qualität änderst du über „Exportieren unter“.",
@@ -213,6 +265,19 @@ RECENT = {
         "1.0.88": ["Farbige Formatkennzeichnungen können in den Einstellungen aktiviert und positioniert werden. Auch der Finder erhält formatspezifische Dateisymbole."],
     },
     "fr": {
+        "1.2.2": [
+            "Collages multipages : les repères sont désormais partagés sur toutes les pages par défaut (ajout, déplacement, suppression et annulation synchronisés ; option désactivable dans l’inspecteur).",
+            "La boîte à photos suit les images utilisées sur l’ensemble des pages avec un nouveau filtre « Non utilisées » pour éviter les doublons ; le zoom et la position du canevas sont conservés entre pages de même format.",
+            "Atelier Pro : sélection multiple des pastilles ★1–★5, ajout de « ★★–★★★★ et moins (notées) » et nouveaux filtres multi-sélection par étiquettes de couleur.",
+            "Tri global par note dans la visionneuse et l’Atelier, plus filtres complets dans la visionneuse (« ≤ N★ notées », « Uniquement ★N », « Non notées »).",
+        ],
+        "1.2.1": [
+            "Aperçu des polices au survol, glissement numérique, opacité de remplissage des formes, sélection/copie/suppression multipages et collage sur place entre pages dans Studio Collage.",
+            "Règles et repères déplaçables (⌘R) avec aimantation réglable ; choix du comportement de ⌘W dans les réglages et vérification automatique des mises à jour toutes les 24 h.",
+        ],
+        "1.2.0": [
+            "8 outils de formes vectorielles et cadres fins dans Studio Collage (glissez une photo pour la masquer en arche, cercle, etc.) plus typographie d’affiche et 4 préréglages de texte.",
+        ],
         "1.1.1": [
             "Dans la visionneuse et l’Atelier, « Exporter vers un dossier » (⇧⌘E) cible par défaut la photo affichée ou les photos sélectionnées. Sous « Photos à exporter », vous pouvez aussi choisir « Résultats du filtre actuel » ou « Dossier entier ».",
             "Un clic droit sur la photo ou une vignette du bandeau permet de copier ou de déplacer les originaux vers l’un des cinq derniers dossiers de destination. La qualité et les noms sont conservés. Flipic ajoute un numéro en cas de doublon. Pour modifier le format ou la qualité, utilisez « Exporter sous ».",
@@ -259,6 +324,19 @@ RECENT = {
         "1.0.88": ["Les réglages permettent d’activer et de positionner les badges de couleur par format. Le Finder affiche aussi des icônes propres à chaque format."],
     },
     "es": {
+        "1.2.2": [
+            "Collages multipágina mejorados: las guías se comparten por defecto en todas las páginas (crear, mover, borrar o deshacer se sincroniza al instante; ajustable en el panel derecho).",
+            "La bandeja marca las fotos usadas en cualquier página del proyecto y añade el filtro «Sin usar» para evitar duplicados; al cambiar entre páginas del mismo tamaño se conserva el zoom actual.",
+            "Mesa de trabajo Pro: selección múltiple en los botones ★1–★5, nuevas opciones «★★–★★★★ o menos (valoradas)» y filtros combinables por etiquetas de color.",
+            "Nuevo orden por «Valoración» en el visor y la Mesa de trabajo, junto con filtros completos en el visor («≤ N★ valoradas», «Solo ★N» y «Sin valorar»).",
+        ],
+        "1.2.1": [
+            "Vista previa de fuentes al pasar el cursor, ajuste numérico por arrastre, opacidad de relleno en formas, selección/copia/borrado multipágina y pegado exacto entre páginas.",
+            "Reglas y guías arrastrables (⌘R) con ajuste magnético independiente; comportamiento de ⌘W configurable en Ajustes y comprobación automática de actualizaciones cada 24 h.",
+        ],
+        "1.2.0": [
+            "8 herramientas de formas vectoriales y marcos finos en Estudio de collage (arrastra fotos para recortarlas en arco, círculo, etc.) más tipografía de póster y 4 ajustes rápidos de texto.",
+        ],
         "1.1.1": [
             "En el visor y la Mesa de trabajo, «Exportar a carpeta» (⇧⌘E) usa por defecto la foto actual o las fotos seleccionadas. También puedes elegir «Resultados del filtro actual» o «Carpeta completa».",
             "Haz clic derecho en la foto o en una miniatura de la tira inferior para copiar o mover los originales a una de las cinco últimas carpetas de destino. Se conservan la calidad y los nombres. Si un nombre ya existe, Flipic añade un número. Para cambiar el formato o la calidad, usa «Exportar como».",

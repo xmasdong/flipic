@@ -14,7 +14,7 @@ DATA = {
             "h": "底图自由拼、矢量形状与可复用模板",
             "body": (
                 "常规网格和横竖长图在免费版里就能用。Pro 打开了<strong>底图自由画布</strong>：框选几张照片就能局部排成 2×2 或 3×3，背景和旁边的照片不动；内置纸纹、渐变和本地底图库，也可以把整组存进成品盒拖回来接着改。"
-                "1.2.0 起新增矩形、椭圆、拱门、胶囊、星形、直线和空心细线框，把照片拖进闭合形状就会按轮廓裁剪，文字支持行距、投影、描边、半透明底框和自动读 EXIF 的相机参数条。做好的整页还能存成 <code>.flipiclayout</code> 模板，下次换一组照片点「按顺序填入」直接出图。"
+                "1.2.0 起新增矩形、椭圆、拱门、胶囊、星形、直线和空心细线框，把照片拖进闭合形状就会按轮廓裁剪，文字支持行距、投影、描边、半透明底框和自动读 EXIF 的相机参数条；多页画册支持全页共享标尺参考线（<kbd>⌘R</kbd>）、跨页原位粘贴、跨页已用照片标记与一键「只看未用」，做好的整页还能存成 <code>.flipiclayout</code> 模板，下次换一组照片点「按顺序填入」直接出图。"
             ),
             "shots": [
                 ("collage-poster-shapes.webp", "自由画布里的矢量形状工具、海报字组与右侧外观设置", "矢量形状与海报排版"),
@@ -38,7 +38,7 @@ DATA = {
             "h": "Freeform collage canvas, vector shapes &amp; reusable templates",
             "body": (
                 "Standard grids and photo strips are free. Pro unlocks the <strong>Freeform Canvas</strong>: select a few shots to arrange a local 2×2 or 3×3 grid without moving the backdrop or other photos, choose paper, gradient or custom backgrounds, and save reusable groups to the Output Box. "
-                "Add rectangles, ellipses, arches, capsules, stars, lines or hollow outline frames—drop any photo into a closed shape to mask it, style poster typography with line height, glyph shadows, outlines and auto-EXIF pills, and export reusable <code>.flipiclayout</code> templates whose masked placeholders fill in order on your next shoot."
+                "Add rectangles, ellipses, arches, capsules, stars, lines or hollow outline frames—drop any photo into a closed shape to mask it, style poster typography with line height, glyph shadows, outlines and auto-EXIF pills, align multi-page albums with shared pixel rulers &amp; guides (<kbd>⌘R</kbd>), cross-page used-photo badges and an Unused tray filter, and export reusable <code>.flipiclayout</code> templates whose masked placeholders fill in order on your next shoot."
             ),
             "shots": [
                 ("collage-poster-shapes.webp", "Vector shape tools, poster presets and live inspector on the Freeform Canvas", "Vector shapes & poster layout"),

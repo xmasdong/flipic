@@ -377,6 +377,8 @@ final class CollageTrayDockView: NSView {
     private let scrollView = CollageTrayScrollView()
     private let content = CollageTrayContentView()
     private let counts = NSTextField(labelWithString: "")
+    private let unusedBtn = NSButton()
+    private(set) var hideUsed = false
     private let sourceBtn = NSPopUpButton(frame: .zero, pullsDown: true)
     private let sortPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sortDirBtn = NSButton()
@@ -480,6 +482,17 @@ final class CollageTrayDockView: NSView {
         counts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         counts.translatesAutoresizingMaskIntoConstraints = false
         addSubview(counts)
+
+        unusedBtn.title = L10n.t("collage.tray.unusedOnly", "只看未用")
+        unusedBtn.bezelStyle = .rounded
+        unusedBtn.setButtonType(.pushOnPushOff)
+        unusedBtn.controlSize = .small
+        unusedBtn.font = .systemFont(ofSize: 11.5, weight: .medium)
+        unusedBtn.toolTip = L10n.t("collage.tray.unusedOnlyTip", "隐藏已放入任意页面的照片，避免多页画册重复放图")
+        unusedBtn.target = self
+        unusedBtn.action = #selector(clickedToggleUnused)
+        unusedBtn.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(unusedBtn)
 
         sourceBtn.controlSize = .small
         sourceBtn.font = .systemFont(ofSize: 11.5, weight: .medium)
@@ -616,6 +629,7 @@ final class CollageTrayDockView: NSView {
         sourceBtn.isHidden = vertical
         sortPopup.isHidden = vertical
         sortDirBtn.isHidden = vertical
+        unusedBtn.isHidden = vertical || activeTab != .photoBox
         fillGroup.isHidden = vertical
         counts.isHidden = vertical
         revealBtn.isHidden = vertical || activeTab != .outputBox
@@ -678,9 +692,11 @@ final class CollageTrayDockView: NSView {
                 sortDirBtn.widthAnchor.constraint(equalToConstant: 28),
                 sortPopup.centerYAnchor.constraint(equalTo: tabSeg.centerYAnchor),
                 sortPopup.trailingAnchor.constraint(equalTo: sortDirBtn.leadingAnchor, constant: -2),
+                unusedBtn.centerYAnchor.constraint(equalTo: tabSeg.centerYAnchor),
+                unusedBtn.trailingAnchor.constraint(equalTo: sortPopup.leadingAnchor, constant: -6),
                 counts.leadingAnchor.constraint(equalTo: dockToggleBtn.trailingAnchor, constant: 10),
                 counts.centerYAnchor.constraint(equalTo: tabSeg.centerYAnchor),
-                counts.trailingAnchor.constraint(lessThanOrEqualTo: sortPopup.leadingAnchor, constant: -6),
+                counts.trailingAnchor.constraint(lessThanOrEqualTo: unusedBtn.leadingAnchor, constant: -6),
             ]
         }
         NSLayoutConstraint.activate(dockLayoutConstraints)
@@ -708,6 +724,8 @@ final class CollageTrayDockView: NSView {
         if window?.firstResponder === self { window?.makeFirstResponder(nil) }
         selectedIndices.removeAll()
         anchor = nil
+        hideUsed = false
+        unusedBtn.state = .off
         activeTab = .photoBox
         tabSeg.selectedSegment = 0
         scrollView.contentView.scroll(to: .zero)
@@ -718,7 +736,31 @@ final class CollageTrayDockView: NSView {
         sourceBtn.isEnabled = true
     }
 
-    func update(photoURLs rawURLs: [URL], outputs: [CollageOutputEntry], canvas: [URL], selectionCount: Int) {
+    @objc private func clickedToggleUnused() {
+        setHideUsed(unusedBtn.state == .on)
+    }
+
+    func setHideUsed(_ on: Bool) {
+        guard hideUsed != on else { return }
+        hideUsed = on
+        unusedBtn.state = on ? .on : .off
+        orderDirty = true
+        let next = orderedForDisplay(rawPhotoURLs)
+        let prior = Set(selectedURLs)
+        let anchorURL = anchor.flatMap { photoURLs.indices.contains($0) ? photoURLs[$0] : nil }
+        selectedIndices = IndexSet(next.indices.filter { prior.contains(next[$0]) })
+        anchor = anchorURL.flatMap { next.firstIndex(of: $0) }
+        photoURLs = next
+        scrollView.contentView.scroll(to: .zero)
+        refreshUI(reset: true)
+        if previewView != nil { refreshPreview() }
+    }
+
+    func update(photoURLs rawURLs: [URL], outputs: [CollageOutputEntry], canvas: [URL], projectUsed: Set<URL>? = nil, selectionCount: Int) {
+        let nextUsed = projectUsed ?? Set(canvas)
+        let usedChanged = nextUsed != usedURLs
+        usedURLs = nextUsed
+        if hideUsed && usedChanged { orderDirty = true }
         let photoURLs = orderedForDisplay(rawURLs)
         let changed = activeTab == .photoBox ? photoURLs != self.photoURLs : outputs != self.outputs
         if photoURLs != self.photoURLs, !selectedIndices.isEmpty {
@@ -732,21 +774,21 @@ final class CollageTrayDockView: NSView {
         self.photoURLs = photoURLs
         self.rawPhotoURLs = rawURLs
         self.outputs = outputs
-        usedURLs = Set(canvas)
         canvasCount = canvas.count
         canvasSelectionCount = selectionCount
-        refreshUI(reset: changed || visibleCards.values.first.map { $0.isOutput != (activeTab == .outputBox) } == true)
+        refreshUI(reset: changed || usedChanged || visibleCards.values.first.map { $0.isOutput != (activeTab == .outputBox) } == true)
         if previewView != nil { refreshPreview() }
         loadCaptureDatesIfNeeded()
     }
 
     // MARK: - 排序
 
-    /// 按当前排序方式排列一份照片列表。
+    /// 按当前排序方式排列一份照片列表（开启「只看未用」时同步过滤已放入任意页面的照片）。
     func orderedForDisplay(_ raw: [URL]) -> [URL] {
         if !orderDirty, raw == rawPhotoURLs { return photoURLs }
         orderDirty = false
-        return CollageTraySort.sorted(raw, by: sortMode, ascending: sortAscending, dates: captureDates)
+        let sorted = CollageTraySort.sorted(raw, by: sortMode, ascending: sortAscending, dates: captureDates)
+        return hideUsed ? sorted.filter { !usedURLs.contains($0) } : sorted
     }
     private var orderDirty = false
 
@@ -858,13 +900,17 @@ final class CollageTrayDockView: NSView {
         clearBtn.isHidden = isVertical
         fillGroup.isHidden = isVertical
         counts.isHidden = isVertical || activeTab != .photoBox
+        unusedBtn.isHidden = isVertical || activeTab != .photoBox || rawPhotoURLs.isEmpty
+        unusedBtn.state = hideUsed ? .on : .off
         sortPopup.isHidden = isVertical || activeTab != .photoBox
         sortDirBtn.isHidden = isVertical || activeTab != .photoBox
         emptyLabel.isHidden = activeTab == .photoBox ? !photoURLs.isEmpty : !outputs.isEmpty
         emptyLabel.stringValue = activeTab == .photoBox
-            ? (isVertical
-                ? L10n.t("collage.tray.emptyPhotosShort", "拖入照片")
-                : L10n.t("collage.tray.emptyPhotos", "把照片从访达拖到这里，或点右上角「+ 导入照片…」"))
+            ? (hideUsed && !rawPhotoURLs.isEmpty
+                ? L10n.t("collage.tray.allUsed", "照片盒里的照片已全部放入画布")
+                : (isVertical
+                    ? L10n.t("collage.tray.emptyPhotosShort", "拖入照片")
+                    : L10n.t("collage.tray.emptyPhotos", "把照片从访达拖到这里，或点右上角「+ 导入照片…」")))
             : (isVertical
                 ? L10n.t("collage.tray.emptyOutputsShort", "暂无成品")
                 : L10n.t("collage.tray.emptyOutputs", "存入成品盒后可拖回画布复用"))

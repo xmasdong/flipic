@@ -19,10 +19,16 @@ struct ImageItem {
     var added: Date?
 }
 
-/// 「只看」筛选：已标记，或某个星级以上
+/// 「只看」筛选：已标记、星级范围、颜色标签、日期范围等
 enum PhotoFilter: Equatable {
     case marked
     case minRating(Int)
+    /// 精确星级（= n，1...5）
+    case exactRating(Int)
+    /// N 星及以下且包含星级（1...n，不含未评分 0★）
+    case maxRated(Int)
+    /// 仅未评分（0★）
+    case unrated
     /// 带某种访达颜色标签
     case colorTag(TagColor)
     /// 某种文件时间（修改 / 创建 / 添加）落在 [from, to) 里；to 是结束那天的后一天零点。只看列目录时已有的时间，不读文件
@@ -35,9 +41,13 @@ enum PhotoFilter: Equatable {
     #endif
 
     func matches(_ item: ImageItem) -> Bool {
+        let r = item.rating ?? 0
         switch self {
         case .marked: return item.marked
-        case .minRating(let n): return (item.rating ?? 0) >= n
+        case .minRating(let n): return r >= n
+        case .exactRating(let n): return r == n
+        case .maxRated(let n): return r >= 1 && r <= n
+        case .unrated: return r == 0
         case .colorTag(let c): return item.tagColors.contains(c)
         case .dateRange(let k, let from, let to):
             guard let d = DateRangeFilter.date(of: item, basis: k) else { return false }
@@ -52,12 +62,12 @@ enum PhotoFilter: Equatable {
 
 enum SortKey: Int, CaseIterable {
     // 原始值存在偏好设置里，新加的只能往后排；菜单里的顺序看 menuOrder
-    case name, captureDate, modified, created, size, added
+    case name, captureDate, modified, created, size, added, rating
 
-    /// 菜单和设置里的顺序：「添加时间」跟在「创建时间」后面
-    static let menuOrder: [SortKey] = [.name, .captureDate, .modified, .created, .added, .size]
+    /// 菜单和设置里的顺序：「星级」紧跟拍摄时间，「添加时间」跟在「创建时间」后面
+    static let menuOrder: [SortKey] = [.name, .captureDate, .rating, .modified, .created, .added, .size]
 
-    /// 各排序方式的自然方向（与 Finder 一致）：名称 A→Z，时间新的在前，大小大的在前
+    /// 各排序方式的自然方向（与 Finder 一致）：名称 A→Z，时间/星级/大小高的在前
     var largestFirst: Bool { self != .name }
 
     var title: String {
@@ -68,6 +78,7 @@ enum SortKey: Int, CaseIterable {
         case .created: return L10n.t("sort.created", "创建时间")
         case .size: return L10n.t("sort.size", "文件大小")
         case .added: return L10n.t("sort.added", "添加时间")
+        case .rating: return L10n.t("sort.rating", "星级")
         }
     }
 }
@@ -93,6 +104,7 @@ struct SortSpec: Equatable {
         case .created: return ordered(a.created ?? .distantPast, b.created ?? .distantPast, a, b)
         case .size: return ordered(a.fileSize, b.fileSize, a, b)
         case .added: return ordered(a.added ?? a.created ?? .distantPast, b.added ?? b.created ?? .distantPast, a, b)
+        case .rating: return ordered(a.rating ?? 0, b.rating ?? 0, a, b)
         }
     }
     /// a 排在 b 前面

@@ -1,5 +1,61 @@
 [
   {
+    "version": "1.2.2",
+    "tag": "v1.2.2",
+    "date": "2026-12-27",
+    "size_bytes": 17415752,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.2.2/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.2.2"
+  },
+  {
+    "version": "1.2.1",
+    "tag": "v1.2.1",
+    "date": "2026-12-25",
+    "size_bytes": 17374083,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.2.1/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.2.1"
+  },
+  {
+    "version": "1.2.0",
+    "tag": "v1.2.0",
+    "date": "2026-12-24",
+    "size_bytes": 17223009,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.2.0/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.2.0"
+  },
+  {
+    "version": "1.1.5",
+    "tag": "v1.1.5",
+    "date": "2026-12-24",
+    "size_bytes": 17113379,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.1.5/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.1.5"
+  },
+  {
+    "version": "1.1.4",
+    "tag": "v1.1.4",
+    "date": "2026-12-24",
+    "size_bytes": 17114968,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.1.4/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.1.4"
+  },
+  {
+    "version": "1.1.3",
+    "tag": "v1.1.3",
+    "date": "2026-12-23",
+    "size_bytes": 17103069,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.1.3/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.1.3"
+  },
+  {
+    "version": "1.1.2",
+    "tag": "v1.1.2",
+    "date": "2026-12-23",
+    "size_bytes": 17078579,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.1.2/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.1.2"
+  },
+  {
     "version": "1.1.1",
     "tag": "v1.1.1",
     "date": "2026-12-20",

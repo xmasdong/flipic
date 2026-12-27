@@ -1,12 +1,12 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "download": "https://github.com/xmasdong/flipic/releases/latest/download/Flipic.dmg",
   "notes": {
-    "zh-Hans": "拼图工作台新增字体悬停预览、标尺与可拖拽参考线、跨页原位粘贴、页面多选复制删除、形状填充透明；⌘W 支持直接关窗常驻后台；常驻自动检查更新",
-    "zh-Hant": "拼貼工作台新增字體懸停預覽、尺規與可拖曳參考線、跨頁原位貼上、頁面多選複製刪除、形狀填色透明；⌘W 支援直接關窗常駐背景；常駐自動檢查更新",
-    "en": "Collage Studio adds live font hover preview, toggleable rulers & guides, in-place cross-page paste, multi-page select/copy/delete & shape fill opacity; ⌘W now closes window directly (configurable in Settings)",
-    "ja": "コラージュにフォントのホバープレビュー・定規とガイド・ページ間同位置ペースト・複数ページ選択/複製/削除・塗り透明度を追加。⌘W の動作設定と常駐自動更新チェックにも対応",
-    "ko": "콜라주에 글꼴 호버 미리보기, 눈금자/가이드, 페이지 간 제자리 붙여넣기, 다중 페이지 선택/복사/삭제, 채우기 투명도 추가 및 ⌘W 동작 설정 지원"
+    "zh-Hans": "拼图参考线默认多页共用、跨页照片盒已用标记与「只看未用」过滤、同比例切页保持缩放；工作台星级多选与「≤N★含星级」筛选、颜色标签多选筛选；全局新增按星级排序与看图器完整星级筛选",
+    "zh-Hant": "拼貼參考線預設多頁共用、跨頁照片盒已用標記與「只看未用」過濾、同比例切頁保持縮放；工作台星級多選與「≤N★含星級」篩選、顏色標籤多選篩選；全域新增按星級排序與看圖器完整星級篩選",
+    "en": "Shared multi-page guides in Collage Studio, cross-page used badges + Unused tray filter & preserved zoom on page switch; multi-select star chips, rated ≤N★ & color-tag filters in Workbench; global Sort by Star Rating & full viewer star filters",
+    "ja": "コラージュの全ページ共有ガイド・複数ページ横断の使用済みバッジ＆「未使用のみ」フィルタ・ページ切替時のズーム維持、ワークベンチの複数星／N★以下（評価済み）／カラータグ絞り込み、星評価順ソートを追加",
+    "ko": "콜라주 전체 페이지 공유 안내선·교차 페이지 사용됨 배지 및 '미사용만' 필터·페이지 전환 시 확대 유지, 작업대 다중 별점·N★ 이하(별점 포함)·색상 태그 필터, 별점순 정렬 추가"
   },
   "revoked": []
 }

@@ -2635,6 +2635,12 @@ final class ViewerViewController: NSViewController {
         }
         applySort()
         loadCaptureDatesIfNeeded()
+        if folder.sortKey == .rating {
+            loadMissingRatings { [weak self] in
+                guard let self, self.folder.sortKey == .rating else { return }
+                self.applySort()
+            }
+        }
         flash("\(L10n.t("menu.sort", "排序方式")): \(currentSortSummary())")
     }
 
@@ -4782,21 +4788,61 @@ final class ViewerViewController: NSViewController {
         if folder.filter == nil { flash(L10n.f("msg.markedOnlyOff", "显示全部 %d 张", folder.count), seconds: 1.5) }
     }
 
-    /// 「只看星级」菜单：tag 是最低星级，0 是全部；再选一次同一档回到全部
-    @objc func setRatingFilter(_ sender: NSMenuItem) { applyRatingFilter(sender.tag) }
+    /// 「只看星级」菜单：0=全部，1...5=≥N★，101...105=仅N★，202...204=≤N★（含星级），300=未评分；再选同一档回到全部
+    static func ratingFilter(forTag tag: Int) -> PhotoFilter? {
+        switch tag {
+        case 1...5: return .minRating(tag)
+        case 101...105: return .exactRating(tag - 100)
+        case 201...205: return .maxRated(tag - 200)
+        case 300: return .unrated
+        default: return nil
+        }
+    }
+
+    static func ratingFilterTag(for filter: PhotoFilter?) -> Int {
+        switch filter {
+        case nil: return 0
+        case .minRating(let n): return n
+        case .exactRating(let n): return 100 + n
+        case .maxRated(let n): return 200 + n
+        case .unrated: return 300
+        default: return -1
+        }
+    }
+
+    @objc func setRatingFilter(_ sender: NSMenuItem) {
+        applyRatingPhotoFilter(Self.ratingFilter(forTag: sender.tag))
+    }
 
     func applyRatingFilter(_ n: Int, done: (() -> Void)? = nil) {
+        applyRatingPhotoFilter(n > 0 ? .minRating(n) : nil, done: done)
+    }
+
+    func applyRatingPhotoFilter(_ target: PhotoFilter?, done: (() -> Void)? = nil) {
         guard cleanup == nil, folder.totalCount > 0 else { return }
         exitCompare()
-        if n == 0 || folder.filter == .minRating(n) {
+        guard let target, folder.filter != target else {
             if folder.filter != nil, folder.setFilter(nil) { filterDidChange() }
             done?()
             return
         }
         let finish = { [weak self] in
             guard let self else { return }
-            guard self.folder.setFilter(.minRating(n)) else {
-                self.flash(L10n.f("msg.noRatingMatch", "没有%@及以上的照片", Rating.stars(n).replacingOccurrences(of: "☆", with: "")), seconds: 2.5)
+            guard self.folder.setFilter(target) else {
+                let msg: String
+                switch target {
+                case .minRating(let n):
+                    msg = L10n.f("msg.noRatingMatch", "没有%@及以上的照片", String(repeating: "★", count: n))
+                case .exactRating(let n):
+                    msg = L10n.f("msg.noExactRatingMatch", "没有 %@ 的照片", String(repeating: "★", count: n))
+                case .maxRated(let n):
+                    msg = L10n.f("msg.noMaxRatedMatch", "没有%@及以下（含星级）的照片", String(repeating: "★", count: n))
+                case .unrated:
+                    msg = L10n.t("msg.noUnratedMatch", "没有未评分的照片")
+                default:
+                    msg = L10n.t("msg.noRatingMatchGeneric", "没有符合星级条件的照片")
+                }
+                self.flash(msg, seconds: 2.5)
                 done?()
                 return
             }
@@ -4923,6 +4969,18 @@ final class ViewerViewController: NSViewController {
             markedOnlyPillIcon.isHidden = true
             markedOnlyLabel.stringValue = L10n.f("ui.ratingPill", "只看%1$@及以上 · %2$d / %3$d",
                                                  String(repeating: "★", count: n), folder.matchingCount, folder.totalCount)
+        case .exactRating(let n):
+            markedOnlyPillIcon.isHidden = true
+            markedOnlyLabel.stringValue = L10n.f("ui.exactRatingPill", "只看 %1$@ · %2$d / %3$d",
+                                                 String(repeating: "★", count: n), folder.matchingCount, folder.totalCount)
+        case .maxRated(let n):
+            markedOnlyPillIcon.isHidden = true
+            markedOnlyLabel.stringValue = L10n.f("ui.maxRatedPill", "只看%1$@及以下（含星级） · %2$d / %3$d",
+                                                 String(repeating: "★", count: n), folder.matchingCount, folder.totalCount)
+        case .unrated:
+            markedOnlyPillIcon.isHidden = true
+            markedOnlyLabel.stringValue = L10n.f("ui.unratedPill", "只看未评分 · %1$d / %2$d",
+                                                 folder.matchingCount, folder.totalCount)
         case .dateRange(_, let from, let to):
             markedOnlyPillIcon.isHidden = false
             markedOnlyPillIcon.image = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)?
@@ -9788,8 +9846,7 @@ extension ViewerViewController: NSMenuItemValidation {
             menuItem.state = (compareView?.panes.count ?? 0) >= 3 ? .on : .off
             return folder.count >= 2
         } else if menuItem.action == #selector(setRatingFilter(_:)) {
-            let current: Int = { if case .minRating(let n) = folder.filter { return n }; return folder.filter == nil ? 0 : -1 }()
-            menuItem.state = menuItem.tag == current ? .on : .off
+            menuItem.state = menuItem.tag == Self.ratingFilterTag(for: folder.filter) ? .on : .off
             return folder.totalCount > 0
         } else if menuItem.action == #selector(showDateRange(_:)) {
             if case .dateRange = folder.filter { menuItem.state = .on } else { menuItem.state = .off }

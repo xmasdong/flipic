@@ -49,12 +49,19 @@ struct CollageProject: Equatable, Codable {
     var masters: [CollagePage]
     /// 正在编辑的那一页或模板页。它的 state 与窗口控制器里的 state 始终一致。
     var currentID: UUID
+    /// 项目级共享参考线（多页画册默认全项目共用，nil 表示当前无共享参考线）。
+    var sharedGuides: [CollageGuide]?
+    /// 是否所有页面共用参考线（nil 兼容旧草稿，默认 true）。
+    var shareGuidesAcrossPages: Bool?
+    var sharesGuides: Bool { shareGuidesAcrossPages ?? true }
 
     init(state: CollageDocumentState) {
         let page = CollagePage(state: state)
         pages = [page]
         masters = []
         currentID = page.id
+        sharedGuides = state.guides
+        shareGuidesAcrossPages = true
     }
 
     func pageIndex(_ id: UUID) -> Int? { pages.firstIndex { $0.id == id } }
@@ -117,6 +124,16 @@ struct CollageProject: Equatable, Codable {
             if let m = copy.pages[i].masterID, !masterIDs.contains(m) { copy.pages[i].masterID = nil }
         }
         if copy.entry(copy.currentID) == nil { copy.currentID = copy.pages[0].id }
+        if copy.sharesGuides {
+            if copy.sharedGuides == nil {
+                copy.sharedGuides = copy.entry(copy.currentID)?.state.guides
+                    ?? copy.pages.first(where: { !($0.state.guides?.isEmpty ?? true) })?.state.guides
+            }
+            if let shared = copy.sharedGuides {
+                for i in copy.pages.indices { copy.pages[i].state.guides = shared }
+                for i in copy.masters.indices { copy.masters[i].state.guides = shared }
+            }
+        }
         return copy
     }
 }

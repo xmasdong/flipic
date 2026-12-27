@@ -2471,6 +2471,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 item(filterMenu, L10n.f("menu.ratingAtLeast", "%@及以上", String(repeating: "★", count: n)),
                      #selector(ViewerViewController.setRatingFilter(_:))).tag = n
             }
+            filterMenu.addItem(.separator())
+            for n in [2, 3, 4] {
+                item(filterMenu, L10n.f("menu.ratingAtMostRated", "%@及以下（含星级）", String(repeating: "★", count: n)),
+                     #selector(ViewerViewController.setRatingFilter(_:))).tag = 200 + n
+            }
+            filterMenu.addItem(.separator())
+            for n in 1...5 {
+                item(filterMenu, L10n.f("menu.ratingExact", "仅 %@", String(repeating: "★", count: n)),
+                     #selector(ViewerViewController.setRatingFilter(_:))).tag = 100 + n
+            }
+            filterMenu.addItem(.separator())
+            item(filterMenu, L10n.t("rating.none", "未评分"), #selector(ViewerViewController.setRatingFilter(_:))).tag = 300
             filterItem.submenu = filterMenu
             m.addItem(filterItem)
             let tagFilterItem = NSMenuItem(title: L10n.t("menu.tagFilter", "只看颜色标签"), action: nil, keyEquivalent: "")

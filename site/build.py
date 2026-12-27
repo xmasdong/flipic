@@ -16,7 +16,7 @@ REPO = ROOT.parent
 DOCS = REPO / "docs"
 OUT = ROOT / "public"
 BASE = "https://flipic.app"
-UPDATED = "2026-12-25"
+UPDATED = "2026-12-27"
 # 水印功能 1.0.43 发布后改成 True；False 时站点里不出现任何水印文字和图片
 SHOW_WATERMARK = True
 # Windows 版候补名单：首页的留邮箱区块、首屏的「用 Windows？」链接、隐私政策里的说明。False 时三处都不生成（Worker 的 /api/waitlist 不受影响）
@@ -3572,7 +3572,7 @@ PRO = {
             "h": "工作台：5 种视图 + 一屏照片信息栏",
             "body": [
                 "另开一个窗口管一场一场的拍摄（菜单「窗口 › 工作台」，快捷键 <kbd>⌥⌘B</kbd>）。左侧每个拍摄文件夹是一个项目，可置顶、分组、标颜色、改状态（待挑 / 挑片中 / 已交付），按 <kbd>⌃⌘S</kbd> 随时折叠腾出整块屏幕。",
-                "提供宫格、宫格 + 大图、胶片条（<kbd>T</kbd> 切换，底部缩略图栏支持滚轮和触控板自由横滑浏览）、单张和 2–9 图多图对比 5 种视图。顶部一排实时统计 1★–5★ 数量角标，一键精确筛星，右上角 <kbd>⇅</kbd> 随时改排序，点 <kbd>ⓘ</kbd> 或按 <kbd>I</kbd> 在最右侧贴边展开完整照片信息卡片（直方图、全参数、IPTC 翻译与地图一屏看完，窄屏自动切浮层）。支持全视图 <kbd>⌘A</kbd> 全选与批量导出为（<kbd>⌘S</kbd>）、调整尺寸、加水印与导出预设。",
+                "提供宫格、宫格 + 大图、胶片条（<kbd>T</kbd> 切换，底部或左右侧边自由停靠）、单张和 2–9 图多图对比 5 种视图。顶部一排实时统计 1★–5★ 数量角标，支持单击多选叠加（如同时选 1★+2★ 导出）、按「≤N★（含星级）」筛选，以及彩色圆点颜色标签多选筛选；右上角 <kbd>⇅</kbd> 支持按文件名、拍摄时间、星级等排序，点 <kbd>ⓘ</kbd> 或按 <kbd>I</kbd> 在最右侧贴边展开完整照片信息卡片（直方图、全参数、IPTC 翻译与地图一屏看完，窄屏自动切浮层）。支持全视图 <kbd>⌘A</kbd> 全选与批量导出为（<kbd>⌘S</kbd>）、调整尺寸、加水印与导出预设。",
                 "还能按已标记、闭眼、模糊、连拍一键筛选：点「闭眼」，闭着眼的照片就单独列出来并框出人脸。",
             ],
             "img": "pro-closed-eyes.webp",
@@ -4009,6 +4009,13 @@ def render_changelog(lang):
     desc = ("查看 Flipic Lens 更新记录，了解拼图工作台、专业 EXIF、打印等新功能，下载 Mac 最新版或历史版本安装包。" if is_zh
             else "Read about Collage Studio, Pro EXIF, printing and other changes to Flipic Lens. Download current and previous Mac versions.")
     entries_zh = [
+        ("1.2.2", "2026-12-27", [
+            "拼图工作台多页排版连贯性升级：参考线默认「所有页面共用」（任意页拖拉、移动、删除或撤销，整本画册所有页面同步生效与磁吸对齐；右侧「标尺与辅助线」面板可随时切回「仅当前页」）。",
+            "拼图照片盒支持跨页「已使用」标记与一键「只看未用」：已放入任意页面的照片在切换页面后仍会清晰标出已使用，开启「只看未用」即可快速过滤，避免多页画册重复放图；同尺寸页面之间切换时自动保持当前画布缩放倍率与视野位置。",
+            "Pro 工作台星级与颜色标签筛选增强：顶部 1★–5★ 计数胶囊支持单击多选叠加（如同时选中 1★ + 2★ 一键导出）；星级下拉菜单新增「★★ / ★★★ / ★★★★ 及以下（含星级）」（排除未评分并显示实时张数），并与胶囊高亮同步联动。",
+            "Pro 工作台筛选栏新增彩色圆点颜色标签多选筛选（仅当前项目存在颜色标签时自动出现，平时零占位），可与星级、标记、文件类型自由叠加。",
+            "全局新增「按星级排序」（高星在前，看图器与工作台通用）；单图看图器「只看星级」菜单同步补齐「≤ N★（含星级）」「仅 ★N」与「未评分」。",
+        ]),
         ("1.2.1", "2026-12-25", [
             "拼图工作台文字与形状体验升级：字号/字间距/行距/段落间距/描边等数值支持按住左右拖拽调参，字号与行距提供快捷下拉档位；鼠标划过字体列表时左侧画布文字即时预览，不污染撤销栈；矩形等形状支持独立调节填充透明度与一键设为透明填充。",
             "拼图工作台多页操作与跨页粘贴增强：左侧页面栏支持 ⌘/Ctrl 多选与 Shift 连选、按 Delete 直接删除、⌘C/Ctrl+C 与 ⌘V/Ctrl+V 直接复制粘贴页面；跨页复制文本/照片/形状到另一页时，首次粘贴 100% 保持原位置零错位。",
@@ -4276,6 +4283,13 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.2.2", "2026-12-27", [
+            "Collage Studio multi-page workflow upgrades: reference guides are now shared across all pages by default (drag, move, delete or undo on any page and every page stays aligned; toggle “Share guides across all pages” in the Rulers & Guides inspector to isolate per page).",
+            "Cross-page used-photo tracking & Unused filter in Collage Studio: the Photo Box now marks photos placed on any page in the project so multi-page albums never duplicate shots by mistake, with a new “Unused” filter toggle; switching between same-size pages preserves your current canvas zoom and pan.",
+            "Workbench multi-select star & rated ≤N★ filters: click any combination of ★1–★5 count chips to filter multiple ratings together (e.g. 1★ + 2★ for client export); the rating dropdown adds “★★ / ★★★ / ★★★★ & below (rated)” (excluding unrated photos, with live counts) synced to the chips.",
+            "Workbench color-tag multi-filter: compact colored dot count chips appear automatically whenever a folder uses Finder/XMP color labels, supporting multi-select and combining freely with stars, picks and file types.",
+            "Global “Sort by Star Rating” in both Viewer and Workbench (highest stars first), plus full Viewer “Filter by Rating” parity with “≤ N★ (rated)”, “Only ★N”, and “Unrated”.",
+        ]),
         ("1.2.1", "2026-12-25", [
             "Collage Studio typography & shape upgrades: scrub-drag numeric fields for font size, tracking, line height, spacing and stroke, with quick preset menus; hovering over fonts live-previews directly on the canvas without polluting Undo; shapes now support independent fill opacity and one-click transparent fill.",
             "Collage Studio multi-page workflow & in-place cross-page paste: Cmd/Ctrl and Shift multi-select pages in the page strip, delete directly with Delete, and copy/paste pages with Cmd/Ctrl+C/V. Copying text, photos or shapes from one page and pasting onto another lands at the exact original position with zero drift.",
