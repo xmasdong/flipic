@@ -8,6 +8,7 @@ from pathlib import Path
 from release_history import COPY as HISTORY_COPY, add_translated_notes, load_releases, render_history
 from features_page import home_features_cta, load_all_feature_locales, render_features_page
 from pro_studio import render_pro_studio_blocks
+from honest_discount import load_honest_discount_guides
 from locales.compare_guides import load_compare_guides
 from locales.studio import EXPORT_PNG, PNG_SCOPES, STUDIO
 
@@ -157,6 +158,7 @@ MULTI_LOCALE_EN_PATHS = {
     "/en/guides/canva-vs-local-collage-maker-mac/",
     "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
     "/en/guides/honeyview-bandiview-alternative-mac/",
+    "/en/guides/flipic-lens-crack-free-download/",
 }
 GLOBE_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -203,6 +205,7 @@ PAIRS = {
     "/guides/canva-meitu-collage-mac-alternative/": "/en/guides/canva-vs-local-collage-maker-mac/",
     "/guides/ps-indesign-wedding-album-collage-mac/": "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
     "/guides/honeyview-mac-alternative/": "/en/guides/honeyview-bandiview-alternative-mac/",
+    "/guides/flipic-lens-crack-free-download/": "/en/guides/flipic-lens-crack-free-download/",
     "/guides/": "/en/guides/",
     "/changelog/": "/en/changelog/",
 }
@@ -541,7 +544,7 @@ def legal_links(lang):
 
 def footer(lang):
     t = T[lang]
-    links = [(g["path"], g["short"]) for g in GUIDES[lang]]
+    links = [(g["path"], g["short"]) for g in GUIDES[lang] if not g.get("unlisted")]
     nav = "".join(f'<a href="{p}">{esc(n)}</a>' for p, n in links)
     pre = t.get("legal_prefix", "" if lang == "zh" else "/en")
     changelog_path = t.get("changelog_path", f"{pre}/changelog/")
@@ -3413,8 +3416,9 @@ def render_home(lang):
     pro = HOME_PRO[lang]
     out += f'<section class="wrap pro-note"><h2>{pro[0]}</h2><p>{pro[1]}</p><p><a href="{pro[2]}">{pro[3]}</a></p></section>\n'
     guides_hub_path = t.get("guides_hub_path", "/guides/" if lang == "zh" else "/en/guides/")
-    all_guides_link = t.get("all_guides_link", f"查看全部 {len(GUIDES[lang])} 篇指南 →" if lang == "zh" else f"Browse all {len(GUIDES[lang])} guides →")
-    items = "".join(f'<li><a href="{g["path"]}"><b>{esc(g["title"])}</b><span>{esc(g["summary"])}</span></a></li>' for g in GUIDES[lang])
+    listed_guides = [g for g in GUIDES[lang] if not g.get("unlisted")]
+    all_guides_link = t.get("all_guides_link", f"查看全部 {len(listed_guides)} 篇指南 →" if lang == "zh" else f"Browse all {len(listed_guides)} guides →")
+    items = "".join(f'<li><a href="{g["path"]}"><b>{esc(g["title"])}</b><span>{esc(g["summary"])}</span></a></li>' for g in listed_guides)
     out += f'<section class="wrap guides" id="guides"><h2>{h["guides_title"]}</h2><ol>{items}</ol><p style="margin-top:1.25rem"><a href="{guides_hub_path}">{esc(all_guides_link)}</a></p></section>\n'
     faqs = "".join(f"<details><summary>{esc(q)}</summary><p>{a}</p></details>" for q, a in h["faq"] + (h["wm_faq"] if SHOW_WATERMARK else []))
     out += f'<section class="wrap faq" id="faq"><h2>{t["faq"]}</h2>{faqs}</section>\n'
@@ -3451,7 +3455,7 @@ def render_guide(lang, g):
         suffix = " | Flipic Lens"
     page_title = g["title"] + suffix
     out = head(lang, g["path"], page_title, g["desc"], schema, og_type="article") + header(lang, g["path"])
-    related = "".join(f'<a href="{o["path"]}">{esc(o["title"])}</a>' for o in GUIDES[lang] if o is not g)
+    related = "".join(f'<a href="{o["path"]}">{esc(o["title"])}</a>' for o in GUIDES[lang] if o is not g and not o.get("unlisted"))
     faq_html = ""
     if g["faq"]:
         faq_items = "".join(f"<details><summary>{esc(q)}</summary><p>{a}</p></details>" for q, a in g["faq"])
@@ -3503,6 +3507,8 @@ def render_guides_hub(lang):
     path = t.get("guides_hub_path", "/guides/" if lang == "zh" else "/en/guides/")
     by_slug = {}
     for g in GUIDES[lang]:
+        if g.get("unlisted"):
+            continue
         slug = g["path"].strip("/").split("/")[-1]
         by_slug[slug] = g
     used = set()
@@ -3522,7 +3528,7 @@ def render_guides_hub(lang):
         if lis:
             sections.append(f'<section class="wrap guides" style="padding-block:2.25rem"><h2>{esc(cat_title)}</h2><ol>{"".join(lis)}</ol></section>')
     # Append any remaining guides not explicitly listed in categories
-    rem = [g for g in GUIDES[lang] if g["path"] not in used]
+    rem = [g for g in GUIDES[lang] if not g.get("unlisted") and g["path"] not in used]
     if rem:
         lis = "".join(f'<li><a href="{g["path"]}"><b>{esc(g["title"])}</b><span>{esc(g["summary"])}</span></a></li>' for g in rem)
         for g in rem:
@@ -4625,8 +4631,9 @@ def main():
     shutil.copy(ROOT / "src/site.css", OUT / "site.css")
     shutil.copy(ROOT / "src/site.js", OUT / "site.js")
 
-    # 加载新增对比指南（全 14 语种）及小语种内容包（ja / zh-hant / ko / de / fr / es）
+    # 加载新增对比指南（全 14 语种）、破解/诚意优惠着陆页（8 主力语种，不在导航/首页露出）及小语种内容包
     compare_guides_map = load_compare_guides(SHOTS)
+    honest_discount_map = load_honest_discount_guides(UPDATED)
     from locales import load_extra_locales
     extra_packs = load_extra_locales(SIZE, UPDATED, SHOTS, STORE_NAME)
     for pack in extra_packs:
@@ -4638,6 +4645,8 @@ def main():
         VOICES[code] = pack["VOICES"]
         PRO[code] = pack["PRO"]
         GUIDES[code] = list(pack["GUIDES"]) + list(compare_guides_map.get(code, []))
+        if code in honest_discount_map:
+            GUIDES[code].append(honest_discount_map[code])
         if pack.get("GUIDES_HUB"):
             GUIDES_HUB[code] = pack["GUIDES_HUB"]
         if pack.get("CHANGELOG"):
@@ -4645,6 +4654,8 @@ def main():
 
     for lang in ("zh", "en"):
         GUIDES[lang] = list(GUIDES[lang]) + list(compare_guides_map.get(lang, []))
+        if lang in honest_discount_map:
+            GUIDES[lang].append(honest_discount_map[lang])
     for lang, guides in GUIDES.items():
         for article in guides:
             if article["path"] == ALT_MAP[COLLAGE_GUIDES][lang]:
@@ -4809,7 +4820,7 @@ def main():
         "免费开源 Mac 看图与挑片软件的使用指南、EXIF、拼图、批量打印与软件对比。",
         "zh-CN",
         f"{BASE}/rss.xml",
-        GUIDES["zh"],
+        [g for g in GUIDES["zh"] if not g.get("unlisted")],
     )
     write_rss(
         OUT / "en" / "rss.xml",
@@ -4818,7 +4829,7 @@ def main():
         "Hands-on guides and honest comparisons for Flipic Lens: Mac photo viewer, EXIF, collages, batch print and RAW culling.",
         "en",
         f"{BASE}/en/rss.xml",
-        GUIDES["en"],
+        [g for g in GUIDES["en"] if not g.get("unlisted")],
     )
 
     WM_LLMS = ("- Export watermark (free): text or picture, tiled or single position, adjustable size, opacity, color and angle, plus {index} sequence number; used in Export, Batch Convert and export presets; originals are never changed; videos and animated images are skipped.\n" if SHOW_WATERMARK else "")
