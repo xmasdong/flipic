@@ -962,12 +962,12 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         # 12. irfanview-for-mac
         {
             "path": "/ko/guides/irfanview-for-mac/",
-            "short": "맥용 IrfanView · 꿀뷰 대안",
-            "title": "맥(Mac)용 IrfanView · 꿀뷰(Honeyview) 무료 대안 추천",
-            "title_suffix": True,
+            "short": "맥 꿀뷰 · IrfanView 대안",
+            "title": "맥 꿀뷰(Honeyview) · IrfanView 무료 대안 3종",
+            "title_suffix": False,
             "desc": (
-                "IrfanView와 반디소프트 꿀뷰(Honeyview)는 Windows 전용입니다. "
-                "윈도우 사진 뷰어·꿀뷰의 방향키 넘기기와 마우스 휠 확대가 그리운 맥 사용자를 위한 네이티브 무료 대안 3종(Flipic Lens, XnView MP, qView)을 비교했습니다."
+                "꿀뷰(Honeyview)와 IrfanView는 Windows 전용입니다. "
+                "방향키 넘기기와 휠 확대를 지원하는 맥 무료 대안 3종(Flipic Lens, XnView MP, qView) 비교."
             ),
             "summary": "맥용 공식 버전은 없습니다 — 꿀뷰·윈도우 사진 뷰어 조작감별 네이티브 대안 선택법",
             "published": "2026-12-13",

@@ -259,12 +259,12 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         # 2. /ja/guides/cull-before-lightroom/
         {
             "path": "/ja/guides/cull-before-lightroom/",
-            "short": "Lightroom 取り込み前の写真セレクト",
-            "title": "Lightroom 取り込み前に写真をセレクトすべき理由：カタログ肥大化を防ぐ手順",
-            "title_suffix": True,
+            "short": "Lightroom カタログ肥大化を防ぐ",
+            "title": "Lightroom カタログ肥大化を防ぐ方法｜取り込み前セレクト手順",
+            "title_suffix": False,
             "desc": (
-                "Lightroom Classic をお使いなら、先に Flipic Lens で一次セレクトすると不要カットのカタログ登録を回避可能。"
-                "標準 XMP の星評価をそのまま引き継ぎ、採用写真だけを取り込めます。"
+                "Lightroom Classic のカタログ肥大化は全カット取り込みが原因。"
+                "先に無料の Flipic Lens で不要写真を間引き、XMP 星評価ごと採用写真だけを取り込む手順を解説。"
             ),
             "summary": "不要カットの取り込みを省き、先に星評価を付けて採用分だけ Lightroom へ渡す手順",
             "published": "2026-11-08",
@@ -1675,12 +1675,12 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         # 24. /ja/guides/fix-wrong-image-extension-mac/
         {
             "path": "/ja/guides/fix-wrong-image-extension-mac/",
-            "short": "偽 JPG（中身 PNG/WebP）修復",
-            "title": "Mac で拡張子違いの JPG（中身 PNG/WebP）修復",
+            "short": "偽 JPG（不明な JPEG マーカー）修復",
+            "title": "「不明または無効な JPEG マーカー」Mac 修復方法",
             "title_suffix": False,
             "desc": (
-                "WebやAI画像の「中身はPNG/WebPなのに.jpg」でFinderサムネイルが出ない問題を無料一括検出。"
-                "劣化なしで正しい拡張子や真のJPEGへ修復します。"
+                "Mac の Photoshop やプレビューで「不明または無効な JPEG マーカーが見つかりました」と開けない原因（中身が WebP/PNG）と、"
+                "無料アプリで一括修復する手順。"
             ),
             "summary": "中身が PNG/WebP の偽 .jpg を検出し、画質劣化なしで拡張子修正・真 JPEG 変換",
             "published": UPDATED,

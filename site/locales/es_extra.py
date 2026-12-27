@@ -155,11 +155,11 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
             {
                 "path": "/es/guides/mac-preview-next-image/",
                 "short": "Pasar a la siguiente foto en Vista Previa",
-                "title": "Cómo pasar a la siguiente foto en Vista Previa de Mac (3 soluciones y teclas de flecha)",
-                "title_suffix": True,
+                "title": "Cómo pasar a la siguiente foto en Mac (Vista Previa y flechas)",
+                "title_suffix": False,
                 "desc": (
-                    "¿No puedes pasar a la siguiente foto en Vista Previa de macOS? Usa ⌘A + ⌘↓, "
-                    "Vista Rápida (Espacio) o Flipic Lens gratis para navegar con las teclas de flecha."
+                    "¿Las teclas de flecha no avanzan en Vista Previa de Mac? Usa ⌘A + ⌘↓, "
+                    "Vista Rápida (Espacio) o Flipic Lens gratis para recorrer toda la carpeta con un clic."
                 ),
                 "summary": "Por qué Vista Previa se detiene tras una foto y 3 formas de pasar a la siguiente en Mac y MacBook",
                 "published": "2026-11-01",

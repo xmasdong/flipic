@@ -1131,7 +1131,8 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
                 "<h2>2 本を併用するワークフロー</h2>\n"
                 "<p>白飛びギリギリの逆光カットなどで「RAW 現像時に何段戻せるか」をセンサー基準で確認したい案件だけ FastRawViewer で開き、"
                 "通常のセレクト・ピント比較・星評価・カラーラベル付け・カメラ形式別の書き出しは Flipic Lens でさばく使い分けがスムーズです。"
-                'マルチカメラの詳しい運用は <a href="/ja/guides/multi-camera-raw-jpg-culling-export-mac/">マルチカメラ RAW+JPG セレクト＆形式別書き出し比較</a> を参照してください。</p>\n'
+                'マルチカメラの詳しい運用は <a href="/ja/guides/multi-camera-raw-jpg-culling-export-mac/">マルチカメラ RAW+JPG セレクト＆形式別書き出し比較</a> を、'
+                'Lightroom への取り込み前に不要カットを省く手順は <a href="/ja/guides/cull-before-lightroom/">Lightroom カタログ肥大化を防ぐ取り込み前セレクト手順</a> を参照してください。</p>\n'
                 '<p>他ツールも含めた全体像は <a href="/ja/compare/">Mac 写真ビューア・セレクトソフト比較一覧</a> をご覧ください。</p>'
             ),
             "howto": None,

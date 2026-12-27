@@ -1046,11 +1046,16 @@ guide("zh", "/guides/cull-event-photos/", "Mac 上怎么挑活动照片",
 <p>打完星在 Lightroom 里怎么读，见 <a href="/guides/star-rating-lightroom/">Mac 照片打星，Lightroom 能认吗</a>；连拍、闭眼和拍糊的照片怎么先分组，见 <a href="/guides/burst-closed-eyes-cleanup/">连拍、闭眼、拍糊的照片，Mac 上先挑再删</a>。</p>""",
       howto=["用 Flipic Lens 打开整个文件夹，按 ⇧⌘K 进入清理模式", "确认要删的连拍、闭眼、模糊照片，移到废纸篓", "翻看剩下的照片，按 1–5 打星", "按 ⌘E 把选中的照片交给 Lightroom 或 Photoshop"], updated="2026-11-07")
 
-guide("en", "/en/guides/mac-preview-next-image/", "Next Photo in Mac Preview? Arrow Keys Fix (Free App Inside)",
+guide("en", "/en/guides/mac-preview-next-image/", "How to Go to Next Photo in Mac Preview (3 Ways + Arrow Keys)",
       "Next photo in Mac Preview",
-      "Arrow keys stuck in Mac Preview? Press ⌘A then ⌘↓, use Quick Look (Space), or double-click one photo in Flipic Lens (free) to browse the whole folder.",
+      "Arrow keys not moving to the next photo in Mac Preview? Use ⌘A + ⌘O, Spacebar Quick Look, or a free Mac viewer that browses whole folders on double-click.",
       "Use Preview’s thumbnail sidebar, Quick Look or the arrow keys in a folder viewer",
       f"""<p><strong>In Preview, choose View › Thumbnails, click a thumbnail and press <kbd>↓</kbd> for the next photo or <kbd>↑</kbd> for the previous one.</strong> If the sidebar shows just one image, Preview has only that file open. It won’t automatically load the next file in your Finder folder.</p>
+<table><thead><tr><th>Method</th><th>How to open</th><th>Next / previous key</th><th>Reads whole folder from 1 double-click?</th></tr></thead><tbody>
+<tr><td>Mac Preview (default)</td><td>Select files in Finder (<kbd>⌘A</kbd>), then <kbd>⌘O</kbd></td><td><kbd>↓</kbd> / <kbd>↑</kbd> in sidebar (or <kbd>fn</kbd>+<kbd>↓</kbd>)</td><td>No — only selected files</td></tr>
+<tr><td>Finder Quick Look</td><td>Select files in Finder, press <kbd>Space</kbd></td><td><kbd>←</kbd> / <kbd>→</kbd> (or <kbd>↑</kbd> / <kbd>↓</kbd> in list view)</td><td>No — follows Finder selection</td></tr>
+<tr><td><a href="/en/">Flipic Lens</a> (free)</td><td>Double-click any one photo</td><td><kbd>→</kbd> / <kbd>←</kbd> or two-finger swipe</td><td>Yes — entire folder automatically</td></tr>
+</tbody></table>
 <h2>How to open several photos in one Preview window</h2>
 <ol><li>In Finder, select the pictures you want. In a folder containing only photos, <kbd>⌘A</kbd> selects all of them.</li>
 <li>Control-click the selection and choose <strong>Open With › Preview</strong>. This also works when another app is your default viewer.</li>
@@ -1070,7 +1075,7 @@ guide("en", "/en/guides/mac-preview-next-image/", "Next Photo in Mac Preview? Ar
            "The large image has focus. Choose View › Thumbnails and click a thumbnail. Use the up and down keys there to move between the photos open in that window."),
           ("Can I go to the next photo on a Mac without selecting all the files?",
            "Yes. Open one photo with Flipic Lens and press the right arrow. In Preview, select just the photos you want in Finder and open them together."),
-      ], title_suffix=False, updated="2026-12-20", published="2026-11-01")
+      ], title_suffix=False, updated="2026-12-27", published="2026-11-01")
 
 guide("en", "/en/guides/batch-convert-heic-to-jpg-mac/", "How to batch convert HEIC to JPG on Mac",
       "Batch convert HEIC to JPG",
@@ -1090,12 +1095,20 @@ guide("en", "/en/guides/batch-convert-heic-to-jpg-mac/", "How to batch convert H
 <figure>{shot('convert.webp', 'Flipic Lens batch convert dialog with JPEG, PNG and HEIC')}<figcaption>Converted files go into a subfolder; originals stay untouched.</figcaption></figure>""",
       howto=["Open the folder in Flipic Lens", "Choose Tools › Batch Convert (⇧⌘C)", "Pick JPEG, set the quality and start the conversion"])
 
-guide("en", "/en/guides/irfanview-for-mac/", "IrfanView for Mac (2026): 3 Best Free Native Alternatives",
+guide("en", "/en/guides/irfanview-for-mac/", "IrfanView for Mac: 3 Free Native macOS Alternatives (2026)",
       "IrfanView alternatives for Mac",
-      "No official IrfanView DMG exists for macOS. Compare Flipic Lens (arrow keys, EXIF, batch convert), qView & XnView MP—all free native Mac apps.",
+      "No official IrfanView DMG exists for macOS. Compare Flipic Lens (arrow keys, EXIF, batch convert), XnView MP & qView—3 free native Mac photo viewers.",
       "Choose a native viewer by how you browse, resize or convert photos",
       f"""<p><strong>There is no native IrfanView for Mac.</strong> The <a href="https://www.irfanview.com/faq.htm">IrfanView FAQ</a> describes running the Windows app with a compatibility layer. If a Windows-only plug-in is essential, check it there first.</p>
 <h2>Which Mac app fits your IrfanView workflow?</h2>
+<table><thead><tr><th>IrfanView habit</th><th><a href="/en/">Flipic Lens</a> (Free / MIT)</th><th>XnView MP (Free personal)</th><th>qView (Free / GPL)</th></tr></thead><tbody>
+<tr><td>Double-click 1 photo + <kbd>←</kbd> <kbd>→</kbd> folder</td><td>Yes (native Swift, instant)</td><td>Yes (via browser tab)</td><td>Yes (minimalist)</td></tr>
+<tr><td>Wheel zoom &amp; 100% check</td><td>Wheel + hold <kbd>0</kbd> at pointer</td><td>Wheel zoom</td><td>Wheel zoom</td></tr>
+<tr><td>EXIF / image info (<kbd>I</kbd>)</td><td>Full EXIF, GPS map &amp; camera AF</td><td>Full EXIF / IPTC</td><td>Basic info</td></tr>
+<tr><td>Batch convert / resize / rename</td><td>Built-in (<kbd>⇧⌘C</kbd>, EXIF rename)</td><td>Extensive batch processor</td><td>No</td></tr>
+<tr><td>Slideshow &amp; multi-photo print</td><td>Built-in + contact sheets</td><td>Built-in</td><td>Slideshow only</td></tr>
+<tr><td>Apple Silicon &amp; Intel native</td><td>Universal (macOS 12+)</td><td>Universal</td><td>Universal</td></tr>
+</tbody></table>
 <ul><li><a href="/en/">Flipic Lens</a> opens a whole folder from one photo, zooms at the pointer and can batch convert images. The viewer and batch converter are free on macOS 12 or later, on Intel and Apple silicon.</li>
 <li><a href="https://interversehq.com/qview/">qView</a> is a minimal choice for viewing individual photos in an uncluttered window.</li>
 <li><a href="https://www.xnview.com/en/xnviewmp/">XnView MP</a> combines a thumbnail browser, file organization and batch processing across Mac and Windows.</li></ul>
@@ -1106,7 +1119,7 @@ guide("en", "/en/guides/irfanview-for-mac/", "IrfanView for Mac (2026): 3 Best F
 <p>Select several pictures, press <kbd>⇧⌘C</kbd> for <strong>Batch Convert Format</strong> and choose the format and output size. Start with a new destination folder so you can compare the output with the originals. See <a href="/en/guides/batch-convert-heic-to-jpg-mac/">batch conversion from HEIC to JPG</a>.</p>
 <p>For the default viewer and zoom controls, follow the <a href="/en/guides/mac-photo-viewer-like-windows/">Windows Photos workflow on Mac</a>. For other choices, see <a href="/en/guides/open-source-image-viewers-mac/">open-source Mac image viewers</a>.</p>""",
       faq=[("Can I download an IrfanView DMG for macOS?", "IrfanView distributes a Windows program. Flipic Lens, qView and XnView MP have native Mac downloads.")],
-      title_suffix=False, updated="2026-12-20", published="2026-12-18")
+      title_suffix=False, updated="2026-12-27", published="2026-12-18")
 
 guide("en", "/en/guides/mac-photo-viewer-like-windows/", "Mac Photo Viewer Like Windows (Free, Arrow Keys & Wheel Zoom)",
       "Mac photo viewer like Windows",
@@ -1124,7 +1137,7 @@ guide("en", "/en/guides/mac-photo-viewer-like-windows/", "Mac Photo Viewer Like 
 <p>Flipic Lens is a free, open-source Mac photo viewer that reads the folder directly. Double-click any photo, press <kbd>→</kbd> for the next one and <kbd>←</kbd> for the previous one; the strip along the bottom is the rest of the folder. The wheel zooms around the pointer, a pinch zooms on the trackpad, and holding <kbd>0</kbd> shows 100% at the pointer, with the fit view back when you let go. <kbd>⌘⌫</kbd> moves the current photo to the Trash and <kbd>⌘Z</kbd> puts back the last one. Ratings 1 to 5 and <kbd>P</kbd> marks are there when you want them, and the stars are standard XMP that Lightroom reads.</p>
 <h2>Set it as the default photo viewer</h2>
 <p>In Finder, select a photo, press <kbd>⌘I</kbd> and choose Flipic Lens under <strong>Open with</strong>. Click <strong>Change All</strong> to set the default for files of this type. Repeat for any other formats you use.</p>
-<p>If you also need image conversion, see <a href="/en/guides/irfanview-for-mac/">IrfanView alternatives for Mac</a>.</p>""",
+<p>If you also need image conversion, see <a href="/en/guides/irfanview-for-mac/">IrfanView alternatives for Mac</a>. Prefer a waterfall grid with video browsing? Compare <a href="/en/guides/flowvision-alternative/">FlowVision for macOS vs Flipic Lens</a>.</p>""",
       howto=["Double-click any photo in Finder to open it in Flipic Lens", "Press the right arrow key for the next photo and the left arrow for the previous one", "Scroll or pinch to zoom; hold 0 for 100% at the pointer", "Press ⌘⌫ to move a reject to the Trash"],
       faq=[
           ("Is there a free Mac photo viewer like Windows Photos?",
@@ -1196,7 +1209,7 @@ guide("zh", "/guides/mac-image-viewer-recommend/", "Mac 看图软件推荐，按
            "FlowVision 主打瀑布流/网格一次浏览整个文件夹和视频；Flipic Lens 主打双击单张方向键极速翻页、按住 0 查 100% 焦点、XMP 打星和外接硬盘 SSD 缓存。两者都免费开源，详细对比见 FlowVision 和 Flipic Lens 对比页。"),
           ("怎么把第三方看图软件设为 Mac 默认打开方式？",
            "在访达选中一张图片按 ⌘I，在「打开方式」里选定软件后点「全部更改」。不同文件格式可分别设置。"),
-      ], title_suffix=False, updated="2026-12-20", published="2026-11-01")
+      ], title_suffix=False, updated="2026-12-27", published="2026-11-01")
 
 guide("en", "/en/guides/open-source-image-viewers-mac/", "Open-source Mac image viewers (2026)",
       "Open-source image viewers for Mac",
@@ -1218,14 +1231,14 @@ guide("en", "/en/guides/open-source-image-viewers-mac/", "Open-source Mac image 
 <h2>If open source isn't a requirement</h2>
 <p>XnView MP is free for private and educational use and handles 500+ formats, with strong batch and metadata tools. FastRawViewer ($23.99 for two computers) renders RAW data itself with histograms and focus peaking, which makes it the specialist for culling RAW files. Lyn ($29.99) is a polished paid browser with HDR and RAW support.</p>
 <h2>How to choose</h2>
-<ul><li>You just want to double-click a photo and arrow through the folder: <a href="/en/">Flipic Lens</a>, qView or PicView. Flipic Lens is the closest to IrfanView or Honeyview in feel.</li><li>You mostly cull RAW and need focus and histograms: FastRawViewer.</li><li>You want one big tool that also organizes and converts: XnView MP.</li><li>You like grids: <a href="/en/guides/flowvision-alternative/">FlowVision</a>.</li></ul>
+<ul><li>You just want to double-click a photo and arrow through the folder: <a href="/en/">Flipic Lens</a>, qView or PicView. Flipic Lens is the closest to <a href="/en/guides/irfanview-for-mac/">IrfanView for Mac</a> or <a href="/en/guides/honeyview-bandiview-alternative-mac/">Honeyview</a> in feel.</li><li>You mostly cull RAW and need focus and histograms: FastRawViewer.</li><li>You want one big tool that also organizes and converts: XnView MP.</li><li>You like grids: <a href="/en/guides/flowvision-alternative/">FlowVision for macOS</a>.</li></ul>
 <p>Disclosure: Flipic Lens is made by the people behind this site. Viewing, ratings, marks, filtering and export are free and MIT-licensed; an optional paid Pro adds batch tools that most people won't need.</p>
 <figure>{shot('filmstrip.webp', 'Flipic Lens thumbnail strip and arrow-key paging')}<figcaption>Flipic Lens: double-click a photo, then arrow through the folder.</figcaption></figure>
 <p>If you are deciding between Photo Mechanic and a lighter viewer, see <a href="/en/guides/photo-mechanic-alternative-mac/">Photo Mechanic alternative for Mac</a>; for the RAW workflow itself, see <a href="/en/guides/view-raw-files-mac/">how to quickly view RAW files on a Mac</a>. The full field is in <a href="/en/compare/">Mac photo viewers and culling tools compared</a>.</p>""", updated="2026-11-29", published="2026-11-01")
 
-guide("en", "/en/guides/flowvision-alternative/", "FlowVision for macOS vs Flipic Lens for RAW Culling",
+guide("en", "/en/guides/flowvision-alternative/", "FlowVision for macOS: Official Download, Review & Alternative",
       "FlowVision macOS vs Flipic Lens",
-      "Find the official FlowVision download for macOS, compare waterfall browsing with a keyboard-driven filmstrip, and see how to rate and export RAW+JPG pairs.",
+      "Get the official FlowVision macOS download and compare its waterfall grid with Flipic Lens—arrow-key browsing, RAW+JPG culling, XMP stars & SSD cache.",
       "Two free, open-source macOS photo viewers compared head-to-head",
       f"""<p>Looking for the Mac download? Get <a href="https://flowvision.app/en/">FlowVision from its official site</a> or <a href="https://github.com/netdcy/FlowVision/releases">GitHub releases</a>. Its waterfall layout is useful for scanning mixed folders of images and video. To step through a shoot, check focus and select RAW files by rating, try the free Flipic Lens viewer below.</p>
 <p><a href="/guides/flowvision-mac/" lang="zh-CN" hreflang="zh-CN">中文版 · FlowVision 和 Flipic Lens 怎么选</a></p>
@@ -1265,7 +1278,7 @@ guide("en", "/en/guides/flowvision-alternative/", "FlowVision for macOS vs Flipi
            "Flipic Lens is the closest open-source macOS alternative if you prefer single-photo arrow-key culling over a waterfall grid: double-click any photo, page with ← →, hold 0 for 100% zoom, and rate 1–5 in standard XMP."),
           ("Can I use FlowVision and Flipic Lens on the same photo folders?",
            "Yes. Neither app imports your photos into a proprietary database; both read your existing Finder folders directly."),
-      ], title_suffix=False, updated="2026-12-20", published="2026-11-07")
+      ], title_suffix=False, updated="2026-12-27", published="2026-11-07")
 
 guide("zh", "/guides/flowvision-mac/", "FlowVision macOS 和 Flipic Lens 怎么选？两款开源看图软件对比",
       "FlowVision 和 Flipic Lens 对比",

@@ -1067,12 +1067,12 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         {
             "path": "/de/guides/irfanview-for-mac/",
             "short": "IrfanView-Alternative für Mac",
-            "title": "IrfanView für Mac? Drei Alternativen für macOS",
-            "title_suffix": True,
-            "desc": "Es gibt keinen nativen IrfanView-Download für Mac. Probiere die Pfeiltasten im Browser aus und vergleiche Flipic Lens, qView und XnView MP.",
+            "title": "IrfanView für Mac (2026): 3 kostenlose macOS-Alternativen",
+            "title_suffix": False,
+            "desc": "Es gibt keinen nativen IrfanView-Download für macOS. Vergleiche 3 kostenlose Mac-Alternativen (Flipic Lens, XnView MP, qView) mit Pfeiltasten & Stapelkonvertierung.",
             "summary": "Fotos per Pfeiltaste durchblättern, zoomen und stapelweise konvertieren",
             "published": "2026-12-13",
-            "updated": "2026-12-20",
+            "updated": "2026-12-27",
             "paging_demo": True,
             "body": (
                 '<p>Eine native Version von IrfanView für macOS gibt es laut <a href="https://www.irfanview.com/faq.htm">offizieller FAQ</a> nicht. Wer bisher die Windows-Version genutzt hat, kann je nach Aufgabe zwischen drei Mac-Apps wählen.</p>'
