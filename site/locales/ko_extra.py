@@ -1083,8 +1083,7 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
             "title": "Mac에서 포커스 피킹, 카메라 AF 측거점, 히스토그램 & 클리핑 무료 점검하기",
             "title_suffix": True,
             "desc": (
-                "Lightroom으로 가져오기 전에 Mac 폴더 뷰어에서 실시간 RGB 히스토그램(H), 하이라이트·암부 클리핑 제브라(J), "
-                "포커스 피킹(K), 카메라 AF 측거점(A)을 모두 무료로 확인하는 방법을 안내합니다."
+                "Lightroom 가져오기 전 Mac에서 실시간 RGB 히스토그램(H)·클리핑(J)·포커스 피킹(K)·AF 측거점(A)을 무료로 확인하는 방법."
             ),
             "summary": "Lightroom 가져오기 전 H/J/K/A 단축키로 노출과 초점 점검하기",
             "published": "2026-11-23",

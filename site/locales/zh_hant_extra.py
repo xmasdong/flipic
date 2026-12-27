@@ -398,9 +398,9 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         {
             "path": "/zh-hant/guides/open-source-image-viewers-mac/",
             "short": "Mac 開源看圖軟體推薦",
-            "title": "2026 Mac 免費開源看圖軟體推薦：7 款支援方向鍵翻頁的工具評比",
-            "title_suffix": True,
-            "desc": "macOS 預覽程式點兩下不能翻完整個資料夾？實測整理 2026 年仍在持續維護的 7 款 Mac 開源看圖軟體（Flipic Lens、PicView、FlowVision、qView、nomacs、Oculante、ImageGlass）與選購建議。",
+            "title": "2026 Mac 免費開源看圖軟體推薦：7 款方向鍵翻圖評比",
+            "title_suffix": False,
+            "desc": "macOS 預覽程式點兩下不能翻資料夾？實測 2026 年 7 款仍在維護的 Mac 免費開源看圖軟體（Flipic Lens、PicView、FlowVision、qView 等）評比。",
             "summary": "7 款持續維護的 Mac 開源看圖工具各自強項，以及 2 款建議跳過的舊專案",
             "published": "2026-11-01",
             "updated": UPDATED,

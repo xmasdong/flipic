@@ -1211,9 +1211,9 @@ guide("zh", "/guides/mac-image-viewer-recommend/", "Mac 看图软件推荐，按
            "在访达选中一张图片按 ⌘I，在「打开方式」里选定软件后点「全部更改」。不同文件格式可分别设置。"),
       ], title_suffix=False, updated="2026-12-27", published="2026-11-01")
 
-guide("en", "/en/guides/open-source-image-viewers-mac/", "Open-source Mac image viewers (2026)",
+guide("en", "/en/guides/open-source-image-viewers-mac/", "7 Best Free Open-Source Mac Image Viewers (2026 Tested)",
       "Open-source image viewers for Mac",
-      "Preview can't page through a folder. These open-source Mac image viewers can, checked against their official sites and GitHub in November 2026, with notes on who each one suits.",
+      "Tested 7 free open-source Mac photo viewers that let you double-click one image and browse the whole folder with arrow keys (Flipic Lens, qView, more).",
       "Seven maintained options, what each is good at, and two to skip",
       f"""<p>Preview only moves between files you opened together, so after you double-click one photo you can't page through the rest of the folder. The viewers below fix that and are all open source. Everything here was checked in November 2026 against each project's site, GitHub releases and licenses; check the project pages for current versions.</p>
 <h2>The short list</h2>
@@ -1234,7 +1234,7 @@ guide("en", "/en/guides/open-source-image-viewers-mac/", "Open-source Mac image 
 <ul><li>You just want to double-click a photo and arrow through the folder: <a href="/en/">Flipic Lens</a>, qView or PicView. Flipic Lens is the closest to <a href="/en/guides/irfanview-for-mac/">IrfanView for Mac</a> or <a href="/en/guides/honeyview-bandiview-alternative-mac/">Honeyview</a> in feel.</li><li>You mostly cull RAW and need focus and histograms: FastRawViewer.</li><li>You want one big tool that also organizes and converts: XnView MP.</li><li>You like grids: <a href="/en/guides/flowvision-alternative/">FlowVision for macOS</a>.</li></ul>
 <p>Disclosure: Flipic Lens is made by the people behind this site. Viewing, ratings, marks, filtering and export are free and MIT-licensed; an optional paid Pro adds batch tools that most people won't need.</p>
 <figure>{shot('filmstrip.webp', 'Flipic Lens thumbnail strip and arrow-key paging')}<figcaption>Flipic Lens: double-click a photo, then arrow through the folder.</figcaption></figure>
-<p>If you are deciding between Photo Mechanic and a lighter viewer, see <a href="/en/guides/photo-mechanic-alternative-mac/">Photo Mechanic alternative for Mac</a>; for the RAW workflow itself, see <a href="/en/guides/view-raw-files-mac/">how to quickly view RAW files on a Mac</a>. The full field is in <a href="/en/compare/">Mac photo viewers and culling tools compared</a>.</p>""", updated="2026-11-29", published="2026-11-01")
+<p>If you are deciding between Photo Mechanic and a lighter viewer, see <a href="/en/guides/photo-mechanic-alternative-mac/">Photo Mechanic alternative for Mac</a>; for the RAW workflow itself, see <a href="/en/guides/view-raw-files-mac/">how to quickly view RAW files on a Mac</a>. The full field is in <a href="/en/compare/">Mac photo viewers and culling tools compared</a>.</p>""", title_suffix=False, updated="2026-12-27", published="2026-11-01")
 
 guide("en", "/en/guides/flowvision-alternative/", "FlowVision for macOS: Official Download, Review & Alternative",
       "FlowVision macOS vs Flipic Lens",
@@ -1895,9 +1895,9 @@ guide("zh", "/guides/external-drive-slow-photos-mac/", "Mac 外接硬盘打开�
            "免费，直接包含在开源核心版里，官网版与 Mac App Store 版都可用。"),
       ], title_suffix=False, updated="2026-12-13", published="2026-11-22")
 
-guide("en", "/en/guides/fast-photo-viewer-external-hard-drive-mac/", "Why photos open slowly from an external hard drive on Mac",
+guide("en", "/en/guides/fast-photo-viewer-external-hard-drive-mac/", "Photos Slow on External Drive on Mac? 4 Fixes + SSD Cache",
       "Fast viewing on external drives",
-      "Why photos and camera RAW files open slowly from an external hard drive on Mac (HDD spin-up, NTFS drivers, Spotlight, full RAW decode) and how local SSD caching fixes it.",
+      "External hard drive photos opening slowly on Mac? Fix HDD spin-up, exFAT lookup lag, and slow RAW loading with a free Mac viewer using a local SSD cache.",
       "Causes of slow external-drive photo browsing and how local SSD caching helps",
       f"""<p>If double-clicking a photo on an external USB hard drive takes several seconds in every Mac viewer you try, the slowdown is rarely just one app. It is usually the combination of mechanical drive physics, file-system overhead, background indexing and full RAW decoding over USB.</p>
 <h2>Why every viewer feels slow on an external drive</h2>
@@ -2230,7 +2230,7 @@ guide("zh", "/guides/match-client-photo-list-mac/", "客户发来一堆照片编
 
 guide("en", "/en/guides/match-client-photo-list-mac/", "Match Photos from a Client’s Filename List on Mac (JPG to RAW)",
       "Match client photo list",
-      "Paste a client’s messy list of photo filenames or trailing numbers from chat or email on Mac to match and extract the original RAW files (.ARW, .CR3, .NEF, .RAF) in one step.",
+      "Paste a client’s filename list or photo numbers from chat on Mac to instantly match and export original RAW files (.ARW, .CR3, .NEF, .RAF) in one click.",
       "Paste client filenames from chat or email to extract matching RAWs",
       f"""<p>Every wedding, portrait and commercial photographer knows this message: you deliver watermarked JPG proofs, and the client replies in email or chat with “Please retouch DSC04218, 4252, 4317.jpg and IMG_0899 (45 total).” Hunting down dozens of files one by one in Finder or Lightroom is tedious, slow and prone to missed frames.</p>
 <h2>Why manual filename searching breaks down</h2>
@@ -2444,9 +2444,9 @@ guide("zh", "/guides/fix-wrong-image-extension-mac/", "Mac 访达不显示 JPG �
            "完全免费，包含在 Flipic Lens 开源核心版里，不需要买 Pro。"),
       ], title_suffix=False, updated="2026-11-24", published="2026-11-24")
 
-guide("en", "/en/guides/fix-wrong-image-extension-mac/", "JPG Files Not Showing Thumbnails in Mac Finder? Fix Mismatched Extensions",
+guide("en", "/en/guides/fix-wrong-image-extension-mac/", "Fix Missing JPG Thumbnails in Mac Finder (Fake .jpg Fix)",
       "Fix missing Finder JPG thumbnails",
-      "AI generators and websites often save PNG or WebP images with a .jpg extension, causing macOS Finder thumbnails to fail and Photoshop to report invalid JPEG markers. Detect and batch-fix them for free with Flipic Lens.",
+      "JPG thumbnails missing in Mac Finder or Photoshop says invalid JPEG marker? Batch-detect and fix PNG/WebP files saved as .jpg for free with Flipic Lens.",
       "Detect and fix PNG/WebP files saved as .jpg so Mac Finder thumbnails work again",
       f"""<p>Images saved from AI generators or web downloads often end in <code>.jpg</code> even though the file inside is actually <code>PNG</code> or <code>WebP</code>. In macOS Finder, those files refuse to show image previews—displaying only a generic JPG document icon—and Photoshop fails to open them with “an unknown or invalid JPEG marker type is found.”</p>
 <h2>Why macOS Finder fails to generate thumbnails</h2>

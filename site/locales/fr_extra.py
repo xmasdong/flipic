@@ -249,11 +249,11 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
             {
                 "path": "/fr/guides/mac-preview-next-image/",
                 "short": "Photo suivante dans Aperçu Mac",
-                "title": "Comment passer à la photo suivante dans Aperçu sur Mac (3 solutions aux flèches)",
-                "title_suffix": True,
+                "title": "Photo suivante dans Aperçu Mac : 3 solutions (flèches)",
+                "title_suffix": False,
                 "desc": (
-                    "Impossible de passer à la photo suivante dans Aperçu macOS ? Utilisez ⌘A + ⌘↓, "
-                    "Coup d’œil (Espace) ou Flipic Lens gratuit pour défiler aux touches fléchées."
+                    "Les flèches ne passent pas à la photo suivante dans Aperçu sur Mac ? Utilisez "
+                    "⌘A + ⌘↓, Coup d’œil (Espace) ou Flipic Lens gratuit pour tout le dossier."
                 ),
                 "summary": "Pourquoi Aperçu s’arrête après une image, et 3 façons de défiler aux flèches sur Mac et MacBook",
                 "published": "2026-11-01",

@@ -590,12 +590,12 @@ def get_extra(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dict
         # 7. /ja/guides/xnview-mp-alternative-mac/
         {
             "path": "/ja/guides/xnview-mp-alternative-mac/",
-            "short": "XnView MP vs Flipic Lens",
-            "title": "XnView MP vs Flipic Lens：Mac 写真ビューアの選び方と使い分け",
-            "title_suffix": True,
+            "short": "XnView MP 違い・Mac 無料代替",
+            "title": "XnView MP の違いと Mac 無料代替｜軽快な画像ビューア比較",
+            "title_suffix": False,
             "desc": (
-                "圧倒的な対応フォーマットと一括変換・任意カタログを備える XnView MP と、"
-                "カタログ不要で Mac の撮影フォルダを矢印キーで高速セレクトできる Flipic Lens を正直に比較。"
+                "多形式・一括変換の XnView MP と、"
+                "カタログ不要で矢印キー高速セレクトできる無料 Mac ビューア Flipic Lens の違いを比較。"
             ),
             "summary": "多形式・一括変換の XnView MP、カタログ不要で軽快セレクトの Flipic Lens",
             "published": "2026-11-08",
