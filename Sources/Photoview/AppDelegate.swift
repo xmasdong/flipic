@@ -80,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         Diag.startWatchdog()
         Theme.apply()
+        TruncationTooltipMonitor.install()
         // 删除落点自测：--trashtest <文件夹>，跑完自己退出
         if let i = CommandLine.arguments.firstIndex(of: "--trashtest"), i + 1 < CommandLine.arguments.count {
             TrashSelfTest.run(folder: URL(fileURLWithPath: CommandLine.arguments[i + 1]))

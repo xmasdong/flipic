@@ -65,6 +65,7 @@ final class CollageTrayItemView: NSView, NSDraggingSource {
         imageView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(imageView)
 
+        badgeLabel.cell = VerticallyCenteredTextFieldCell()
         badgeLabel.font = .monospacedDigitSystemFont(ofSize: 9.5, weight: .medium)
         badgeLabel.textColor = .white
         badgeLabel.alignment = .center
@@ -76,13 +77,16 @@ final class CollageTrayItemView: NSView, NSDraggingSource {
         addSubview(badgeLabel)
 
         if isReusableGroup {
+            let groupCell = VerticallyCenteredTextFieldCell()
+            groupCell.horizontalInset = 4
+            groupTagLabel.cell = groupCell
             groupTagLabel.font = .systemFont(ofSize: 8.5, weight: .bold)
             groupTagLabel.textColor = .white
             groupTagLabel.alignment = .center
             groupTagLabel.wantsLayer = true
             groupTagLabel.layer?.cornerRadius = 4
             groupTagLabel.layer?.backgroundColor = NSColor(srgbRed: 0.08, green: 0.62, blue: 0.60, alpha: 0.92).cgColor
-            groupTagLabel.stringValue = " \(L10n.t("collage.badge.group", "组合")) "
+            groupTagLabel.stringValue = L10n.t("collage.badge.group", "组合")
             groupTagLabel.translatesAutoresizingMaskIntoConstraints = false
             addSubview(groupTagLabel)
         }

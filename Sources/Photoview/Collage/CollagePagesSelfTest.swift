@@ -343,6 +343,326 @@ extension CollageSelfTest {
             pages.select(originPageID)
             ctrl.performUndo()
             pages.setSharesGuidesAcrossPages(true)
+            // 5b.4 自定义画布尺寸（W×H px、互换宽高、一键应用全部页面与撤销）
+            let prevPreset = ctrl.state.canvasPreset
+            ctrl.setCustomCanvasSize(width: 2480, height: 3508, done: true)
+            check(ctrl.state.canvasPreset == .custom && CollageRenderer.canvasPixelSize(for: ctrl.state) == CGSize(width: 2480, height: 3508),
+                  "CustomCanvas: setCustomCanvasSize applies 2480x3508 px")
+            await spin(0.15)
+            snapshotWindow(window, to: out.appendingPathComponent("pages-custom-canvas.png"))
+            ctrl.swapCanvasOrientation()
+            check(CollageRenderer.canvasPixelSize(for: ctrl.state) == CGSize(width: 3508, height: 2480),
+                  "CustomCanvas: swapCanvasOrientation swaps W/H to 3508x2480")
+            let appliedCount = pages.applyCurrentCanvasSizeToAllPages()
+            check(appliedCount >= 1 && pages.project.pages.allSatisfy { CollageRenderer.canvasPixelSize(for: $0.state) == CGSize(width: 3508, height: 2480) },
+                  "CustomCanvas: applyCurrentCanvasSizeToAllPages resizes all pages (\(appliedCount))")
+            ctrl.performUndo() // 撤销应用全部页面
+            ctrl.performUndo() // 撤销互换宽高
+            ctrl.performUndo() // 撤销自定义尺寸
+            check(ctrl.state.canvasPreset == prevPreset,
+                  "CustomCanvas: undo cleanly restores previous canvas preset")
+
+            // 5b.5 拼图滤镜（页面滤镜 + 单图覆盖 + 全页应用 + 导出像素验证 + 撤销）
+            #if FLIPIC_PRO
+            let rawExport = CollageRenderer.renderFinalCGImage(state: ctrl.state, highResScale: 0.25, thumbnail: true)
+            ctrl.setPageFilm(CollageFilmSpec(lookID: "classic-nc", strength: 1.0, mist: 0.2, vignette: 0.25), commit: true)
+            check(ctrl.state.pageFilm?.lookID == "classic-nc", "CollageFilm: pageFilm set to classic-nc")
+            let filmedExport = CollageRenderer.renderFinalCGImage(state: ctrl.state, highResScale: 0.25, thumbnail: true)
+            check(rawExport != nil && filmedExport != nil &&
+                  FilmSelfTest.diff(FilmSelfTest.rgba(rawExport!), FilmSelfTest.rgba(filmedExport!)).mean > 1.5,
+                  "CollageFilm: pageFilm visibly alters exported collage pixels")
+            let appliedFilmPages = pages.applyCurrentPageFilmToAllPages()
+            check(appliedFilmPages >= 1 && pages.project.pages.allSatisfy { $0.state.pageFilm?.lookID == "classic-nc" },
+                  "CollageFilm: applyCurrentPageFilmToAllPages syncs pageFilm across pages (\(appliedFilmPages))")
+            if let firstPhoto = ctrl.state.freeformItems.first(where: { $0.isPhotoItem }) {
+                ctrl.setItemFilm(ids: [firstPhoto.id], film: CollageFilmSpec(lookID: CollageFilmSpec.explicitNoneID, strength: 0), commit: true)
+                let updatedItem = ctrl.state.freeformItems.first { $0.id == firstPhoto.id }!
+                check(CollageRenderer.effectiveFilm(for: updatedItem, pageFilm: ctrl.state.pageFilm) == nil,
+                      "CollageFilm: explicitNone per-item override keeps original despite pageFilm")
+                ctrl.performUndo() // 撤销单图覆盖
+            }
+            await spin(0.35)
+            // 验证蓝底提示条文字严格垂直居中（不再偏顶贴边）+ 截断按钮自动补全完整 toolTip
+            window.contentView?.layoutSubtreeIfNeeded()
+            let toastCentered = !ctrl.toastPill.isHidden
+                && abs(ctrl.toastLabel.frame.midY - ctrl.toastPill.bounds.midY) <= 1.5
+            check(toastCentered, "UIAlign: toastLabel vertically centered inside toastPill (midY=\(String(format: "%.1f", ctrl.toastLabel.frame.midY)) vs \(String(format: "%.1f", ctrl.toastPill.bounds.midY)))")
+            let narrowBtn = NSButton(title: "这是一段非常非常长的功能按钮名称", target: nil, action: nil)
+            narrowBtn.frame = NSRect(x: 0, y: 0, width: 60, height: 22)
+            narrowBtn.lineBreakMode = .byTruncatingTail
+            TruncationTooltipMonitor.updateButtonTooltipIfNeeded(narrowBtn)
+            check(narrowBtn.toolTip == narrowBtn.title, "AutoTooltip: truncated button automatically receives full title tooltip")
+            let customTipBtn = NSButton(title: "这是一段非常长但已有详细提示的按钮", target: nil, action: nil)
+            customTipBtn.frame = NSRect(x: 0, y: 0, width: 60, height: 22)
+            customTipBtn.toolTip = "保留自定义详细提示"
+            TruncationTooltipMonitor.updateButtonTooltipIfNeeded(customTipBtn)
+            check(customTipBtn.toolTip == "保留自定义详细提示", "AutoTooltip: preserves existing custom tooltip")
+            snapshotWindow(window, to: out.appendingPathComponent("pages-collage-film.png"))
+            ctrl.performUndo() // 撤销全页同步
+            ctrl.performUndo() // 撤销当前页滤镜
+            check(ctrl.state.pageFilm == nil, "CollageFilm: undo cleanly restores pageFilm to nil")
+            #endif
+
+            // 5b.6 内置大图选图器 Sheet（缩放滑块 + 目录加载 + 截图 + 选图导入）
+            let pickerDir = ctrl.trayDock.photoURLs.first?.deletingLastPathComponent() ?? out
+            let picker = CollagePhotoPickerSheet(
+                initialFolder: pickerDir,
+                existingInBox: Set(ctrl.trayDock.photoURLs),
+                onConfirm: { _ in },
+                onSystemOpenPanel: {}
+            )
+            if let sheetWin = picker.window {
+                window.beginSheet(sheetWin) { _ in }
+                await spin(0.5)
+                picker.setThumbSide(210)
+                await spin(0.4)
+                check(picker.debugPhotoCount >= 1 && abs(picker.thumbSide - 210) < 1,
+                      "PhotoPicker: loads folder (\(picker.debugPhotoCount) photos) and resizes thumbnails to 210pt")
+                if let firstP = picker.photos.first {
+                    picker.toggleSelection(for: firstP)
+                    check(picker.debugSelectedCount == 1, "PhotoPicker: toggleSelection selects photo")
+                }
+                await spin(0.25)
+                snapshotWindow(sheetWin, to: out.appendingPathComponent("pages-photo-picker.png"))
+                window.endSheet(sheetWin)
+                await spin(0.2)
+            }
+
+            // 5b.7 照片亮度调节（不透明度下方）+ Option+点击/拖动复制 + 重构取色模块实时联动
+            if let photo = ctrl.state.freeformItems.first(where: { $0.isPhotoItem }) {
+                let rawBr = CollageRenderer.renderFinalCGImage(state: ctrl.state, highResScale: 0.25, thumbnail: true)
+                ctrl.setItemEffects(ids: [photo.id], brightness: 0.55, commit: true)
+                let litBr = CollageRenderer.renderFinalCGImage(state: ctrl.state, highResScale: 0.25, thumbnail: true)
+                let meanLuma: (CGImage?) -> Double = { img in
+                    guard let img else { return 0 }
+                    let w = img.width, h = img.height
+                    guard w > 0, h > 0 else { return 0 }
+                    var rgba = [UInt8](repeating: 0, count: w * h * 4)
+                    let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+                    rgba.withUnsafeMutableBytes { buf in
+                        if let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                               bytesPerRow: w * 4, space: cs,
+                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+                        }
+                    }
+                    var sum = 0.0
+                    for i in stride(from: 0, to: rgba.count, by: 4) {
+                        sum += Double(rgba[i]) + Double(rgba[i + 1]) + Double(rgba[i + 2])
+                    }
+                    return sum / max(1, Double(rgba.count / 4) * 3.0)
+                }
+                check(ctrl.state.freeformItems.first { $0.id == photo.id }?.brightness == 0.55 && meanLuma(litBr) > meanLuma(rawBr) + 2.0,
+                      "Brightness: +55% brightens rendered collage photo (\(String(format: "%.1f", meanLuma(rawBr))) -> \(String(format: "%.1f", meanLuma(litBr))))")
+                ctrl.performUndo()
+                check(ctrl.state.freeformItems.first { $0.id == photo.id }?.brightness == nil,
+                      "Brightness: undo restores brightness to default")
+
+                // Option + 点击复制（无拖动 -> 自动微移）
+                let countBeforeOpt = ctrl.state.freeformItems.count
+                let curCR = cv.canvasRectInView
+                let clickPt = cv.convert(NSPoint(
+                    x: curCR.minX + photo.frame.midX * curCR.width,
+                    y: curCR.maxY - photo.frame.midY * curCR.height
+                ), to: nil)
+                let optDownEv = NSEvent.mouseEvent(with: .leftMouseDown, location: clickPt, modifierFlags: [.option],
+                                                   timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                   context: nil, eventNumber: 71, clickCount: 1, pressure: 1)!
+                let optUpEv = NSEvent.mouseEvent(with: .leftMouseUp, location: clickPt, modifierFlags: [.option],
+                                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                 context: nil, eventNumber: 72, clickCount: 1, pressure: 0)!
+                cv.mouseDown(with: optDownEv)
+                cv.mouseUp(with: optUpEv)
+                check(ctrl.state.freeformItems.count == countBeforeOpt + 1,
+                      "OptionDuplicate: Option+click duplicates photo (\(countBeforeOpt) -> \(ctrl.state.freeformItems.count))")
+                if let dup = ctrl.state.freeformItems.last {
+                    check(dup.id != photo.id && dup.sourceSlotID != photo.sourceSlotID && dup.frame.origin.x > photo.frame.origin.x,
+                          "OptionDuplicate: clone has unique ID/slot and visible nudge offset")
+                }
+                ctrl.performUndo()
+                check(ctrl.state.freeformItems.count == countBeforeOpt,
+                      "OptionDuplicate: single undo removes Option+click duplicate")
+
+                // Option + 拖动复制（拖到新位置）
+                let dragDestPt = cv.convert(NSPoint(
+                    x: curCR.minX + photo.frame.midX * curCR.width + 60,
+                    y: curCR.maxY - photo.frame.midY * curCR.height - 40
+                ), to: nil)
+                let odDown = NSEvent.mouseEvent(with: .leftMouseDown, location: clickPt, modifierFlags: [.option],
+                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                context: nil, eventNumber: 73, clickCount: 1, pressure: 1)!
+                let odMove = NSEvent.mouseEvent(with: .leftMouseDragged, location: dragDestPt, modifierFlags: [.option],
+                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                context: nil, eventNumber: 74, clickCount: 1, pressure: 1)!
+                let odUp = NSEvent.mouseEvent(with: .leftMouseUp, location: dragDestPt, modifierFlags: [.option],
+                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                              context: nil, eventNumber: 75, clickCount: 1, pressure: 0)!
+                cv.mouseDown(with: odDown); cv.mouseDragged(with: odMove); cv.mouseUp(with: odUp)
+                let origAfterDrag = ctrl.state.freeformItems.first { $0.id == photo.id }
+                let cloneAfterDrag = ctrl.state.freeformItems.last
+                check(ctrl.state.freeformItems.count == countBeforeOpt + 1
+                      && origAfterDrag?.frame == photo.frame
+                      && (cloneAfterDrag?.frame.minX ?? 0) > photo.frame.minX + 0.03,
+                      "OptionDuplicate: Option+drag leaves original in place and moves clone to drop point")
+                ctrl.performUndo()
+                check(ctrl.state.freeformItems.count == countBeforeOpt,
+                      "OptionDuplicate: single undo removes Option+drag duplicate")
+            }
+
+            // 重构颜色模块：切到「纯色」页签，系统色轮拖动实时更新底图与 #HEX，松手提交单步撤销
+            if let root = window.contentView { _ = selectBackgroundTab(L10n.t("collage.bg.solid", "纯色"), in: root) }
+            await spin(0.15)
+            let bgBeforeColor = ctrl.state.background
+            _ = ctrl.openBackgroundColorPanel()
+            let pickedBlue = NSColor(srgbRed: 0.29, green: 0.56, blue: 0.91, alpha: 1.0)
+            let expectedHex = CollageColorHex.hex(of: pickedBlue)
+            CollageColorPanelBridge.shared.debugSimulatePick(pickedBlue, commit: false)
+            check(ctrl.state.background == .solid(expectedHex) && ctrl.bgHexFieldRef?.stringValue == expectedHex,
+                  "ColorModule: live color panel drag updates canvas background and hex field immediately (\(expectedHex))")
+            CollageColorPanelBridge.shared.debugSimulatePick(pickedBlue, commit: true)
+            check(ctrl.state.background == .solid(expectedHex), "ColorModule: commit retains picked solid color")
+            if let photo = ctrl.state.freeformItems.first(where: { $0.isPhotoItem }) {
+                cv.selectedIDs = [photo.id]
+                ctrl.canvasDidChangeSelection(selectedIDs: [photo.id], singleIndex: 0, editingGroupID: nil)
+                ctrl.setItemEffects(ids: [photo.id], brightness: 0.25, commit: true)
+            }
+            // 滚动右侧检查器到底部以便截图清晰展示「外观：不透明度 + 亮度 + 黑白 + 单图滤镜」
+            if let scroll = ctrl.rightStack.enclosingScrollView, let doc = scroll.documentView {
+                doc.layoutSubtreeIfNeeded()
+                doc.scroll(NSPoint(x: 0, y: max(0, doc.bounds.height - scroll.contentView.bounds.height)))
+            }
+            await spin(0.3)
+            snapshotWindow(window, to: out.appendingPathComponent("pages-brightness-color.png"))
+            ctrl.performUndo() // 撤销亮度
+            ctrl.performUndo() // 撤销背景颜色
+            check(ctrl.state.background == bgBeforeColor, "ColorModule: single undo restores previous canvas background")
+            CollageColorPanelBridge.shared.deactivate()
+            NSColorPanel.shared.orderOut(nil)
+
+            // 5b.8 用户反馈视频复现：局部网格排版尊重视觉位置（手动换位后切 2×3 保留新顺序 + 半对齐拖放后点 3×2 就近吸附 + 一键互换两图）
+            let sixIDs = ctrl.state.freeformItems.prefix(6).map(\.id)
+            if sixIDs.count == 6 {
+                let idSet6 = Set(sixIDs)
+                cv.selectedIDs = idSet6
+                ctrl.canvasDidChangeSelection(selectedIDs: idSet6, singleIndex: nil, editingGroupID: nil)
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 3, rows: 2))
+                // 场景 A：把原来第 1 格（中上）和第 3 格（左下）手动互换视觉位置
+                var manualState = ctrl.state
+                let orderedBefore = manualState.freeformItems.filter { idSet6.contains($0.id) }
+                let idTopMid = orderedBefore[1].id
+                let idBotLeft = orderedBefore[3].id
+                let idxA = manualState.freeformItems.firstIndex { $0.id == idTopMid }!
+                let idxB = manualState.freeformItems.firstIndex { $0.id == idBotLeft }!
+                let tmpFrame = manualState.freeformItems[idxA].frame
+                manualState.freeformItems[idxA].frame = manualState.freeformItems[idxB].frame
+                manualState.freeformItems[idxB].frame = tmpFrame
+                // 模拟在组内拖动后清除旧 layoutMeta
+                if let gid = manualState.freeformItems[idxA].groupID,
+                   let gi = manualState.freeformGroups.firstIndex(where: { $0.id == gid }) {
+                    manualState.freeformGroups[gi].layoutMeta = nil
+                }
+                ctrl.commitState(manualState, actionName: "manual swap")
+                // 切换为 2×3：应该按新的视觉阅读顺序排列（第 2 位是 idBotLeft，第 4 位是 idTopMid，绝不弹回旧导入顺序！）
+                cv.selectedIDs = idSet6
+                ctrl.canvasDidChangeSelection(selectedIDs: idSet6, singleIndex: nil, editingGroupID: nil)
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 2, rows: 3))
+                let after2x3 = ctrl.state.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                check(after2x3[1].id == idBotLeft && after2x3[3].id == idTopMid,
+                      "SpatialLayout: 3x2 -> 2x3 preserves manual swapped visual reading order")
+
+                // 场景 B：视频 2:20 半对齐拖拽（把右上和右下拖歪大概互换位置，再点 3×2 自动就近吸附）
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 3, rows: 2))
+                var messy = ctrl.state
+                let sorted3x2 = messy.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                let idTopRight = sorted3x2[2].id
+                let idBotRight = sorted3x2[5].id
+                let iTR = messy.freeformItems.firstIndex { $0.id == idTopRight }!
+                let iBR = messy.freeformItems.firstIndex { $0.id == idBotRight }!
+                let fTR = messy.freeformItems[iTR].frame
+                let fBR = messy.freeformItems[iBR].frame
+                // 故意拖歪一点（半对齐），模拟用户随手拖到附近再点 3×2 对齐
+                messy.freeformItems[iTR].frame = fBR.offsetBy(dx: 0.03, dy: -0.02)
+                messy.freeformItems[iBR].frame = fTR.offsetBy(dx: -0.02, dy: 0.03)
+                if let gid = messy.freeformItems[iTR].groupID,
+                   let gi = messy.freeformGroups.firstIndex(where: { $0.id == gid }) {
+                    messy.freeformGroups[gi].layoutMeta = nil
+                }
+                ctrl.commitState(messy, actionName: "messy drag")
+                cv.selectedIDs = idSet6
+                ctrl.canvasDidChangeSelection(selectedIDs: idSet6, singleIndex: nil, editingGroupID: nil)
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 3, rows: 2))
+                let snapped = ctrl.state.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                check(snapped[2].id == idBotRight && snapped[5].id == idTopRight,
+                      "SpatialLayout: messy drag + 3x2 snaps every photo to its nearest target cell")
+
+                // 场景 C：选中 2 张图一键「⇄ 互换两图位置」
+                let pairIDs: Set<UUID> = [snapped[0].id, snapped[1].id]
+                cv.selectedIDs = pairIDs
+                ctrl.canvasDidChangeSelection(selectedIDs: pairIDs, singleIndex: nil, editingGroupID: nil)
+                ctrl.swapSelectedTwoFreeformItems()
+                let swapped0 = ctrl.state.freeformItems.first { $0.id == snapped[0].id }!
+                let swapped1 = ctrl.state.freeformItems.first { $0.id == snapped[1].id }!
+                check(swapped0.frame == snapped[1].frame && swapped1.frame == snapped[0].frame,
+                      "SwapTwo: one-click swap exchanges frames and order cleanly")
+
+                // 场景 D：把最后一张图直接拖到第一行最前面插队（形成不规则 4+2 行），再点 3×2 / 2×3 快捷排序
+                // 必须严格保留最新拖动后的顺序 [F, A, B, C, D, E]，绝不能让原第 1 张 A 被踢到第 2 行或让 C 插到前面！
+                var frontDrag = ctrl.state
+                let cur6 = frontDrag.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                let idA = cur6[0].id, idB = cur6[1].id, idC = cur6[2].id, idD = cur6[3].id, idE = cur6[4].id, idF = cur6[5].id
+                let iA = frontDrag.freeformItems.firstIndex { $0.id == idA }!
+                let iF = frontDrag.freeformItems.firstIndex { $0.id == idF }!
+                let aFrame = frontDrag.freeformItems[iA].frame
+                // 把 F 拖到 A 左侧靠前位置，把 A 略向右挪（第一行变成 [F, A, B, C]，第二行剩 [D, E]）
+                frontDrag.freeformItems[iF].frame = CGRect(x: max(0.02, aFrame.minX - 0.08), y: aFrame.minY - 0.01, width: aFrame.width, height: aFrame.height)
+                frontDrag.freeformItems[iA].frame = CGRect(x: aFrame.minX + 0.08, y: aFrame.minY + 0.01, width: aFrame.width, height: aFrame.height)
+                if let gid = frontDrag.freeformItems[iF].groupID,
+                   let gi = frontDrag.freeformGroups.firstIndex(where: { $0.id == gid }) {
+                    frontDrag.freeformGroups[gi].layoutMeta = nil
+                }
+                ctrl.commitState(frontDrag, actionName: "drag F to front")
+                cv.selectedIDs = idSet6
+                ctrl.canvasDidChangeSelection(selectedIDs: idSet6, singleIndex: nil, editingGroupID: nil)
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 3, rows: 2))
+                let afterFront3x2 = ctrl.state.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                    .map(\.id)
+                check(afterFront3x2 == [idF, idA, idB, idC, idD, idE],
+                      "SpatialLayout: dragging F to front of row (4+2) then 3x2 preserves exact [F,A,B,C,D,E] order")
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 2, rows: 3))
+                let afterFront2x3 = ctrl.state.freeformItems.filter { idSet6.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                    .map(\.id)
+                check(afterFront2x3 == [idF, idA, idB, idC, idD, idE],
+                      "SpatialLayout: 3x2 -> 2x3 preserves [F,A,B,C,D,E] order")
+
+                // 场景 E：5 张非整除张数（3+2 行）从 3×2 切 2×3，绝不跳序
+                let idSet5 = Set([idF, idA, idB, idC, idD])
+                cv.selectedIDs = idSet5
+                ctrl.canvasDidChangeSelection(selectedIDs: idSet5, singleIndex: nil, editingGroupID: nil)
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 3, rows: 2))
+                _ = ctrl.applyLocalTemplateToSelection(kind: .grid(cols: 2, rows: 3))
+                let after5 = ctrl.state.freeformItems.filter { idSet5.contains($0.id) }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                    .map(\.id)
+                check(after5 == [idF, idA, idB, idC, idD],
+                      "SpatialLayout: 5-photo uneven rows 3x2 -> 2x3 preserves exact visual order")
+
+                // 场景 F：整页重排（竖版排版）同样保留最新拖动后的视觉顺序（idF 保持第 1 张）
+                ctrl.runAutoLayout(landscape: false)
+                let afterAuto = ctrl.state.freeformItems.filter { $0.isPhotoItem }
+                    .sorted { abs($0.frame.midY - $1.frame.midY) > 0.05 ? $0.frame.midY < $1.frame.midY : $0.frame.midX < $1.frame.midX }
+                check(afterAuto.first?.id == idF,
+                      "SpatialLayout: runAutoLayout preserves dragged front photo order")
+
+                // 全部撤销恢复原状
+                for _ in 0..<12 { ctrl.performUndo() }
+            }
+
             cv.showRulers = false
             await spin(0.1)
             snapshotWindow(window, to: out.appendingPathComponent("pages-rulers-off.png"))

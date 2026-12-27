@@ -261,6 +261,54 @@ final class CollagePageManager {
 
     var sharesGuidesAcrossPages: Bool { project.sharesGuides }
 
+    /// 将当前页的画布比例与自定义像素尺寸一键同步到项目里所有非长图页面（完整支持撤销）。
+    @discardableResult
+    func applyCurrentCanvasSizeToAllPages() -> Int {
+        guard c.state.mode != .strip else { return 0 }
+        let preset = c.state.canvasPreset
+        let cw = c.state.customCanvasWidth
+        let ch = c.state.customCanvasHeight
+        let aspect = c.state.retainedBackgroundAspect
+        let targets = Set(project.pages.compactMap { page -> UUID? in
+            let s = page.id == project.currentID ? c.state : page.state
+            guard s.mode != .strip else { return nil }
+            let same = s.canvasPreset == preset && s.customCanvasWidth == cw && s.customCanvasHeight == ch && s.retainedBackgroundAspect == aspect
+            return same ? nil : page.id
+        })
+        guard !targets.isEmpty else { return 0 }
+        perform(L10n.t("collage.canvas.undoApplyAll", "统一全部页面尺寸")) {
+            mutatePages(targets) { s in
+                s.canvasPreset = preset
+                s.customCanvasWidth = cw
+                s.customCanvasHeight = ch
+                s.retainedBackgroundAspect = aspect
+                c.reflowAllParameterizedGroups(in: &s)
+            }
+            restampCurrent()
+        }
+        c.showToast(L10n.f("collage.canvas.appliedAll", "已将当前画布尺寸应用到全部 %d 页", project.pages.count))
+        return targets.count
+    }
+
+    /// 将当前页的「画面滤镜」一键同步到多页项目里的所有页面（支持撤销）。
+    @discardableResult
+    func applyCurrentPageFilmToAllPages() -> Int {
+        let film = c.state.pageFilm
+        let targets = Set(project.pages.compactMap { page -> UUID? in
+            let s = page.id == project.currentID ? c.state : page.state
+            return s.pageFilm == film ? nil : page.id
+        })
+        guard !targets.isEmpty else { return 0 }
+        perform(L10n.t("collage.film.undoApplyAll", "统一全部页面滤镜")) {
+            mutatePages(targets) { s in
+                s.pageFilm = film
+            }
+            restampCurrent()
+        }
+        c.showToast(L10n.f("collage.film.appliedAll", "已将当前滤镜应用到全部 %d 页", project.pages.count))
+        return targets.count
+    }
+
     /// 切换「所有页面共用参考线」：打开时把当前页参考线同步到全项目所有页面；关闭时后续拉线仅作用于当前页。
     func setSharesGuidesAcrossPages(_ on: Bool) {
         guard project.sharesGuides != on else { return }
@@ -639,7 +687,9 @@ final class CollagePageManager {
         if options.adjustSize, let ms = masterState, ms.mode != .strip {
             for page in eligible {
                 let s = page.id == project.currentID ? c.state : page.state
-                if s.mode != .strip, s.canvasPreset != ms.canvasPreset || s.retainedBackgroundAspect != ms.retainedBackgroundAspect {
+                if s.mode != .strip,
+                   s.canvasPreset != ms.canvasPreset || s.retainedBackgroundAspect != ms.retainedBackgroundAspect
+                   || s.customCanvasWidth != ms.customCanvasWidth || s.customCanvasHeight != ms.customCanvasHeight {
                     resize.insert(page.id)
                 }
             }
@@ -657,8 +707,11 @@ final class CollagePageManager {
             }
             if let ms = masterState, !resize.isEmpty {
                 let preset = ms.canvasPreset, aspect = ms.retainedBackgroundAspect
+                let cw = ms.customCanvasWidth, ch = ms.customCanvasHeight
                 mutatePages(resize) { s in
                     s.canvasPreset = preset
+                    s.customCanvasWidth = cw
+                    s.customCanvasHeight = ch
                     s.retainedBackgroundAspect = aspect
                     c.reflowAllParameterizedGroups(in: &s)
                 }

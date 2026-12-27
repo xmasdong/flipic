@@ -498,6 +498,7 @@ final class CollageTextEditor: NSStackView, NSTextViewDelegate, NSTextFieldDeleg
     }
 
     @objc private func openColorPanel() {
+        CollageColorPanelBridge.shared.deactivate()
         color.activate(true)
         NSColorPanel.shared.orderFront(nil)
     }

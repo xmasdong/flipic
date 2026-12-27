@@ -730,11 +730,11 @@ HOME = {
              "<p>发小红书、朋友圈或者做作品集想留白并标出机身镜头，按 <kbd>⇧B</kbd> 打开加边框，勾选「拍摄参数」就会在底边自动排版相机型号、镜头、焦距、光圈、快门、ISO 和拍摄日期。</p>"
              "<p>支持原比例等宽、4:5、1:1、16:9 等常见社媒比例，以及白、黑、模糊背景和自定义底色，深浅底色自动切换字色。单张另存、⌘S 导出、批量转换格式和 Pro 导出预设都能直接套用，全部免费。</p>"),
         ],
-        "film_feature": ("film.webp", "Flipic Lens 胶片滤镜面板：十款效果的缩略图和强度、颗粒、光晕滑块", "给照片套上胶片的颜色",
-             "<p>按 <kbd>⇧F</kbd> 打开胶片滤镜面板，每一格都是当前这张照片套上这一款的样子，点一下就换。一共十款：偏暖的人像、日常的暖色、浓一点的反转片色、清冷的薄荷、细腻鲜艳的、夜景用的电影色、灰调的纪实，再加三款黑白。</p>"
-             "<p>下面三个滑块调强度、颗粒和光晕。翻到下一张，效果还在，可以一路翻下去，看整组照片套上以后什么样。按住 <kbd>\\</kbd> 看原图，<kbd>G</kbd> 开关，<kbd>,</kbd> 和 <kbd>.</kbd> 换上一款、下一款。</p>"
-             "<p>这只改看到的画面，原图不会动。想留下来就点「另存一份…」，拍摄信息、说明和位置都带着。⌘S 导出、批量转换格式和导出预设里也能选胶片，整批一起套。视频、动图和 HDR 照片不套用。</p>"
-             "<p>「暖调人像」和「经典黑白」免费，其余八款与导入自定义 .cube 3D LUT 是 Pro 功能，试用期内都能用。</p>"),
+        "film_feature": ("film.webp", "Flipic Lens 胶片与风格滤镜面板：24 款分类滤镜缩略图与强度、黑柔、暗角、颗粒、光晕滑块", "24 款胶片与风格滤镜，全工作台通用",
+             "<p>按 <kbd>⇧F</kbd> 打开滤镜面板，内置 24 款精调风格，分为<strong>人像、胶片、复古、电影、黑白</strong>五大分类，每一格实时渲染当前照片的预览效果，点一下即换；覆盖看图器、图片工作台（含多图对比）与拼图工作台（支持整页统一套用与单张独立覆盖）。</p>"
+             "<p>除了强度、颗粒与光晕外，新增 GPU 实时<strong>黑柔（Black Mist）</strong>与<strong>暗角（Vignette）</strong>光学滤镜。翻页时效果持续保留，按住 <kbd>\\</kbd> 对比原图，<kbd>G</kbd> 一键开关，<kbd>,</kbd> 和 <kbd>.</kbd> 顺手切换上一款、下一款。</p>"
+             "<p>全程非破坏性预览，原图丝毫不动。满意后点「另存一份…」，EXIF、IPTC 与地理位置完整保留；⌘S 导出、批量转换格式、导出预设与拼图整页导出均原生同步。视频、动图与 HDR 照片自动跳过。</p>"
+             "<p>免费版即开放 <strong>8 款跨全分类滤镜</strong>（暖调人像、奶油肤色、日常暖黄、经典负片 NC、拍立得复古、青橙电影、经典黑白、柔调黑白），其余 16 款与自定义 <code>.cube</code> 3D LUT 导入为 Pro 功能，试用期内全量可用。</p>"),
         "wm_feature": ("wm-editor.webp", "Flipic Lens 导出水印编辑窗口：平铺的文字水印预览在一张示意证件上", "导出的副本加水印",
              "<p>拿照片去办事、发样片给客户或者署个名，可以给导出的副本加水印。文字或者你自己的图片（比如 logo）都行，可以斜着平铺满整张，也可以放在九个位置里的某一处。大小、透明度、颜色和角度都能调。</p>"
              "<p>自带三个起点：证件用途、样片、署名，改几个字就能用。文字里支持 <code>{index}</code> 自动序号，发样片选图时方便客户按编号回复；每次导出时还能单独填一行字，只对这一次导出有效，存好的水印不变。</p>"
@@ -837,11 +837,11 @@ HOME = {
              "<p>Press <kbd>⇧B</kbd> to frame a photo for Instagram, portfolios or print previews, and tick Photo info to automatically typeset the camera body, lens, focal length, aperture, shutter speed, ISO and date along the bottom edge.</p>"
              "<p>Choose even original-ratio margins or social presets like 4:5, 1:1 and 16:9 with white, black, blurred or custom backgrounds—text contrast adapts automatically. Works for single saves, Export (⌘S), Batch Convert and Pro export presets, completely free.</p>"),
         ],
-        "film_feature": ("film-en.webp", "Flipic Lens Film Looks panel: ten swatches of the current photo with Strength, Grain and Halation sliders", "Give photos the color of film",
-             "<p>Press <kbd>⇧F</kbd> to open the Film Looks panel. Each swatch is the current photo with that look, and one click switches to it. There are ten: a warm portrait look, an everyday warm, a richer slide-film color, a cool mint, a fine vivid one, a night look with a cinema feel, a muted documentary gray, and three in black and white.</p>"
-             "<p>Three sliders set Strength, Grain and Halation. The look stays on as you page, so you can go through a whole set and see how it sits. Hold <kbd>\\</kbd> to see the original, press <kbd>G</kbd> to turn it on and off, and <kbd>,</kbd> and <kbd>.</kbd> for the previous and next look.</p>"
-             "<p>It only changes what you see; your files are not touched. To keep a result, click Save a Copy…; camera info, caption and location go with it. Export, Batch Convert Format and export presets can apply a look to a whole batch too. Videos, animated images and HDR photos are left as they are.</p>"
-             "<p>Warm Portrait and Classic B&amp;W are free. The other eight and custom .cube 3D LUT import are Pro, and everything works during the 7-day trial.</p>"),
+        "film_feature": ("film-en.webp", "Flipic Lens Film & Style Looks panel: 24 categorized swatches with Strength, Black Mist, Vignette, Grain and Halation sliders", "24 film & style looks across every workspace",
+             "<p>Press <kbd>⇧F</kbd> to open the Film &amp; Style panel with 24 handcrafted looks grouped into <strong>Portrait, Film, Retro, Cinema and B&amp;W</strong>. Every swatch previews your current photo live across the Viewer, Photo Workbench (including Compare) and Collage Studio (both page-wide and per-photo overrides).</p>"
+             "<p>Fine-tune Strength, GPU <strong>Black Mist</strong>, <strong>Vignette</strong>, Grain and Halation. Looks carry smoothly as you flip through a shoot; hold <kbd>\\</kbd> to check the original, press <kbd>G</kbd> to toggle, and <kbd>,</kbd> / <kbd>.</kbd> to step through looks.</p>"
+             "<p>Previews stay 100% non-destructive. Click Save a Copy… to bake the look with EXIF, captions and GPS intact, or apply across Export (⌘S), Batch Convert, export presets and Collage exports. Videos, animated images and HDR photos are skipped automatically.</p>"
+             "<p><strong>8 looks across all five categories are completely free</strong> (Warm Portrait, Cream Portrait, Daily Gold, Classic NC, Polaroid Fade, Teal &amp; Orange, Classic B&amp;W and Soft B&amp;W). The remaining 16 looks and custom <code>.cube</code> 3D LUT import are unlocked with Pro and during the 7-day trial.</p>"),
         "wm_feature": ("wm-editor-en.webp", "Flipic Lens Export Watermarks window: a tiled text watermark previewed on a sample ID card", "Watermark the copies you export",
              "<p>Sending a copy of an ID, or a proof to a client? Add a watermark to the exported copy: text, or your own picture such as a logo, tiled diagonally across the photo or placed once in one of nine positions. Size, opacity, color and angle are adjustable.</p>"
              "<p>Three starting styles are built in: For verification only, Proof and Signature. Text supports an automatic <code>{index}</code> sequence number for numbered client proofs, and you can type a one-off line for a single export without changing your saved watermark.</p>"
@@ -4009,6 +4009,14 @@ def render_changelog(lang):
     desc = ("查看 Flipic Lens 更新记录，了解拼图工作台、专业 EXIF、打印等新功能，下载 Mac 最新版或历史版本安装包。" if is_zh
             else "Read about Collage Studio, Pro EXIF, printing and other changes to Flipic Lens. Download current and previous Mac versions.")
     entries_zh = [
+        ("1.3.0", "2026-12-27", [
+            "全工作台 24 款胶片与风格滤镜系统 + 光学滤镜：内置滤镜由 10 款扩充至 24 款（分为人像 / 胶片 / 复古 / 电影 / 黑白 5 大分类，免费版由 2 款大幅扩充至 8 款覆盖全分类），新增 GPU 实时「黑柔（Black Mist）」与「暗角（Vignette）」滑块；看图器、图片工作台（宫格+大图、单张、胶片条、多图对比）与拼图工作台（支持整页统一滤镜、应用到全部页面及单张独立覆盖/保持原图）全面打通。",
+            "拼图工作台自定义画布像素尺寸：支持在顶栏与右侧「画布」面板自由输入宽 × 高像素（300–12,000 px，支持敲数字/Tab/拖动微调），提供「⇄ 互换宽高」、A4 / A3 / 跨页 2:1 / 横幅一键预设与「将当前尺寸应用到全部页面」（可撤销），标尺、参考线、磁吸对齐、导出与模板全链路同步。",
+            "拼图工作台内置「大缩略图选片器」：点击「+ 导入照片…」直接打开可缩放的大缩略图选片弹窗（100–280 pt 实时调节缩略图大小、快捷切文件夹、空格/双击高清预览、「已在盒中」角标与全选），彻底告别系统打开面板缩略图过小的困扰，同时保留「用系统访达打开…」入口。",
+            "拼图照片调色与高效操作升级：右侧外观面板在不透明度下方新增照片「亮度」滑块（-100% 至 +100%，实时 GPU 曝光调节）；自由画布支持按住 Option（⌥）点击或拖动照片/组合直接原地复制一份；彻底重构画布底色与形状颜色模块，系统取色盘实时联动画布与 #HEX 并内置一键原生屏幕吸管，松手合并单步撤销。",
+            "拼图局部排版按最新拖动顺序智能吸附 + 两图一键互换：在自由画布手动拖动调整顺序（包括将靠后照片拖到前排插队、5 张等非整除张数切换 3×2 / 2×3，或点击「整页重排」）时，严格按最新视觉顺序吸附排布，不再弹回旧的导入顺序；选中两张照片支持右侧与右键一键「⇄ 互换两图位置」。",
+            "全界面细节打磨：修正拼图画布蓝底提示胶囊与多处药丸标签文字垂直偏上的视觉瑕疵；全局新增截断文本自动悬停提示，任意窄按钮或标签文字出现省略号时，鼠标移上去自动浮现完整功能名称。",
+        ]),
         ("1.2.2", "2026-12-27", [
             "拼图工作台多页排版连贯性升级：参考线默认「所有页面共用」（任意页拖拉、移动、删除或撤销，整本画册所有页面同步生效与磁吸对齐；右侧「标尺与辅助线」面板可随时切回「仅当前页」）。",
             "拼图照片盒支持跨页「已使用」标记与一键「只看未用」：已放入任意页面的照片在切换页面后仍会清晰标出已使用，开启「只看未用」即可快速过滤，避免多页画册重复放图；同尺寸页面之间切换时自动保持当前画布缩放倍率与视野位置。",
@@ -4283,6 +4291,14 @@ def render_changelog(lang):
         ]),
     ]
     entries_en = [
+        ("1.3.0", "2026-12-27", [
+            "24 Film & Style Looks + Black Mist & Vignette across every workspace: expanded built-in looks from 10 to 24 across 5 categories (Portrait, Film, Retro, Cinema, B&W) with 8 free looks covering all categories, plus real-time GPU Black Mist and Vignette sliders. Works seamlessly across the Viewer, Photo Workbench (Grid+Preview, Single, Filmstrip, Compare) and Collage Studio (page-wide looks, Apply to All Pages, and per-photo override / Keep Original).",
+            "Custom Canvas Pixel Size in Collage Studio: enter exact W × H pixel dimensions (300–12,000 px with typing or scrub-drag) in the top bar and Canvas inspector, plus Swap W/H, A4 / A3 / 2:1 Spread / Banner presets, and undoable Apply Size to All Pages—synced 1:1 with rulers, guides, snapping, export and templates.",
+            "Built-in Large-Thumbnail Photo Picker in Collage Studio: clicking + Import Photos… opens a resizable large-thumbnail picker with a 100–280 pt zoom slider, folder switcher, Space/double-click Quick Look preview, Already-in-Box badges and Select All, plus a System Finder fallback.",
+            "Collage photo polish & faster workflows: added a GPU Brightness slider (-100% to +100%) right under Opacity; Option (⌥)+click or drag duplicates photos or groups on the Freeform Canvas with one-step Undo; rebuilt the canvas & shape Color Module so the system Color Panel updates the canvas and #HEX live at 60 fps alongside a one-click native screen eyedropper.",
+            "Visual-order grid snapping & one-click Swap Two Photos: local grid layouts (2×3, 3×2, 2×2, strips, custom grids) and page reflow now preserve your latest dragged visual order (even after pulling a photo to the front or switching uneven counts like 5 photos between 3×2 and 2×3) instead of snapping back to import order; select any two photos to swap positions in one click.",
+            "UI alignment & truncation polish: fixed vertical text centering in canvas toast pills and badges across the app, and added an automatic hover tooltip monitor so any truncated button or label reveals its full title on hover.",
+        ]),
         ("1.2.2", "2026-12-27", [
             "Collage Studio multi-page workflow upgrades: reference guides are now shared across all pages by default (drag, move, delete or undo on any page and every page stays aligned; toggle “Share guides across all pages” in the Rulers & Guides inspector to isolate per page).",
             "Cross-page used-photo tracking & Unused filter in Collage Studio: the Photo Box now marks photos placed on any page in the project so multi-page albums never duplicate shots by mistake, with a new “Unused” filter toggle; switching between same-size pages preserves your current canvas zoom and pan.",

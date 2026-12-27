@@ -220,6 +220,9 @@ final class CollageCanvasView: NSView {
 
     /// ⇧ 点击已选中的图：松开鼠标且没有拖动时才取消选择，这样已选中的图可以直接 ⇧ 拖动。
     private var pendingShiftDeselect: Set<UUID>?
+    /// ⌥ + 点击/拖动复制状态：记录当前拖动是否由 Option 复制发起，以及是否真的发生了拖动位移
+    private var optionDuplicatedDuringDrag = false
+    private var optionDuplicateMoved = false
 
     private var dragOp: DragOperation = .none
     private var rotateReadout: String?
@@ -839,6 +842,7 @@ final class CollageCanvasView: NSView {
                         overrideStroke: state.templateStroke,
                         overrideStrokeHex: state.templateStrokeColorHex,
                         overrideCornerRadius: state.templateCornerRadius,
+                        pageFilm: state.pageFilm,
                         showPlaceholder: !chromeHidden
                     )
                 } else if !chromeHidden {
@@ -852,7 +856,7 @@ final class CollageCanvasView: NSView {
                 guard idx < itemRects.count, item.id != hiddenTextItemID else { continue }
                 CollageRenderer.drawItem(
                     item, inFrame: itemRects[idx], canvasHeight: cr.height,
-                    pxScale: pScale, in: ctx, forExport: false, showPlaceholder: !chromeHidden
+                    pxScale: pScale, in: ctx, forExport: false, pageFilm: state.pageFilm, showPlaceholder: !chromeHidden
                 )
             }
             if state.freeformItems.isEmpty && !chromeHidden {
@@ -871,6 +875,7 @@ final class CollageCanvasView: NSView {
                     overrideStroke: state.stripStroke,
                     overrideStrokeHex: state.stripStrokeColorHex,
                     overrideCornerRadius: state.stripCornerRadius,
+                    pageFilm: state.pageFilm,
                     showPlaceholder: !chromeHidden
                 )
             }
@@ -1741,10 +1746,37 @@ final class CollageCanvasView: NSView {
             let selIndices = freeformSelectedIndices
             let r = rects[hit]
 
-            // 单选且处于框内构图态 / ⌥ 按下 / 点击中心甜甜圈 → 平移框内照片！
-            // 拖纸外照片时中心也能抓住，⌥ 或双击仍可调整框内构图。
+            // ⌥ + 点击 / 拖动自由画布上的元素（照片 / 文字 / 形状 / 组合）：立即原地复制一份并随鼠标拖出；
+            // 若仅 ⌥ + 单击未拖动，则在松开鼠标时自动微移 (+2.5%, +2.5%) 让副本清晰可见。
+            if optDown && !toggleSelection && !isEditingContent && !item.isLocked {
+                let (duplicatedState, newIDs, newWholeGids) = cloneSelectedItemsForOptionDuplicate(in: state, selectedIDs: selectedIDs)
+                if !newIDs.isEmpty {
+                    state = duplicatedState
+                    selectedIDs = newIDs
+                    optionDuplicatedDuringDrag = true
+                    optionDuplicateMoved = false
+                    notifySelection()
+                    delegate?.canvasDidPreviewState(duplicatedState)
+                    if let startUnion = selectedUnionNormRect() {
+                        let selItems = state.freeformItems.filter { newIDs.contains($0.id) }
+                        var startFrames: [UUID: CGRect] = [:]
+                        for it in selItems { startFrames[it.id] = it.frame }
+                        var startGBounds: [UUID: CGRect] = [:]
+                        for g in state.freeformGroups where newWholeGids.contains(g.id) {
+                            if let b = g.layoutMeta?.bounds { startGBounds[g.id] = b }
+                        }
+                        dragOp = .moveSelection(itemIDs: newIDs, wholeGroupIDs: newWholeGids, startCanvasPt: cpt,
+                                                startFrames: startFrames, startGroupBounds: startGBounds, startUnion: startUnion)
+                        NSCursor.dragCopy.set()
+                        return
+                    }
+                }
+            }
+
+            // 单选且处于框内构图态 / 点击中心甜甜圈 → 平移框内照片！
+            // 拖纸外照片时中心也能抓住，双击仍可调整框内构图。
             if !toggleSelection, item.isPhotoItem, selIndices.count == 1, let only = selIndices.first,
-               (isEditingContent || optDown || (isOnPaper(item) && isInsideContentGrabber(canvasPt: cpt, frameRect: r))) {
+               (isEditingContent || (isOnPaper(item) && isInsideContentGrabber(canvasPt: cpt, frameRect: r))) {
                 let targetItem = state.freeformItems[only]
                 let imgSize = CGSize(width: max(1, targetItem.imageAspect * 1000), height: 1000)
                 checkTightFitHintIfNeeded(imageSize: imgSize, in: r, item: targetItem)
@@ -1849,6 +1881,9 @@ final class CollageCanvasView: NSView {
         case .moveSelection(let itemIDs, let wholeGids, let startPt, let startFrames, let startGBounds, let startUnion):
             var dxNorm = (cpt.x - startPt.x) / max(1, cr.width)
             var dyNorm = (cpt.y - startPt.y) / max(1, cr.height)
+            if optionDuplicatedDuringDrag && hypot(dxNorm * cr.width, dyNorm * cr.height) > 3 {
+                optionDuplicateMoved = true
+            }
             // ⇧ 点选取消选择时，轻微抖动不算拖动。
             if pendingShiftDeselect != nil {
                 guard hypot(dxNorm * cr.width, dyNorm * cr.height) > 3 else { return }
@@ -2103,6 +2138,8 @@ final class CollageCanvasView: NSView {
         let before = stateBeforeDrag
         defer {
             pendingShiftDeselect = nil
+            optionDuplicatedDuringDrag = false
+            optionDuplicateMoved = false
             dragOp = .none
             stateBeforeDrag = nil
             snapLinesX = []
@@ -2138,13 +2175,38 @@ final class CollageCanvasView: NSView {
                                                                      : L10n.t("collage.guides.move", "移动参考线"))
                 }
             }
-        case .moveSelection:
+        case .moveSelection(let itemIDs, let wholeGids, _, _, _, _):
             if let ids = pendingShiftDeselect {
                 selectedIDs.subtract(ids)
                 notifySelection()
             }
             pendingShiftDeselect = nil
-            if let b = before, b != state {
+            if optionDuplicatedDuringDrag {
+                // 纯 ⌥ + 单击（未拖出明显距离）：自动向右下方微移 2.5%，让用户一眼看到复制出来的副本
+                if !optionDuplicateMoved {
+                    var next = state
+                    let nudgeX: CGFloat = 0.025
+                    let nudgeY: CGFloat = 0.025
+                    for i in next.freeformItems.indices where itemIDs.contains(next.freeformItems[i].id) {
+                        var f = next.freeformItems[i].frame
+                        f.origin.x = min(0.98 - min(0.2, f.width), f.origin.x + nudgeX)
+                        f.origin.y = min(0.98 - min(0.2, f.height), f.origin.y + nudgeY)
+                        next.freeformItems[i].frame = f
+                    }
+                    for gid in wholeGids {
+                        if let gIdx = next.freeformGroups.firstIndex(where: { $0.id == gid }),
+                           var b = next.freeformGroups[gIdx].layoutMeta?.bounds {
+                            b.origin.x += nudgeX
+                            b.origin.y += nudgeY
+                            next.freeformGroups[gIdx].layoutMeta?.bounds = b
+                        }
+                    }
+                    state = next
+                }
+                if let b = before, b != state {
+                    delegate?.canvasDidCommitState(from: b, to: state, actionName: L10n.t("collage.undo.optionDup", "复制图层"))
+                }
+            } else if let b = before, b != state {
                 delegate?.canvasDidCommitState(from: b, to: state, actionName: L10n.t("collage.undo.move", "移动相框"))
             }
         case .rotateSelection:
@@ -2187,6 +2249,55 @@ final class CollageCanvasView: NSView {
                 }
             }
         }
+    }
+
+    /// ⌥ + 点击/拖动复制当前选中的未锁定元素（支持单图、文字、形状、多选及完整嵌套组合）。
+    private func cloneSelectedItemsForOptionDuplicate(
+        in doc: CollageDocumentState,
+        selectedIDs ids: Set<UUID>
+    ) -> (state: CollageDocumentState, newItemIDs: Set<UUID>, newWholeGroupIDs: Set<UUID>) {
+        let picked = doc.freeformItems.filter { ids.contains($0.id) && !$0.isLocked }
+        guard !picked.isEmpty else { return (doc, [], []) }
+
+        var next = doc
+        let wholeGids = fullySelectedGroupIDs(for: Set(picked.map(\.id)))
+        var groupMap: [UUID: UUID] = [:]
+        for gid in wholeGids { groupMap[gid] = UUID() }
+
+        var newWholeGids: Set<UUID> = []
+        for g in doc.freeformGroups where wholeGids.contains(g.id) {
+            guard let newGID = groupMap[g.id] else { continue }
+            var copy = g
+            copy.id = newGID
+            copy.parentID = g.parentID.flatMap { groupMap[$0] }
+            next.freeformGroups.append(copy)
+            newWholeGids.insert(newGID)
+        }
+
+        var newItemIDs: Set<UUID> = []
+        for item in picked {
+            var copy = item
+            copy.id = UUID()
+            copy.sourceSlotID = UUID()
+            copy.groupID = item.groupID.flatMap { groupMap[$0] }
+            if copy.isPhotoItem {
+                next.upsertPhotoSlot(
+                    slotID: copy.sourceSlotID,
+                    url: copy.url,
+                    imageAspect: copy.imageAspect,
+                    contentScale: copy.contentScale,
+                    contentOffset: copy.contentOffset,
+                    fitMode: copy.fitMode,
+                    opacity: copy.opacity,
+                    brightness: copy.brightness,
+                    monochrome: copy.monochrome,
+                    film: copy.film
+                )
+            }
+            next.freeformItems.append(copy)
+            newItemIDs.insert(copy.id)
+        }
+        return (next, newItemIDs, newWholeGids)
     }
 
     // MARK: - ⌘+滚轮缩放画布。普通滚轮浏览长图，其他模式调整框内缩放。
@@ -2613,6 +2724,9 @@ final class CollageCanvasView: NSView {
                 _ = source
                 add(L10n.t("collage.pages.restoreItem", "恢复为模板页内容"), #selector(ctxRestoreMasterItem(_:)), id: state.freeformItems[hit].id)
             }
+            if sels.count == 2 && sels.allSatisfy({ !state.freeformItems[$0].isLocked }) {
+                add(L10n.t("collage.ctx.swapTwo", "互换两图位置"), #selector(ctxSwapTwoItems))
+            }
             add(L10n.t("collage.layers.front", "置于顶层"), #selector(bringToFront))
             add(L10n.t("collage.layers.back", "置于底层"), #selector(sendToBack))
             if sels.count == 1, state.freeformItems[hit].groupID == nil, state.freeformItems[hit].textLayer == nil {
@@ -2761,6 +2875,10 @@ final class CollageCanvasView: NSView {
     @objc private func ctxGroup() { delegate?.canvasDidRequestGroup() }
     @objc private func ctxUngroup() { delegate?.canvasDidRequestUngroup() }
     @objc private func ctxSaveSelToBox() { delegate?.canvasDidRequestSaveSelectionToOutputBox() }
+    @objc private func ctxSwapTwoItems() {
+        CollageWindowController.shared.swapSelectedTwoFreeformItems()
+    }
+
     @objc private func ctxCopyPNG() { delegate?.canvasDidRequestCopySelection(asJPEG: false) }
     @objc private func ctxCopyJPEG() { delegate?.canvasDidRequestCopySelection(asJPEG: true) }
     @objc private func ctxExportPNG() { delegate?.canvasDidRequestExportSelection() }

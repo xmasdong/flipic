@@ -645,13 +645,18 @@ final class FormatMismatchWindowController: NSWindowController {
             targetLabel.lineBreakMode = .byTruncatingMiddle
             targetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-            let badge = NSTextField(labelWithString: " \(item.actual.displayName) ")
+            let badge = NSTextField(labelWithString: item.actual.displayName)
+            let badgeCell = VerticallyCenteredTextFieldCell()
+            badgeCell.horizontalInset = 5
+            badge.cell = badgeCell
             badge.font = .systemFont(ofSize: 10.5, weight: .semibold)
             badge.textColor = .systemOrange
+            badge.alignment = .center
             badge.wantsLayer = true
             badge.layer?.cornerRadius = 4
             badge.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.14).cgColor
             badge.setContentHuggingPriority(.required, for: .horizontal)
+            badge.heightAnchor.constraint(equalToConstant: 18).isActive = true
 
             let rowSpacer = NSView()
             rowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)

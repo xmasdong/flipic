@@ -124,6 +124,56 @@ enum CollageRenderer {
                                          colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 
+    static func effectiveFilm(for item: CollageItem, pageFilm: CollageFilmSpec?) -> CollageFilmSpec? {
+        if let f = item.film {
+            return f.isExplicitNone ? nil : f
+        }
+        if let pf = pageFilm, !pf.isExplicitNone {
+            return pf
+        }
+        return nil
+    }
+
+    private static func effectSuffix(for item: CollageItem, pageFilm: CollageFilmSpec?) -> String {
+        var s = ""
+        if let f = effectiveFilm(for: item, pageFilm: pageFilm), f.strength > 0.005 {
+            s += "#film:\(f.cacheKey)"
+        }
+        if let b = item.brightness, abs(b) > 0.005 {
+            s += "#br:\(Int((min(1, max(-1, b)) * 100).rounded()))"
+        }
+        if item.monochrome == true { s += "#gray" }
+        return s
+    }
+
+    private static func adjustBrightness(_ image: CGImage, amount: CGFloat) -> CGImage? {
+        let clamped = min(1.0, max(-1.0, amount))
+        let source = CIImage(cgImage: image)
+        // 用曝光曲线（±1.5 EV）调节亮度，比纯加减偏移更自然、暗部不发灰
+        let adjusted = source.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: clamped * 1.5])
+        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        return colorContext.createCGImage(adjusted, from: source.extent, format: .RGBA8, colorSpace: space)
+    }
+
+    private static func applyItemEffects(_ image: CGImage, item: CollageItem, pageFilm: CollageFilmSpec?) -> CGImage? {
+        var out: CGImage = image
+        #if FLIPIC_PRO
+        if let f = effectiveFilm(for: item, pageFilm: pageFilm), f.strength > 0.005, FilmLook.named(f.lookID) != nil {
+            let settings = FilmSettings(lookID: f.lookID, strength: f.strength, mist: f.mist, vignette: f.vignette)
+            if let filmed = FilmRenderer.render(out, settings: settings, maxLongEdge: nil, seed: FilmSeed.seed(for: item.url)) {
+                out = filmed
+            }
+        }
+        #endif
+        if let b = item.brightness, abs(b) > 0.005, let lit = adjustBrightness(out, amount: b) {
+            out = lit
+        }
+        if item.monochrome == true {
+            return gray(out)
+        }
+        return out
+    }
+
     static func cachedThumbnail(for url: URL) -> CGImage? {
         previewCache.object(forKey: "\(url.path)#200" as NSString)?.cg
     }
@@ -139,8 +189,8 @@ enum CollageRenderer {
     }
 
     /// 画布要的档位还没好或被淘汰时，退而求其次用任何已有的档位（大的优先），宁可略糊也不要一片灰。
-    static func cachedPreview(for item: CollageItem) -> CGImage? {
-        let suffix = item.monochrome == true ? "#gray" : ""
+    static func cachedPreview(for item: CollageItem, pageFilm: CollageFilmSpec? = nil) -> CGImage? {
+        let suffix = effectSuffix(for: item, pageFilm: pageFilm)
         for size in [1200, 2000, 640, 512, 400, 384, 200] {
             let key = "\(item.url.path)#\(size)" + suffix
             if Thread.isMainThread, let held = pinned[key] { return held.image }
@@ -149,10 +199,11 @@ enum CollageRenderer {
         return nil
     }
 
-    private static func preview(_ item: CollageItem, maxPixel: Int) -> CGImage? {
+    private static func preview(_ item: CollageItem, maxPixel: Int, pageFilm: CollageFilmSpec?) -> CGImage? {
         let base = "\(item.url.path)#\(maxPixel)"
-        let mono = item.monochrome == true
-        let name = mono ? base + "#gray" : base
+        let suffix = effectSuffix(for: item, pageFilm: pageFilm)
+        let name = base + suffix
+        let hasEffect = !suffix.isEmpty
         let onMain = Thread.isMainThread
         if onMain, !debugPinDisabled, var held = pinned[name] {
             held.generation = drawGeneration
@@ -169,14 +220,14 @@ enum CollageRenderer {
         CollageDiag.miss(name)
         guard onMain else {
             guard let cg = loadCGImage(url: item.url, maxPixel: maxPixel, useCache: true) else { return nil }
-            return mono ? gray(cg) : cg
+            return hasEffect ? applyItemEffects(cg, item: item, pageFilm: pageFilm) : cg
         }
         if !failed.contains(name), pending.insert(name).inserted {
             previewQueue.addOperation {
                 let image = autoreleasepool { () -> CGImage? in
                     guard let src = loadCGImage(url: item.url, maxPixel: maxPixel, store: store) else { return nil }
-                    guard mono else { return src }
-                    guard let cg = gray(src) else { return nil }
+                    guard hasEffect else { return src }
+                    guard let cg = applyItemEffects(src, item: item, pageFilm: pageFilm) else { return nil }
                     store.images.setObject(ImageBox(cg), forKey: name as NSString, cost: cg.bytesPerRow * cg.height)
                     return cg
                 }
@@ -196,8 +247,9 @@ enum CollageRenderer {
                 }
             }
         }
-        // 灰度生成期间不可闪回原色。不同预览尺寸之间尽量复用同效果的缓存。
-        return cachedPreview(for: item)
+        // 效果生成期间尽量复用同效果缓存；若首次切换滤镜暂无缓存则短暂用原图兜底以免画布变灰。
+        return cachedPreview(for: item, pageFilm: pageFilm)
+            ?? (item.monochrome == true ? nil : cachedPreview(for: item, pageFilm: nil))
     }
 
     /// 仅主线程切换会话。清掉共享预览、画布固定图、尺寸和失败记录。
@@ -336,6 +388,9 @@ enum CollageRenderer {
     static func canvasPixelSize(for state: CollageDocumentState, highResScale: CGFloat = 1.0) -> CGSize {
         if state.mode == .strip {
             return stripLayout(for: state, highResScale: highResScale).canvasSize
+        }
+        if state.canvasPreset == .custom {
+            return CollageCanvasPreset.custom.pixelSize(customSize: state.effectiveCustomCanvasSize, highResScale: highResScale)
         }
         var bgAR = state.retainedBackgroundAspect
         if state.canvasPreset == .followBackground, case .image(let url) = state.background {
@@ -499,6 +554,7 @@ enum CollageRenderer {
         overrideStroke: CollageStrokePreset? = nil,
         overrideStrokeHex: String? = nil,
         overrideCornerRadius: CGFloat? = nil,
+        pageFilm: CollageFilmSpec? = nil,
         thumbnail: Bool = false,
         showPlaceholder: Bool = false,
         didFailDecode: UnsafeMutablePointer<Bool>? = nil
@@ -540,10 +596,10 @@ enum CollageRenderer {
             : (viewEdge <= 95 ? 200 : (viewEdge < 190 ? 384 : 1200))
         let cgImg: CGImage? = {
             if item.textLayer != nil || item.isShapeOnly { return nil }
-            if !forExport { return preview(item, maxPixel: neededMaxPx) }
+            if !forExport { return preview(item, maxPixel: neededMaxPx, pageFilm: pageFilm) }
             let pixels = thumbnail ? min(512, max(96, Int(viewEdge * 1.5))) : neededMaxPx
             guard let cg = loadCGImage(url: item.url, maxPixel: pixels, useCache: thumbnail) else { return nil }
-            return item.monochrome == true ? gray(cg) : cg
+            return applyItemEffects(cg, item: item, pageFilm: pageFilm)
         }()
 
         ctx.saveGState()
@@ -738,6 +794,7 @@ enum CollageRenderer {
                     overrideStroke: state.templateStroke,
                     overrideStrokeHex: state.templateStrokeColorHex,
                     overrideCornerRadius: state.templateCornerRadius,
+                    pageFilm: state.pageFilm,
                     thumbnail: thumbnail, showPlaceholder: showPlaceholders, didFailDecode: &hadDecodeFailure
                 )
             }
@@ -757,6 +814,7 @@ enum CollageRenderer {
                     pxScale: pxScale,
                     in: ctx,
                     forExport: true,
+                    pageFilm: state.pageFilm,
                     thumbnail: thumbnail, showPlaceholder: showPlaceholders, didFailDecode: &hadDecodeFailure
                 )
             }
@@ -784,6 +842,7 @@ enum CollageRenderer {
                     overrideStroke: state.stripStroke,
                     overrideStrokeHex: state.stripStrokeColorHex,
                     overrideCornerRadius: state.stripCornerRadius,
+                    pageFilm: state.pageFilm,
                     thumbnail: thumbnail, showPlaceholder: showPlaceholders, didFailDecode: &hadDecodeFailure
                 )
             }
@@ -885,6 +944,7 @@ enum CollageRenderer {
                 pxScale: highResScale * factor,
                 in: ctx,
                 forExport: true,
+                pageFilm: state.pageFilm,
                 thumbnail: thumbnail, didFailDecode: &hadDecodeFailure
             )
         }

@@ -29,6 +29,12 @@ COPY = {
 # snapshot as the installer links. Existing translated entries take priority.
 RECENT = {
     "zh-hant": {
+        "1.3.0": [
+            "全工作台 24 款膠片與風格濾鏡升級（人像 / 膠片 / 復古 / 電影 / 黑白五大分類，免費版由 2 款擴充至 8 款），新增 GPU 即時「黑柔（Black Mist）」與「暗角」光学濾鏡；照片工作台與拼貼工作台（整頁與單張獨立濾鏡）全面打通。",
+            "拼貼工作台新增自訂畫布像素尺寸（300–12,000 px、一鍵互換寬高、A4/A3/跨頁 2:1/橫幅預設與套用至全部頁面），並內建可縮放「大縮圖選片器」（100–280 pt 縮圖滑桿、空白鍵預覽與已入盒標記）。",
+            "拼貼自由畫布體驗全面打磨：新增照片「亮度」調整（-100%～+100%）、按住 Option 拖曳/點擊快速複製、重構即時預覽吸管取色模組（支援系統取色盤即時連動與單步復原）。",
+            "拼貼局部排版與整頁重排升級為依最新拖曳後的視覺順序排佈（插隊至前排、非整除張數切換 3×2/2×3 皆不跳序），新增兩圖一鍵「⇄ 互換位置」；修正介面膠囊垂直置中並為所有省略按鈕加上完整標題懸停提示。",
+        ],
         "1.2.2": [
             "拼貼工作台多頁排版升級：參考線預設「所有頁面共用」（任一頁拖拉、移動、刪除或復原，全畫冊同步對齊；可在右側「尺規與輔助線」隨時切回單頁）。",
             "照片盒支援跨頁「已使用」標記與一鍵「只看未用」過濾，避免多頁畫冊誤放重複照片；同尺寸頁面切換時自動保持目前的畫布縮放倍率與捲動位置。",
@@ -88,6 +94,12 @@ RECENT = {
         "1.0.88": ["可在設定中啟用彩色格式標記，並調整顯示位置。Finder 也會依照片格式顯示不同的檔案圖像。"],
     },
     "ja": {
+        "1.3.0": [
+            "24種のフィルム＆スタイルフィルタへ大幅拡充（ポートレート／フィルム／レトロ／シネマ／モノクロの5分類、無料版も2種→8種に拡大）。GPU処理の「ブラックミスト」と「周辺減光」を新設し、ビューア・写真ワークベンチ・コラージュ（ページ全体＆写真個別）で統一利用できます。",
+            "コラージュにカスタム画布ピクセルサイズ（300–12,000 px・縦横入替・A4/A3/見開き 2:1/バナー・全ページ適用）と、100–280 pt で拡大できる大サムネイル写真ピッカー（スペースプレビュー・配置済みバッジ付き）を追加しました。",
+            "コラージュ自由配置に写真の「明るさ」スライダー（-100%〜+100%）、Option ドラッグ／クリック複製、リアルタイム連動＆スポイト対応の新カラーモジュールを搭載しました。",
+            "局部グリッド切替（3×2 ↔ 2×3 など）と全体再配置をドラッグ後の最新視覚順で整列するよう刷新し、2枚選択時のワンクリック「位置を入れ替え」を追加。UIバッジの中央揃えと省略ボタンのツールチップ表示も改善しました。",
+        ],
         "1.2.2": [
             "コラージュの複数ページ編集を強化：ガイドラインが初期設定で「全ページ共有」になり、どのページで追加・移動・削除・取り消ししても全ページに同期します（右側パネルで単一ページ切替可）。",
             "写真ボックスの使用済みバッジが全ページ横断になり、「未使用のみ」フィルタを追加して重複配置を防止。同サイズページ間の移動では現在のズーム倍率と表示位置を維持します。",
@@ -147,6 +159,12 @@ RECENT = {
         "1.0.88": ["設定で形式別のカラーバッジを有効にし、位置を変更できます。Finder にも形式別のアイコンを追加しました。"],
     },
     "ko": {
+        "1.3.0": [
+            "24종 필름·스타일 필터로 대폭 확장(인물·필름·레트로·시네마·흑백 5개 분류, 무료 필터 2종→8종 확대) 및 GPU '블랙 미스트'·'비네트' 광학 필터 추가. 뷰어, 사진 작업대, 콜라주(전체 페이지 및 사진별 개별 필터) 어디서나 실시간 적용됩니다.",
+            "콜라주에 사용자 지정 캔버스 픽셀 크기(300–12,000 px, 가로·세로 전환, A4/A3/펼침면 2:1/배너 프리셋, 전체 페이지 적용)와 100–280 pt 확대 가능한 큰 썸네일 사진 선택기를 추가했습니다.",
+            "콜라주 자유 배치에 사진 '밝기' 슬라이더(-100%~+100%), Option 드래그/클릭 복제, 실시간 미리보기 및 스포이드를 지원하는 새 색상 모듈을 도입했습니다.",
+            "부분 그리드 전환(3×2 ↔ 2×3 등)과 전체 재배치가 최신 드래그 시각 순서를 그대로 유지하도록 개선하고, 2장 선택 시 원클릭 위치 바꾸기와 말줄임 버튼 자동 툴팁을 추가했습니다.",
+        ],
         "1.2.2": [
             "콜라주 다중 페이지 편집 강화: 안내선이 기본으로 '모든 페이지 공유'로 동작해 어느 페이지에서 추가·이동·삭제·실행 취소해도 전체 페이지에 동기화됩니다(오른쪽 패널에서 개별 페이지 전환 가능).",
             "사진 상자의 '사용됨' 배지가 모든 페이지를 기준으로 표시되며 '미사용만' 필터를 추가해 중복 배치를 방지합니다. 같은 크기의 페이지 전환 시 현재 캔버스 확대 배율과 위치를 유지합니다.",
@@ -206,6 +224,12 @@ RECENT = {
         "1.0.88": ["설정에서 파일 형식별 색상 배지를 켜고 위치를 바꿀 수 있습니다. Finder에도 형식별 아이콘을 추가했습니다."],
     },
     "de": {
+        "1.3.0": [
+            "24 Film- und Stil-Looks in 5 Kategorien (kostenlos von 2 auf 8 erweitert) plus GPU-Filter „Black Mist“ und „Vignette“ – jetzt einheitlich im Bildbetrachter, im Foto-Arbeitsbereich und im Collage-Studio (pro Seite oder Einzelfoto).",
+            "Collage-Studio unterstützt nun eigene Pixelmaße (300–12.000 px, Hoch/Quer-Tausch, A4/A3/2:1/Banner-Vorlagen, auf alle Seiten anwenden) sowie eine neue Großvorschau-Fotoauswahl (100–280 pt stufenlos zoombar).",
+            "Neue Helligkeitssteuerung (-100 % bis +100 %), schnelles Duplizieren per Option+Klick/Ziehen sowie ein runderneuertes Farbsystem mit Live-Farbrad und nativer Bildschirm-Pipette.",
+            "Raster-Schnelllayouts (z. B. 3×2 ↔ 2×3) und Seiten-Neuanordnung behalten jetzt exakt die zuletzt gezogene visuelle Reihenfolge bei; hinzu kommen 1-Klick-Tausch für zwei Fotos und automatische Tooltips für gekürzte Schaltflächen.",
+        ],
         "1.2.2": [
             "Mehrseiten-Collagen verbessert: Hilfslinien gelten standardmäßig für alle Seiten (Erstellen, Verschieben, Löschen und Widerrufen synchronisieren sich sofort; im rechten Panel umschaltbar).",
             "Die „Verwendet“-Markierung in der Fotobox prüft jetzt alle Seiten des Projekts, plus neuer „Unbenutzt“-Filter gegen doppelte Fotos; beim Wechsel zwischen gleich großen Seiten bleiben Zoom und Ausschnitt erhalten.",
@@ -265,6 +289,12 @@ RECENT = {
         "1.0.88": ["Farbige Formatkennzeichnungen können in den Einstellungen aktiviert und positioniert werden. Auch der Finder erhält formatspezifische Dateisymbole."],
     },
     "fr": {
+        "1.3.0": [
+            "24 filtres film et styles en 5 catégories (8 gratuits au lieu de 2) avec effets GPU « Black Mist » et « Vignettage », désormais disponibles partout : visionneuse, Atelier photo et Studio Collage (page entière ou photo individuelle).",
+            "Studio Collage ajoute les dimensions personnalisées en pixels (300–12 000 px, inversion L/H, formats A4/A3/2:1/bannière, appliquer à toutes les pages) et un sélecteur de photos à grandes vignettes réglables (100–280 pt).",
+            "Nouveau curseur de luminosité (-100 % à +100 %), duplication rapide par Option + clic/glisser et module couleur refondu avec synchronisation en direct et pipette native.",
+            "Les grilles rapides (3×2 ↔ 2×3, etc.) et la réorganisation de page conservent désormais l’ordre visuel exact après vos déplacements ; ajout de l’échange en un clic de deux photos et d’infobulles automatiques sur les boutons tronqués.",
+        ],
         "1.2.2": [
             "Collages multipages : les repères sont désormais partagés sur toutes les pages par défaut (ajout, déplacement, suppression et annulation synchronisés ; option désactivable dans l’inspecteur).",
             "La boîte à photos suit les images utilisées sur l’ensemble des pages avec un nouveau filtre « Non utilisées » pour éviter les doublons ; le zoom et la position du canevas sont conservés entre pages de même format.",
@@ -324,6 +354,12 @@ RECENT = {
         "1.0.88": ["Les réglages permettent d’activer et de positionner les badges de couleur par format. Le Finder affiche aussi des icônes propres à chaque format."],
     },
     "es": {
+        "1.3.0": [
+            "24 estilos y filtros de película en 5 categorías (8 gratuitos en lugar de 2) más filtros ópticos GPU «Black Mist» y «Viñeta», ahora disponibles en el visor, la Mesa de trabajo y el Estudio de collage (por página o foto individual).",
+            "Estudio de collage añade lienzo en píxeles personalizado (300–12 000 px, intercambio ancho/alto, A4/A3/2:1/banner y aplicar a todas las páginas) junto a un nuevo selector con miniaturas grandes ampliables (100–280 pt).",
+            "Nuevo control de brillo (-100 % a +100 %), duplicado rápido con Option + clic/arrastre y módulo de color rediseñado con vista previa en vivo y cuentagotas nativo.",
+            "Las cuadrículas rápidas (3×2 ↔ 2×3, etc.) y la redistribución de página respetan ahora el último orden visual arrastrado; se añade intercambio de dos fotos en un clic y descripciones emergentes automáticas en botones truncados.",
+        ],
         "1.2.2": [
             "Collages multipágina mejorados: las guías se comparten por defecto en todas las páginas (crear, mover, borrar o deshacer se sincroniza al instante; ajustable en el panel derecho).",
             "La bandeja marca las fotos usadas en cualquier página del proyecto y añade el filtro «Sin usar» para evitar duplicados; al cambiar entre páginas del mismo tamaño se conserva el zoom actual.",

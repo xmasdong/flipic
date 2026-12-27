@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.3.0",
+    "tag": "v1.3.0",
+    "date": "2026-12-27",
+    "size_bytes": 17755124,
+    "dmg_url": "https://github.com/xmasdong/flipic/releases/download/v1.3.0/Flipic.dmg",
+    "release_url": "https://github.com/xmasdong/flipic/releases/tag/v1.3.0"
+  },
+  {
     "version": "1.2.2",
     "tag": "v1.2.2",
     "date": "2026-12-27",

@@ -47,6 +47,10 @@ enum CollageCanvasPreset: String, CaseIterable, Codable {
     case r16x9  // 横版海报 / 电影
     case r9x16  // 手机全屏海报
     case followBackground // 跟随底图比例（短边保底 >= 2160px）
+    case custom // 自定义画布像素宽高（300...12000 px）
+
+    static let minCustomSide: Int = 300
+    static let maxCustomSide: Int = 12000
 
     var label: String {
         switch self {
@@ -58,6 +62,7 @@ enum CollageCanvasPreset: String, CaseIterable, Codable {
         case .r16x9: return "16:9"
         case .r9x16: return "9:16"
         case .followBackground: return L10n.t("collage.ratio.followBg", "跟随底图")
+        case .custom: return L10n.t("collage.ratio.custom", "自定义")
         }
     }
 
@@ -71,11 +76,12 @@ enum CollageCanvasPreset: String, CaseIterable, Codable {
         case .r16x9: return L10n.t("collage.ratio.16x9", "16:9 横海报")
         case .r9x16: return L10n.t("collage.ratio.9x16", "9:16 竖海报")
         case .followBackground: return L10n.t("collage.ratio.followBg", "跟随底图")
+        case .custom: return L10n.t("collage.ratio.customSub", "自定义宽 × 高")
         }
     }
 
     /// 导出 1× 基准像素尺寸（单位与界面所有 px 参数 1:1 严格一致！）
-    func pixelSize(backgroundAspect: CGFloat? = nil, highResScale: CGFloat = 1.0) -> CGSize {
+    func pixelSize(backgroundAspect: CGFloat? = nil, customSize: CGSize? = nil, highResScale: CGFloat = 1.0) -> CGSize {
         let base: CGSize
         switch self {
         case .r3x4:  base = CGSize(width: 2160, height: 2880)
@@ -94,6 +100,11 @@ enum CollageCanvasPreset: String, CaseIterable, Codable {
                 let h: CGFloat = 2160
                 base = CGSize(width: (h * ar).rounded(), height: h)
             }
+        case .custom:
+            let lo = CGFloat(Self.minCustomSide), hi = CGFloat(Self.maxCustomSide)
+            let w = min(hi, max(lo, (customSize?.width ?? 2400).rounded()))
+            let h = min(hi, max(lo, (customSize?.height ?? 1800).rounded()))
+            base = CGSize(width: w, height: h)
         }
         return CGSize(width: (base.width * highResScale).rounded(),
                       height: (base.height * highResScale).rounded())
@@ -349,6 +360,24 @@ struct CollageReusableGroupPayload: Equatable, Codable {
     var nestedGroups: [CollageGroup]? = nil
 }
 
+/// 拼图页面或单张照片的非破坏性滤镜配置（nil = 未设 / 跟随页面；lookID == "__none__" = 显式覆盖页面滤镜、保持原图）
+struct CollageFilmSpec: Equatable, Codable {
+    static let explicitNoneID = "__none__"
+    var lookID: String
+    var strength: Float = 1.0
+    var mist: Float?
+    var vignette: Float?
+
+    var isExplicitNone: Bool { lookID == Self.explicitNoneID }
+
+    var cacheKey: String {
+        let s = Int((min(max(strength, 0), 1) * 100).rounded())
+        let m = mist.map { String(Int((min(max($0, 0), 1) * 100).rounded())) } ?? "-"
+        let v = vignette.map { String(Int((min(max($0, 0), 1) * 100).rounded())) } ?? "-"
+        return "\(lookID)@\(s)_\(m)_\(v)"
+    }
+}
+
 /// 画布上的单个照片相框项（自由拼、模板格、长图条目统一使用）
 struct CollageItem: Equatable, Codable, Identifiable {
     var id: UUID = UUID()
@@ -368,9 +397,11 @@ struct CollageItem: Equatable, Codable, Identifiable {
     var contentOffset: CGPoint = .zero
     var fitMode: CollageFitMode = .fill
     var aspectLock: CollageFrameAspect = .free
-    // 旧版保存的组合中这三项为空，默认原色、不透明。
+    // 旧版保存的组合中这几项为空，默认原色、不透明、正常亮度、无滤镜覆盖。
     var opacity: CGFloat?
+    var brightness: CGFloat?
     var monochrome: Bool?
+    var film: CollageFilmSpec?
     var textLayer: CollageTextLayer?
     var shapeLayer: CollageShapeLayer?
     var strokePreset: CollageStrokePreset = .none
@@ -841,12 +872,13 @@ enum CollageTemplates {
         explicitBounds: CGRect? = nil,
         existingGroupID: UUID? = nil,
         bringToFront: Bool = false,
-        cellAspect: CollageFrameAspect? = nil
+        cellAspect: CollageFrameAspect? = nil,
+        preserveOrder: Bool = true
     ) -> (newState: CollageDocumentState, groupID: UUID) {
         var next = state
         let idSet = Set(targetIDs)
-        let memberIndices = next.freeformItems.indices.filter { idSet.contains(next.freeformItems[$0].id) }
-        guard !memberIndices.isEmpty else {
+        let rawIndices = next.freeformItems.indices.filter { idSet.contains(next.freeformItems[$0].id) }
+        guard !rawIndices.isEmpty else {
             return (state, existingGroupID ?? UUID())
         }
 
@@ -855,8 +887,8 @@ enum CollageTemplates {
         if let exp = explicitBounds {
             regionNorm = exp
         } else {
-            var u = next.freeformItems[memberIndices[0]].frame
-            for idx in memberIndices.dropFirst() {
+            var u = next.freeformItems[rawIndices[0]].frame
+            for idx in rawIndices.dropFirst() {
                 u = u.union(next.freeformItems[idx].frame)
             }
             // Stay within the original selection. Enlarging even one side
@@ -867,11 +899,11 @@ enum CollageTemplates {
         // Manual layout is atomic. Never silently change the requested grid
         // or leave some of the selected photos at their old positions.
         let spec = kind.spec
-        guard spec.count >= memberIndices.count else { return (state, existingGroupID ?? UUID()) }
+        guard spec.count >= rawIndices.count else { return (state, existingGroupID ?? UUID()) }
         let oldMeta = existingGroupID.flatMap { id in next.freeformGroups.first { $0.id == id }?.layoutMeta }
         let isStrip = spec.regularGrid.map { $0.cols == 1 || $0.rows == 1 } ?? false
-        let sharedAspect = state.freeformItems[memberIndices[0]].aspectLock
-        let uniform = memberIndices.allSatisfy { state.freeformItems[$0].aspectLock == sharedAspect }
+        let sharedAspect = state.freeformItems[rawIndices[0]].aspectLock
+        let uniform = rawIndices.allSatisfy { state.freeformItems[$0].aspectLock == sharedAspect }
         // Avoid extreme crops in a single row or column. A fresh rectangular
         // grid still defaults to equal slots unless a ratio was set explicitly.
         let initial: CollageFrameAspect = uniform && sharedAspect != .free && sharedAspect != .original
@@ -885,6 +917,13 @@ enum CollageTemplates {
         )
         let rects = resolvedCellRects(for: spec, in: regionPx, marginH: 0, marginV: 0,
                                       spacingH: spacingH, spacingV: spacingV)
+        // 用户主动点击局部版式（如 3×2 / 2×3 / 杂志版式）时，按画布上当前的视觉位置分配格子：
+        // - 同形状重排/半对齐整理：用匈牙利算法全局最小距离匹配，每张图就近吸进最近的格子；
+        // - 跨行列拓扑切换（如 3×2 → 2×3）：按当前视觉阅读顺序（从上到下、从左到右）顺次重排，绝不弹回旧导入顺序！
+        let memberIndices = preserveOrder
+            ? rawIndices
+            : orderMembersSpatially(rawIndices, items: state.freeformItems, targetCells: Array(rects.prefix(rawIndices.count)),
+                                    targetSpec: spec, canvasSize: canvasSize)
         let cellPxRects = lockCellAspects(rects, spec: spec, aspect: aspect,
                                           members: memberIndices.map { state.freeformItems[$0] })
         guard cellPxRects.count == memberIndices.count else { return (state, existingGroupID ?? UUID()) }
@@ -923,17 +962,194 @@ enum CollageTemplates {
             }
         }
 
-        // 仅在首次创建局部排版组合时按需提到最上层；缩放/调间距/复用重排绝不改变 z 序！
+        // 仅在首次创建局部排版组合时按需提到最上层；否则原地按新格子顺序回填同组槽位（不改相对其他图层的 z 序），
+        // 确保后续拖间距/缩放/切换比例始终保持这次确立的新视觉顺序！
         if bringToFront {
             let groupedSet = Set(memberIndices)
             let others = next.freeformItems.enumerated().compactMap { groupedSet.contains($0.offset) ? nil : $0.element }
             let grouped = memberIndices.map { next.freeformItems[$0] }
             next.freeformItems = others + grouped
+        } else if !preserveOrder && memberIndices != rawIndices {
+            let reordered = memberIndices.map { next.freeformItems[$0] }
+            for (pos, item) in zip(rawIndices, reordered) {
+                next.freeformItems[pos] = item
+            }
         }
 
         // 清理已空掉的旧组合
         next.pruneEmptyGroups()
         return (next, gid)
+    }
+
+    /// 计算画布上的视觉阅读顺序（按行从上到下聚类，同行从左到右排序）：
+    /// - 全部叠在同一点（刚批量拖入尚未散开）时保留原始顺序；
+    /// - 兼容同排混放高竖图与横图（顶边对齐且纵向重叠超过较矮图 55% 时视为同一行）。
+    static func visualReadingOrder(
+        _ rawIndices: [Int],
+        items: [CollageItem],
+        canvasSize: CGSize
+    ) -> [Int] {
+        let n = rawIndices.count
+        guard n > 1 else { return rawIndices }
+
+        let framesPx: [CGRect] = rawIndices.map { idx in
+            let f = items[idx].frame
+            return CGRect(
+                x: f.minX * canvasSize.width,
+                y: f.minY * canvasSize.height,
+                width: max(1, f.width * canvasSize.width),
+                height: max(1, f.height * canvasSize.height)
+            )
+        }
+        let centers = framesPx.map { CGPoint(x: $0.midX, y: $0.midY) }
+        let minX = centers.map(\.x).min() ?? 0, maxX = centers.map(\.x).max() ?? 0
+        let minY = centers.map(\.y).min() ?? 0, maxY = centers.map(\.y).max() ?? 0
+        if max(maxX - minX, maxY - minY) < 12 { return rawIndices }
+
+        let heights = framesPx.map(\.height).sorted()
+        let medH = heights[heights.count / 2]
+        let rowTol = max(16, medH * 0.45)
+
+        let byY = (0..<n).sorted { a, b in
+            if abs(centers[a].y - centers[b].y) > 0.5 { return centers[a].y < centers[b].y }
+            if abs(centers[a].x - centers[b].x) > 0.5 { return centers[a].x < centers[b].x }
+            return a < b
+        }
+
+        struct RowBand {
+            var members: [Int]
+            var meanY: CGFloat
+            var meanTop: CGFloat
+            var meanBottom: CGFloat
+            var meanH: CGFloat
+        }
+        var rows: [RowBand] = []
+        for k in byY {
+            let fr = framesPx[k]
+            if var last = rows.last {
+                let nearCenter = abs(fr.midY - last.meanY) <= rowTol
+                let overlap = min(fr.maxY, last.meanBottom) - max(fr.minY, last.meanTop)
+                let shorter = max(1, min(fr.height, last.meanH))
+                let sameTopBand = overlap >= shorter * 0.55 && abs(fr.minY - last.meanTop) <= rowTol
+                if nearCenter || sameTopBand {
+                    last.members.append(k)
+                    let cnt = CGFloat(last.members.count)
+                    last.meanY = last.members.map { framesPx[$0].midY }.reduce(0, +) / cnt
+                    last.meanTop = last.members.map { framesPx[$0].minY }.reduce(0, +) / cnt
+                    last.meanBottom = last.members.map { framesPx[$0].maxY }.reduce(0, +) / cnt
+                    last.meanH = last.members.map { framesPx[$0].height }.reduce(0, +) / cnt
+                    rows[rows.count - 1] = last
+                    continue
+                }
+            }
+            rows.append(RowBand(members: [k], meanY: fr.midY, meanTop: fr.minY, meanBottom: fr.maxY, meanH: fr.height))
+        }
+        for i in rows.indices {
+            rows[i].members.sort { a, b in
+                if abs(centers[a].x - centers[b].x) > 0.5 { return centers[a].x < centers[b].x }
+                if abs(centers[a].y - centers[b].y) > 0.5 { return centers[a].y < centers[b].y }
+                return a < b
+            }
+        }
+        return rows.flatMap(\.members).map { rawIndices[$0] }
+    }
+
+    /// 按画布视觉位置为局部模板分配格子：
+    /// 1) 刚批量拖入且全叠在同一点时，沿用原始顺序；
+    /// 2) 规则行列网格（2×3 / 3×2 / 2×2 / 横排 / 竖排 / 自定义行列）：严格遵循最新拖动后的视觉阅读顺序
+    ///    （横排直接按左→右，竖排直接按上→下，多行网格按上→下、左→右），确保拖到靠前位置的照片绝不跳序；
+    /// 3) 非规则杂志/主副图版式（如左大右二、上大下二）：用精确匈牙利算法求全局最近格子匹配。
+    static func orderMembersSpatially(
+        _ rawIndices: [Int],
+        items: [CollageItem],
+        targetCells: [CGRect],
+        targetSpec: CollageTemplateSpec,
+        canvasSize: CGSize
+    ) -> [Int] {
+        let n = rawIndices.count
+        guard n > 1, targetCells.count == n else { return rawIndices }
+
+        let centers: [CGPoint] = rawIndices.map { idx in
+            let f = items[idx].frame
+            return CGPoint(x: f.midX * canvasSize.width, y: f.midY * canvasSize.height)
+        }
+        let minX = centers.map(\.x).min() ?? 0, maxX = centers.map(\.x).max() ?? 0
+        let minY = centers.map(\.y).min() ?? 0, maxY = centers.map(\.y).max() ?? 0
+        if max(maxX - minX, maxY - minY) < 12 { return rawIndices }
+
+        if let tg = targetSpec.regularGrid {
+            if tg.rows == 1 {
+                return (0..<n).sorted { a, b in
+                    if abs(centers[a].x - centers[b].x) > 0.5 { return centers[a].x < centers[b].x }
+                    if abs(centers[a].y - centers[b].y) > 0.5 { return centers[a].y < centers[b].y }
+                    return a < b
+                }.map { rawIndices[$0] }
+            }
+            if tg.cols == 1 {
+                return (0..<n).sorted { a, b in
+                    if abs(centers[a].y - centers[b].y) > 0.5 { return centers[a].y < centers[b].y }
+                    if abs(centers[a].x - centers[b].x) > 0.5 { return centers[a].x < centers[b].x }
+                    return a < b
+                }.map { rawIndices[$0] }
+            }
+            return visualReadingOrder(rawIndices, items: items, canvasSize: canvasSize)
+        }
+
+        // 不规则主副图/杂志版式：常规 2…40 张用精确匈牙利算法做全局最小移动距离匹配
+        guard n <= 40 else {
+            return visualReadingOrder(rawIndices, items: items, canvasSize: canvasSize)
+        }
+        let slotCenters = targetCells.map { CGPoint(x: $0.midX, y: $0.midY) }
+        var cost = Array(repeating: Array(repeating: 0.0, count: n), count: n)
+        for i in 0..<n {
+            for j in 0..<n {
+                let dx = Double(centers[i].x - slotCenters[j].x)
+                let dy = Double(centers[i].y - slotCenters[j].y)
+                cost[i][j] = dx * dx + dy * dy
+            }
+        }
+        let slotToMember = solveHungarian(cost: cost)
+        return slotToMember.map { rawIndices[$0] }
+    }
+
+    /// 精确匈牙利算法（Jonker-Volgenant / Kuhn-Munkres O(n^3)）：
+    /// 输入 cost[item][slot]，返回 result[slot] = 分配到该 slot 的 item 下标（总距离全局最小）。
+    private static func solveHungarian(cost: [[Double]]) -> [Int] {
+        let n = cost.count
+        guard n > 0 else { return [] }
+        var u = Array(repeating: 0.0, count: n + 1)
+        var v = Array(repeating: 0.0, count: n + 1)
+        var p = Array(repeating: 0, count: n + 1)
+        var way = Array(repeating: 0, count: n + 1)
+        for i in 1...n {
+            p[0] = i
+            var j0 = 0
+            var minv = Array(repeating: Double.infinity, count: n + 1)
+            var used = Array(repeating: false, count: n + 1)
+            repeat {
+                used[j0] = true
+                let i0 = p[j0]
+                var delta = Double.infinity
+                var j1 = 0
+                for j in 1...n where !used[j] {
+                    let cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j] { minv[j] = cur; way[j] = j0 }
+                    if minv[j] < delta { delta = minv[j]; j1 = j }
+                }
+                for j in 0...n {
+                    if used[j] { u[p[j]] += delta; v[j] -= delta }
+                    else { minv[j] -= delta }
+                }
+                j0 = j1
+            } while p[j0] != 0
+            repeat {
+                let j1 = way[j0]
+                p[j0] = p[j1]
+                j0 = j1
+            } while j0 != 0
+        }
+        // p[slot(1..n)] = item(1..n)
+        return (1...n).map { max(0, p[$0] - 1) }
     }
 
     /// 底图自由拼「一键自动排版」（修复 Bug 2 & Bug 6：支持任意张数完整排布，且保留用户已调的缩放/偏移/旋转！）
@@ -1222,7 +1438,9 @@ struct CollagePhotoSlot: Equatable, Codable {
     var contentOffset: CGPoint = .zero
     var fitMode: CollageFitMode = .fill
     var opacity: CGFloat?
+    var brightness: CGFloat?
     var monochrome: Bool?
+    var film: CollageFilmSpec?
 }
 
 /// 用户从画布顶部/左侧标尺拉出的自定义参考线（归一化坐标 0...1，只参与预览与吸附，绝不导出到成品）。
@@ -1238,7 +1456,20 @@ struct CollageGuide: Equatable, Codable, Identifiable {
 struct CollageDocumentState: Equatable, Codable {
     var mode: CollageMode = .template
     var canvasPreset: CollageCanvasPreset = .r3x4
+    /// 自定义画布尺寸（仅 canvasPreset == .custom 时生效，nil 兼容旧草稿）
+    var customCanvasWidth: Int?
+    var customCanvasHeight: Int?
+    /// 整页统一滤镜（nil 兼容旧草稿，单图可单独覆盖或设为原图）
+    var pageFilm: CollageFilmSpec?
     var background: CollageBackground = .solid("#FFFFFF")
+
+    var effectiveCustomCanvasSize: CGSize {
+        let lo = CollageCanvasPreset.minCustomSide
+        let hi = CollageCanvasPreset.maxCustomSide
+        let w = min(hi, max(lo, customCanvasWidth ?? 2400))
+        let h = min(hi, max(lo, customCanvasHeight ?? 1800))
+        return CGSize(width: w, height: h)
+    }
     // 随文档撤销、存草稿。旧草稿没有这两项时，按白色和原有的默认比例处理。
     var underlyingSolidHex: String?
     // nil 兼容旧稿。主动选择白色也算设计的一部分，切换纸纹再移除时保留这个决定。
@@ -1309,7 +1540,7 @@ struct CollageDocumentState: Equatable, Codable {
         contentScale: CGFloat = 1.0,
         contentOffset: CGPoint = .zero,
         fitMode: CollageFitMode = .fill,
-        opacity: CGFloat? = nil, monochrome: Bool? = nil
+        opacity: CGFloat? = nil, brightness: CGFloat? = nil, monochrome: Bool? = nil, film: CollageFilmSpec? = nil
     ) {
         guard url.isFileURL else { return }  // 自由拼文字层不占用照片槽位
         if let idx = photoSlots.firstIndex(where: { $0.slotID == slotID }) {
@@ -1325,7 +1556,7 @@ struct CollageDocumentState: Equatable, Codable {
                 imageAspect: imageAspect,
                 contentScale: contentScale,
                 contentOffset: contentOffset,
-                fitMode: fitMode, opacity: opacity, monochrome: monochrome
+                fitMode: fitMode, opacity: opacity, brightness: brightness, monochrome: monochrome, film: film
             ))
         }
         userClearedCanvas = false
