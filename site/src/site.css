@@ -38,7 +38,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--line); }
-.prose a, .faq a, .pro-note a { color: var(--accent); text-decoration-color: currentColor; }
+.prose a:not(.btn), .faq a:not(.btn), .pro-note a:not(.btn) { color: var(--accent); text-decoration-color: currentColor; }
 a:hover { text-decoration-color: currentColor; }
 h1, h2, h3 { text-wrap: balance; font-family: var(--display); font-weight: 600; }
 p { text-wrap: pretty; }
@@ -104,12 +104,13 @@ h1 { font-size: clamp(1.85rem, 7.2vw, 4.6rem); line-height: 1.12; letter-spacing
 .hero h1 .h1-main { display: block; }
 .lede { max-width: var(--measure); margin: 1.5rem 0 0; color: var(--ink-2); font-size: clamp(1.0625rem, 1.6vw, 1.2rem); }
 .get { margin-top: 2.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; }
-.btn {
+.btn, .prose a.btn {
   display: inline-flex; align-items: center; gap: .6rem;
   background: var(--accent); color: oklch(98% 0.01 90); text-decoration: none; font-weight: 600;
   padding: .95rem 1.55rem; border-radius: 999px;
   transition: transform .2s cubic-bezier(.22,1,.36,1), background-color .2s;
 }
+.prose a.btn.line { background: transparent; color: var(--accent); }
 .btn:hover { background: var(--accent-2); }
 .btn:active { transform: scale(.98); }
 .btn svg { width: 18px; height: 18px; }
