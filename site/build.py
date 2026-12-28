@@ -10,6 +10,7 @@ from features_page import home_features_cta, load_all_feature_locales, render_fe
 from pro_studio import render_pro_studio_blocks
 from honest_discount import load_honest_discount_guides
 from locales.compare_guides import load_compare_guides
+from locales.compare_guides_v2 import load_compare_guides_v2
 from locales.studio import EXPORT_PNG, PNG_SCOPES, STUDIO
 
 ROOT = Path(__file__).resolve().parent
@@ -113,6 +114,11 @@ LITE_EN_PATHS = {
     "/en/guides/compare-photos-side-by-side-mac/",
     "/en/guides/check-shutter-count-serial-copyright-proof-mac/",
     "/en/guides/exif-photo-frame-mac/",
+    "/en/guides/faststone-acdsee-alternative-mac/",
+    "/en/guides/lightroom-culling-alternative-mac/",
+    "/en/guides/apolloone-alternative/",
+    "/en/guides/cube-lut-preview-photos-mac/",
+    "/en/guides/check-focus-histogram-zebra-mac/",
 }
 MULTI_LOCALE_EN_PATHS = {
     "/en/",
@@ -159,6 +165,8 @@ MULTI_LOCALE_EN_PATHS = {
     "/en/guides/canva-vs-local-collage-maker-mac/",
     "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
     "/en/guides/honeyview-bandiview-alternative-mac/",
+    "/en/guides/faststone-acdsee-alternative-mac/",
+    "/en/guides/lightroom-culling-alternative-mac/",
     "/en/guides/flipic-lens-crack-free-download/",
 }
 GLOBE_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
@@ -206,6 +214,9 @@ PAIRS = {
     "/guides/canva-meitu-collage-mac-alternative/": "/en/guides/canva-vs-local-collage-maker-mac/",
     "/guides/ps-indesign-wedding-album-collage-mac/": "/en/guides/photoshop-indesign-photo-collage-alternative-mac/",
     "/guides/honeyview-mac-alternative/": "/en/guides/honeyview-bandiview-alternative-mac/",
+    "/guides/faststone-acdsee-mac-alternative/": "/en/guides/faststone-acdsee-alternative-mac/",
+    "/guides/lightroom-culling-mac-alternative/": "/en/guides/lightroom-culling-alternative-mac/",
+    "/guides/apolloone-mac/": "/en/guides/apolloone-alternative/",
     "/guides/flipic-lens-crack-free-download/": "/en/guides/flipic-lens-crack-free-download/",
     "/guides/": "/en/guides/",
     "/changelog/": "/en/changelog/",
@@ -3482,7 +3493,7 @@ GUIDES_HUB = {
         "lede": "面向 Mac 摄影师的实测指南、软件横评与提速方法：从「预览」不能方向键翻图，到外接 exFAT 硬盘十几万张照片挑片与多机位 RAW 交付。",
         "categories": [
             ("看图提速、全格式与外接硬盘", ["mac-next-image", "mac-view-exif-photo-info", "mac-view-raw", "mac-view-psd-ico-icns-webp-avif-finder-icons", "external-drive-slow-photos-mac", "mac-large-photo-folder-exfat-compare", "mac-photo-viewer-benchmark", "windows-image-viewer-for-mac"]),
-            ("Mac 看图与挑片软件横评", ["compare", "photo-mechanic-mac", "fastrawviewer-mac", "adobe-bridge-mac", "xnview-mp-mac", "flowvision-mac", "honeyview-mac-alternative", "mac-image-viewer-recommend", "mac-collage-software-compare", "canva-meitu-collage-mac-alternative", "ps-indesign-wedding-album-collage-mac"]),
+            ("Mac 看图与挑片软件横评", ["compare", "lightroom-culling-mac-alternative", "faststone-acdsee-mac-alternative", "apolloone-mac", "photo-mechanic-mac", "fastrawviewer-mac", "adobe-bridge-mac", "xnview-mp-mac", "flowvision-mac", "honeyview-mac-alternative", "mac-image-viewer-recommend", "mac-collage-software-compare", "canva-meitu-collage-mac-alternative", "ps-indesign-wedding-album-collage-mac"]),
             ("RAW 挑片、拼图、举证与导出", ["cull-event-photos", "mac-raw-jpg-culling-export-compare", "star-rating-lightroom", "burst-closed-eyes-cleanup", "check-focus-histogram-zebra-mac", "mac-photo-collage-grid-freeform", "mac-merge-combine-photos-long-strip", "mac-batch-resize-compress-images", "mac-copy-text-from-image-ocr", "mac-check-shutter-count-exif-copyright-proof", "mac-batch-print-photos-contact-sheet-pdf", "heic-to-jpg-mac", "exif-photo-frame-mac", "exif-batch-rename-photos-mac", "cube-lut-preview-photos-mac", "match-client-photo-list-mac", "read-iptc-caption-mac", "fix-wrong-image-extension-mac"]),
         ],
     },
@@ -3493,7 +3504,7 @@ GUIDES_HUB = {
         "lede": "Practical workflows, reproducible benchmarks, and honest comparisons for photographers moving between Finder, Preview, Lightroom Classic, Photo Mechanic, FastRawViewer, and Adobe Bridge.",
         "categories": [
             ("Fast Browsing, All Formats & External Drives", ["mac-preview-next-image", "view-exif-data-photo-info-mac", "view-raw-files-mac", "mac-image-viewer-psd-ico-icns-webp-avif-finder-icons", "fast-photo-viewer-external-hard-drive-mac", "cull-large-photo-folders-exfat-mac", "mac-photo-viewer-benchmark", "irfanview-for-mac", "mac-photo-viewer-like-windows"]),
-            ("Mac Photo Viewer Comparisons", ["compare", "photo-mechanic-alternative-mac", "fastrawviewer-alternative-mac", "adobe-bridge-alternative-mac", "xnview-mp-alternative-mac", "apolloone-alternative", "flowvision-alternative", "honeyview-bandiview-alternative-mac", "open-source-image-viewers-mac", "turbocollage-collageit-alternative-mac", "canva-vs-local-collage-maker-mac", "photoshop-indesign-photo-collage-alternative-mac"]),
+            ("Mac Photo Viewer Comparisons", ["compare", "lightroom-culling-alternative-mac", "faststone-acdsee-alternative-mac", "photo-mechanic-alternative-mac", "fastrawviewer-alternative-mac", "adobe-bridge-alternative-mac", "xnview-mp-alternative-mac", "apolloone-alternative", "flowvision-alternative", "honeyview-bandiview-alternative-mac", "open-source-image-viewers-mac", "turbocollage-collageit-alternative-mac", "canva-vs-local-collage-maker-mac", "photoshop-indesign-photo-collage-alternative-mac"]),
             ("RAW Culling, Collage, EXIF & Print", ["cull-photos-on-mac", "cull-before-lightroom", "multi-camera-raw-jpg-culling-export-mac", "check-focus-histogram-zebra-mac", "compare-photos-side-by-side-mac", "mac-photo-collage-maker-grid-freeform", "combine-photos-side-by-side-vertical-mac", "batch-resize-compress-images-mac", "copy-text-from-image-mac-offline", "check-shutter-count-serial-copyright-proof-mac", "print-multiple-photos-one-page-contact-sheet-mac", "batch-convert-heic-to-jpg-mac", "exif-photo-frame-mac", "exif-batch-rename-photos-mac", "cube-lut-preview-photos-mac", "match-client-photo-list-mac", "read-iptc-caption-mac", "fix-wrong-image-extension-mac"]),
         ],
     },
@@ -4634,6 +4645,9 @@ def main():
 
     # 加载新增对比指南（全 14 语种）、破解/诚意优惠着陆页（8 主力语种，不在导航/首页露出）及小语种内容包
     compare_guides_map = load_compare_guides(SHOTS)
+    compare_guides_v2_map = load_compare_guides_v2(SHOTS)
+    for _k, _v in compare_guides_v2_map.items():
+        compare_guides_map.setdefault(_k, []).extend(_v)
     honest_discount_map = load_honest_discount_guides(UPDATED)
     from locales import load_extra_locales
     extra_packs = load_extra_locales(SIZE, UPDATED, SHOTS, STORE_NAME)
