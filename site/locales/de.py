@@ -55,14 +55,14 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "Flipic Lens auf GitHub einen Stern geben",
         "brew": "Oder per Homebrew: ",
         "stage_label": "Produktdemo",
-        "tab_reel": "▶ 38-Sek.-Produktfilm",
+        "tab_reel": "▶ 42-Sek.-Produktfilm",
         "tab_deck": "← → Pfeiltasten testen (8 Fotos)",
         "reel_meta": (
-            "38-Sek.-Demo der echten Oberfläche: sofortiges RAW-Blättern, 0 gedrückt halten für "
+            "42-Sek.-Demo der echten Oberfläche: sofortiges RAW-Blättern, 0 gedrückt halten für "
             "100-%-Schärfeprüfung, kostenlose H/J/K/A-Overlays, lokaler Aufräummodus für geschlossene Augen, "
             "Pro-Arbeitsbereich, Filmlooks/LUTs &amp; EXIF-Rahmen (Ton unten rechts einschalten für dezente Tastenklicks)."
         ),
-        "video_name": "Flipic Lens 38-Sek.-Produktfilm (Mac-Bildbetrachter & RAW-Culling)",
+        "video_name": "Flipic Lens 42-Sek.-Produktfilm (Mac-Bildbetrachter, RAW-Culling, 24 Looks & Collage)",
         "video_desc": (
             "38-sekündige Live-Demo: per Doppelklick durch 20+ Kamera-RAW-Formate blättern, "
             "0 gedrückt halten für die 100-%-Schärfeprüfung, 1–5-Sterne-XMP-Bewertungen für Lightroom, "
@@ -71,7 +71,7 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         ),
         "updated_prefix": "Aktualisiert: ",
         "wm_tail": " und ein Wasserzeichen",
-        "media_lang": "en",
+        "media_lang": "de",
         "pro_path": "/de/pro/",
         "legal_prefix": "/en",
         "app_features": [

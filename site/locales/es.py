@@ -55,23 +55,23 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "Dar estrella a Flipic Lens en GitHub",
         "brew": "O con Homebrew: ",
         "stage_label": "Demostración del producto",
-        "tab_reel": "▶ Vídeo de 38 s",
+        "tab_reel": "▶ Vídeo de 42 s",
         "tab_deck": "← → Prueba las flechas (8 fotos)",
         "reel_meta": (
-            "Demo real de 38 s: paso instantáneo de RAW, mantén 0 para comprobar el enfoque al 100 %, "
+            "Demo real de 42 s: paso instantáneo de RAW, mantén 0 para comprobar el enfoque al 100 %, "
             "herramientas gratuitas H/J/K/A, Modo limpieza local para ojos cerrados, Mesa de trabajo Pro, "
             "estilos de película/LUT y marcos EXIF (activa el sonido abajo a la derecha para oír los toques de tecla)."
         ),
-        "video_name": "Flipic Lens: vídeo de 38 s (visor de fotos y culling RAW para Mac)",
+        "video_name": "Flipic Lens: vídeo de 42 s (visor de fotos Mac, culling RAW, 24 filtros y collage)",
         "video_desc": (
-            "Demostración real de 38 segundos: haz doble clic y pasa más de 20 formatos RAW de cámara, "
+            "Demostración real de 42 segundos: haz doble clic y pasa más de 20 formatos RAW de cámara, "
             "mantén 0 para comprobar el enfoque al 100 %, puntúa de 1 a 5 estrellas en XMP para Lightroom, "
             "usa las ayudas gratuitas H/J/K/A, Modo limpieza local, Mesa de trabajo Pro con multicomparación, "
             "estilos de película/LUT y marcos con datos EXIF."
         ),
         "updated_prefix": "Actualizado el ",
         "wm_tail": " y marca de agua",
-        "media_lang": "en",
+        "media_lang": "es",
         "pro_path": "/es/pro/",
         "legal_prefix": "/en",
         "app_features": [

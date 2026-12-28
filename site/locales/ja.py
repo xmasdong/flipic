@@ -56,23 +56,23 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "GitHub で Flipic Lens にスターを付ける",
         "brew": "Homebrew でインストール：",
         "stage_label": "製品デモ",
-        "tab_reel": "▶ 38秒 機能紹介ムービー",
+        "tab_reel": "▶ 42秒 機能紹介ムービー",
         "tab_deck": "← → 矢印キーで試す（8枚）",
         "reel_meta": (
-            "38秒の実機デモ：RAW の瞬時ページ送り、0 キー長押しで 100% 等倍ピント確認、"
+            "42秒の実機デモ：RAW の瞬時ページ送り、0 キー長押しで 100% 等倍ピント確認、"
             "無料の H/J/K/A 画質チェック、オフライン目つぶり整理、Pro ワークベンチ、"
             "フィルム / LUT、EXIF フォトフレーム（プレイヤー右下でミュート解除すると控えめなキー操作音あり）。"
         ),
-        "video_name": "Flipic Lens 38秒 機能紹介ムービー（Mac 写真ビューア＆RAW セレクト）",
+        "video_name": "Flipic Lens 42秒 機能紹介ムービー（Mac 写真ビューア・RAW セレクト・24種フィルタ・コラージュ）",
         "video_desc": (
-            "38秒の実機デモ：ダブルクリックで 20 種以上のカメラ RAW を矢印キーで閲覧、"
+            "42秒の実機デモ：ダブルクリックで 20 種以上のカメラ RAW を矢印キーで閲覧、"
             "0 長押しで 100% 等倍ピント確認、1〜5 の星評価を Lightroom 互換の標準 XMP に保存、"
             "無料の H/J/K/A 検査オーバーレイ、オフライン連写・目つぶり整理、Pro ワークベンチ多画面比較、"
             "フィルム / LUT、EXIF フォトフレーム。"
         ),
         "updated_prefix": "更新日: ",
         "wm_tail": "、透かし",
-        "media_lang": "en",
+        "media_lang": "ja",
         "pro_path": "/ja/pro/",
         "legal_prefix": "/en",
         "app_features": [

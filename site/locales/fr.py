@@ -55,23 +55,23 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "Mettre une étoile à Flipic Lens sur GitHub",
         "brew": "Ou via Homebrew : ",
         "stage_label": "Démo produit",
-        "tab_reel": "▶ Démo produit (38 s)",
+        "tab_reel": "▶ Démo produit (42 s)",
         "tab_deck": "← → Essayer les flèches (8 photos)",
         "reel_meta": (
-            "Démo réelle de 38 s : défilement RAW instantané, maintien sur 0 pour vérifier la netteté à 100 %, "
+            "Démo réelle de 42 s : défilement RAW instantané, maintien sur 0 pour vérifier la netteté à 100 %, "
             "outils de contrôle H/J/K/A gratuits, Mode tri local pour les yeux fermés, Atelier Pro, "
             "rendus argentiques / LUTs &amp; cadres photo EXIF (activez le son en bas à droite pour les clics clavier)."
         ),
-        "video_name": "Flipic Lens : démo produit 38 s (visionneuse Mac et tri photo RAW)",
+        "video_name": "Flipic Lens : démo produit 42 s (visionneuse Mac, tri RAW, 24 filtres & Studio Collage)",
         "video_desc": (
-            "Démo réelle de 38 secondes : double-cliquez pour parcourir plus de 20 formats RAW aux flèches, "
+            "Démo réelle de 42 secondes : double-cliquez pour parcourir plus de 20 formats RAW aux flèches, "
             "maintenez 0 pour vérifier la netteté à 100 %, notez de 1 à 5 étoiles en XMP pour Lightroom, "
             "contrôle gratuit H/J/K/A, Mode tri local, Atelier Pro avec comparaison multiple, "
             "rendus argentiques / LUTs et cadres photo EXIF."
         ),
         "updated_prefix": "Mis à jour le ",
         "wm_tail": " et un filigrane",
-        "media_lang": "en",
+        "media_lang": "fr",
         "pro_path": "/fr/pro/",
         "legal_prefix": "/en",
         "app_features": [

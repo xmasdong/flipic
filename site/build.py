@@ -34,7 +34,8 @@ SHOTS_V = hashlib.sha1(b"".join(f.read_bytes() for f in sorted((REPO / "docs/sho
 SHOTS = f"/shots/{SHOTS_V}/"
 EXPORT_V = hashlib.sha1(b"".join(f.read_bytes() for f in sorted(EXPORTS.glob("*.png")))).hexdigest()[:8]
 EXPORT_URL = f"/exports/{EXPORT_V}/"
-MEDIA_FILES = sorted(f for f in (REPO / "docs/media").iterdir() if f.is_file() and f.name.startswith("flipic-lens-promo-")) if (REPO / "docs/media").exists() else []
+MEDIA_DIR = (ROOT / "media_dist") if (ROOT / "media_dist").exists() else (REPO / "docs/media")
+MEDIA_FILES = sorted(f for f in MEDIA_DIR.iterdir() if f.is_file() and f.name.startswith("flipic-lens-promo-")) if MEDIA_DIR.exists() else []
 MEDIA_V = hashlib.sha1(b"".join(f.read_bytes() for f in MEDIA_FILES)).hexdigest()[:8] if MEDIA_FILES else "00000000"
 MEDIA = f"/media/{MEDIA_V}/"
 ASSET_V = hashlib.sha1((ROOT / "src/site.css").read_bytes() + (ROOT / "src/site.js").read_bytes()).hexdigest()[:10]
@@ -3339,27 +3340,27 @@ def render_home(lang):
     h = HOME[lang]
     t = T[lang]
     path = t["home"]
-    media_lang = t.get("media_lang", "zh" if lang == "zh" else "en")
+    media_lang = t.get("media_lang", lang)
     mp4_url = f"{MEDIA}flipic-lens-promo-{media_lang}.mp4"
     poster_url = f"{MEDIA}flipic-lens-promo-{media_lang}-poster.webp"
-    video_name = t.get("video_name") or ("Flipic Lens 38 秒产品宣传片（macOS 看图与摄影挑片）" if lang == "zh" else "Flipic Lens 38s Product Film (Mac Photo Viewer & RAW Culling)")
+    video_name = t.get("video_name") or ("Flipic Lens 42 秒产品宣传片（Mac 看图、挑片、24 款滤镜与拼图工作台）" if lang == "zh" else "Flipic Lens 42s Product Film (Mac Photo Viewer, RAW Culling, 24 Film Looks & Collage)")
     video_desc = t.get("video_desc") or (
-        "38 秒真机演示：双击秒开 20+ 种相机 RAW、按住 0 查 100% 焦点、1–5 星写入 Lightroom 标准 XMP、免费 H/J/K/A 单图质检、本机离线连拍闭眼清理、Pro 工作台多图对比、胶片/LUT 与一键 EXIF 相框。"
+        "42 秒实机演示：解决 Mac 预览不能方向键翻图痛点，秒开 26 种相机 RAW 与外接硬盘，婚礼旅拍按住 0 查 100% 焦点与 XMP 标星、Pro 工作台多图对比与闭眼清理、24 款胶片风格滤镜（免费 8 款 + 黑柔/暗角）、本地拼图工作台与 EXIF 相框。"
         if lang == "zh" else
-        "38-second real-UI overview: double-click to arrow through 20+ camera RAW formats, hold 0 for 100% focus, 1–5★ XMP ratings for Lightroom, free H/J/K/A inspection overlays, on-device blink cleanup, Pro Workbench multi-compare, film/LUTs and EXIF photo frames."
+        "42-second real-UI overview: arrow-key through 26 camera RAW formats on external drives, hold 0 for 100% focus & XMP stars, Pro Workbench multi-compare & AI blink check, 24 Film & Style Looks (8 free + Black Mist), local Collage Studio, EXIF frames & offline OCR."
     )
     schema = [org_schema(), website_schema(lang), app_schema(lang, h["desc"]),
               faq_schema(h["faq"] + (h["wm_faq"] if SHOW_WATERMARK else []), lang),
               {"@context": "https://schema.org", "@type": "VideoObject", "name": video_name, "description": video_desc,
                "thumbnailUrl": f"{BASE}{poster_url}", "contentUrl": f"{BASE}{mp4_url}",
-               "uploadDate": f"{UPDATED}T00:00:00+08:00", "duration": "PT38S", "inLanguage": t["lang"]}]
+               "uploadDate": f"{UPDATED}T00:00:00+08:00", "duration": "PT42S", "inLanguage": t["lang"]}]
     out = head(lang, path, h["title"], h["desc"], schema) + header(lang, path)
-    tab_reel = t.get("tab_reel") or ("▶ 38 秒功能宣传片" if lang == "zh" else "▶ 38s Product Film")
+    tab_reel = t.get("tab_reel") or ("▶ 42 秒功能宣传片" if lang == "zh" else "▶ 42s Product Film")
     tab_deck = t.get("tab_deck") or ("← → 键盘试翻（8 张）" if lang == "zh" else "← → Try Arrow Keys (8 photos)")
     reel_meta = t.get("reel_meta") or (
-        "38 秒实机功能演示：RAW 秒开翻页、按住 0 看 100% 焦点、免费 H/J/K/A 质检、离线闭眼清理、Pro 工作台、胶片 / LUT 与 EXIF 相框（可在播放器右下角开启轻触按键音效）。"
+        "42 秒实机功能演示：方向键秒翻 26 种 RAW、婚礼旅拍挑片与 H/J/K/A 质检、Pro 工作台多图对比、24 款滤镜（免费 8 款）与本地拼图工作台（右下角可开轻触按键音效）。"
         if lang == "zh" else
-        "38s real-UI overview: instant RAW paging, hold 0 for 100% focus, free H/J/K/A overlays, on-device blink cleanup, Pro Workbench, film/LUTs & EXIF frames (unmute for subtle key clicks)."
+        "42s real-UI overview: instant arrow-key RAW browsing, focus & XMP culling, Pro Workbench multi-compare, 24 film looks (8 free) & local Collage Studio (unmute for subtle key clicks)."
     )
     stage_label = t.get("stage_label") or ("产品演示" if lang == "zh" else "Product demo")
     kicker_txt = h["eyebrow"] if "flipic lens" in h["eyebrow"].lower() else f"Flipic Lens · {h['eyebrow']}"

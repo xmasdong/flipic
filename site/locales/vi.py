@@ -55,23 +55,23 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "Gắn sao Flipic Lens trên GitHub",
         "brew": "Hoặc qua Homebrew: ",
         "stage_label": "Bản trình diễn sản phẩm",
-        "tab_reel": "▶ Video 38 giây",
+        "tab_reel": "▶ Video 42 giây",
         "tab_deck": "← → Thử phím mũi tên (8 ảnh)",
         "reel_meta": (
-            "Demo thực tế 38 giây: duyệt ảnh RAW tức thì, giữ phím 0 để soi nét 100%, "
+            "Demo thực tế 42 giây: duyệt ảnh RAW tức thì, giữ phím 0 để soi nét 100%, "
             "công cụ miễn phí H/J/K/A, Chế độ dọn dẹp phát hiện nhắm mắt, Bàn làm việc Pro, "
             "màu phim/LUT và khung EXIF (bật âm thanh ở góc dưới bên phải để nghe tiếng phím bấm)."
         ),
-        "video_name": "Flipic Lens: video 38 giây (trình xem ảnh & lọc RAW cho Mac)",
+        "video_name": "Flipic Lens: video 42 giây (trình xem ảnh Mac, lọc RAW, 24 bộ lọc & ghép ảnh)",
         "video_desc": (
-            "Bản trình diễn 38 giây: nhấp đúp và lướt hơn 20 định dạng RAW máy ảnh, "
+            "Bản trình diễn 42 giây: nhấp đúp và lướt hơn 20 định dạng RAW máy ảnh, "
             "giữ phím 0 để soi nét 100%, chấm 1–5 sao chuẩn XMP cho Lightroom, "
             "dùng công cụ soi miễn phí H/J/K/A, Chế độ dọn dẹp cục bộ, Bàn làm việc Pro so sánh nhiều ảnh, "
             "màu phim/LUT và khung thông tin EXIF."
         ),
         "updated_prefix": "Cập nhật ",
         "wm_tail": " và đóng dấu bản quyền",
-        "media_lang": "en",
+        "media_lang": "vi",
         "pro_path": "/vi/pro/",
         "guides_hub_path": "/vi/guides/",
         "changelog_path": "/en/changelog/",

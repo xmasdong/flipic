@@ -24,7 +24,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-444" alt="MIT"></a>
 </p>
 
-![Flipic Lens 浏览照片](docs/shots/browse-01.webp)
+<p align="center">
+  <a href="https://flipic.app/"><img src="docs/media/demo-zh.webp" width="960" alt="Flipic Lens 42 秒产品宣传片：解决 Mac 预览不能方向键翻图痛点，秒开 26 种相机 RAW、婚礼旅拍挑片与 XMP 标星、Pro 工作台多图对比、24 款胶片风格滤镜、本地拼图工作台与 EXIF 相框"></a>
+</p>
+
+<p align="center"><sub>42 秒实机宣传片：方向键秒翻 26 种 RAW、按住 0 查 100% 焦点与 XMP 标星、Pro 工作台多图对比与闭眼筛查、24 款滤镜（免费 8 款）、本地拼图工作台与 EXIF 参数相框 · <a href="https://flipic.app/">前往官网观看 1600×900 完整有声版</a></sub></p>
 
 拍完一组想先挑一挑，Mac 自带的「预览」不适合一口气翻几百张，开 Lightroom 又得先导入。我自己嫌麻烦，就做了 Flipic Lens：双击文件夹里随便一张，左右键往下翻，看中的打个星，回到 Lightroom 里星还在。现在用它的基本都是摄影师，很多功能也是他们提的。安装包约 8.7 MB，不要账号，照片只在本机处理。
 

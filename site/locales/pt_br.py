@@ -57,13 +57,13 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "GitHub",
         "brew": "Ou pelo Homebrew:",
         "stage_label": "Demonstração em vídeo e capturas de tela",
-        "tab_reel": "Tour de 1 minuto",
+        "tab_reel": "▶ Vídeo de 42 s",
         "tab_deck": "Capturas de tela",
         "reel_meta": (
-            "Tour de 1 minuto no macOS mostrando navegação com setas, 46+ formatos, "
+            "Tour de 42 segundos no macOS mostrando navegação com setas, 46+ formatos, "
             "EXIF, colagem, impressão em lote e seleção RAW"
         ),
-        "video_name": "Tour de 1 minuto do Flipic Lens no Mac",
+        "video_name": "Flipic Lens: vídeo de 42 s (visor de fotos Mac, seleção RAW, 24 filtros e colagem)",
         "video_desc": (
             "Veja o Flipic Lens abrindo pastas de fotos, passando imagens com as setas, "
             "conferindo EXIF com a tecla I, ampliando sob o cursor e organizando arquivos no Mac."
@@ -72,7 +72,7 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "wm_tail": (
             " Tudo roda localmente no seu Mac — sem upload, sem conta e sem assinatura."
         ),
-        "media_lang": "en",
+        "media_lang": "pt-br",
         "lang_aria": "Selecionar idioma",
         "pro_path": "/pt-br/pro/",
         "guides_hub_path": "/pt-br/guides/",

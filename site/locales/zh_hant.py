@@ -49,21 +49,21 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "在 GitHub 為 Flipic Lens 加上星號",
         "brew": "也可以用 Homebrew 安裝：",
         "stage_label": "產品展示",
-        "tab_reel": "▶ 38 秒功能介紹影片",
+        "tab_reel": "▶ 42 秒功能宣傳片",
         "tab_deck": "← → 鍵盤試翻（8 張）",
         "reel_meta": (
-            "38 秒實機功能展示：RAW 秒開翻頁、按住 0 檢查 100% 對焦、免費 H/J/K/A 檢視疊層、"
+            "42 秒實機功能展示：RAW 秒開翻頁、按住 0 檢查 100% 對焦、免費 H/J/K/A 檢視疊層、"
             "本機閉眼清理、Pro 工作台、底片色調 / LUT 與 EXIF 相框（可在播放器右下角開啟輕巧按鍵音效）。"
         ),
-        "video_name": "Flipic Lens 38 秒產品介紹影片（macOS 看圖與攝影挑片）",
+        "video_name": "Flipic Lens 42 秒產品宣傳片（Mac 看圖、挑片、24 款濾鏡與拼貼工作台）",
         "video_desc": (
-            "38 秒實機展示：按兩下秒開 20+ 種數位相機 RAW、按住 0 檢查 100% 對焦、"
+            "42 秒實機展示：按兩下秒開 20+ 種數位相機 RAW、按住 0 檢查 100% 對焦、"
             "1–5 星寫入 Lightroom 標準 XMP、免費 H/J/K/A 單張檢視疊層、本機離線連拍閉眼清理、"
             "Pro 工作台多圖比對、底片色調／LUT 與一鍵 EXIF 相框。"
         ),
         "updated_prefix": "更新於 ",
         "wm_tail": "與浮水印",
-        "media_lang": "zh",
+        "media_lang": "zh-hant",
         "pro_path": "/zh-hant/pro/",
         "legal_prefix": "",
         "app_features": [

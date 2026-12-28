@@ -56,23 +56,23 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "GitHub'da Flipic Lens'e yıldız ver",
         "brew": "Veya Homebrew ile: ",
         "stage_label": "Ürün demosu",
-        "tab_reel": "▶ 38 sn video",
+        "tab_reel": "▶ 42 sn video",
         "tab_deck": "← → Ok tuşlarını deneyin (8 fotoğraf)",
         "reel_meta": (
-            "38 saniyelik gerçek demo: anında RAW geçişi, netliği %100 kontrol etmek için 0'a basılı tutma, "
+            "42 saniyelik gerçek demo: anında RAW geçişi, netliği %100 kontrol etmek için 0'a basılı tutma, "
             "ücretsiz H/J/K/A araçları, kapalı gözler için yerel Temizlik Modu, Pro Çalışma Masası, "
             "film/LUT görünümleri ve EXIF çerçeveleri (tuş seslerini duymak için sağ alttan sesi açın)."
         ),
-        "video_name": "Flipic Lens: 38 sn video (Mac fotoğraf görüntüleyici ve RAW eleme)",
+        "video_name": "Flipic Lens: 42 sn video (Mac fotoğraf görüntüleyici, RAW eleme, 24 filtre ve kolaj)",
         "video_desc": (
-            "38 saniyelik gerçek demo: çift tıklayıp 20'den fazla kamera RAW formatını gezin, "
+            "42 saniyelik gerçek demo: çift tıklayıp 20'den fazla kamera RAW formatını gezin, "
             "netliği %100 kontrol etmek için 0'a basılı tutun, Lightroom için XMP olarak 1–5 yıldız verin, "
             "ücretsiz H/J/K/A araçlarını, yerel Temizlik Modu'nu, çoklu karşılaştırmalı Pro Çalışma Masası'nı, "
             "film/LUT stillerini ve EXIF çerçevelerini kullanın."
         ),
         "updated_prefix": "Güncellendi: ",
         "wm_tail": " ve filigran",
-        "media_lang": "en",
+        "media_lang": "tr",
         "pro_path": "/tr/pro/",
         "guides_hub_path": "/tr/guides/",
         "changelog_path": "/en/changelog/",

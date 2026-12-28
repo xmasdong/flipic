@@ -57,22 +57,22 @@ def get_locale(SIZE: str, UPDATED: str, SHOTS: str, STORE_NAME: str = "") -> dic
         "gh_label": "GitHub에서 Flipic Lens에 Star 남기기",
         "brew": "또는 Homebrew로 설치: ",
         "stage_label": "제품 데모",
-        "tab_reel": "▶ 38초 기능 소개 영상",
+        "tab_reel": "▶ 42초 기능 소개 영상",
         "tab_deck": "← → 방향키로 직접 넘겨보기 (8장)",
         "reel_meta": (
-            "38초 실기 화면 데모: RAW 즉시 열기 및 넘기기, 0 키 눌러 100% 초점 확인, "
+            "42초 실기 화면 데모: RAW 즉시 열기 및 넘기기, 0 키 눌러 100% 초점 확인, "
             "무료 H/J/K/A 기술 점검, 온디바이스 눈 감음 정리, Pro 워크벤치, 필름 룩 / LUT 및 "
             "EXIF 프레임(오른쪽 아래에서 키보드 사운드를 켤 수 있습니다)."
         ),
-        "video_name": "Flipic Lens 38초 제품 소개 영상 (Mac 사진 뷰어 & RAW 셀렉)",
+        "video_name": "Flipic Lens 42초 제품 소개 영상 (Mac 사진 뷰어·RAW 셀렉·24종 필터·콜라주)",
         "video_desc": (
-            "38초 실기 데모: 20종 이상 카메라 RAW 더블클릭 즉시 열기, 0 키로 100% 확대 초점 확인, "
+            "42초 실기 데모: 20종 이상 카메라 RAW 더블클릭 즉시 열기, 0 키로 100% 확대 초점 확인, "
             "Lightroom 호환 1~5점 XMP 별점, 무료 H/J/K/A 점검 오버레이, 온디바이스 연사·눈 감음 정리, "
             "Pro 워크벤치 다중 비교, 필름 룩/LUT 및 EXIF 포토 프레임."
         ),
         "updated_prefix": "업데이트: ",
         "wm_tail": " 및 워터마크",
-        "media_lang": "en",
+        "media_lang": "ko",
         "pro_path": "/ko/pro/",
         "legal_prefix": "/en",
         "app_features": [
